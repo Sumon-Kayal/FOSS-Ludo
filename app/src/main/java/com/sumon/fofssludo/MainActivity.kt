@@ -64,8 +64,9 @@ class MainActivity:Activity(){
         root.addView(Button(this).apply{text="How to play";setOnClickListener{showRules()}})
         root.addView(Button(this).apply{text="About / licenses";setOnClickListener{
             AlertDialog.Builder(this@MainActivity).setTitle("FOSS Ludo").setMessage(
-                "GNU GPL v3. Ludo rules and AI adapted from Chogan (copyright 2026 Chogan / choganhq). See third-party/chogan-MIT.txt and source repository: github.com/Sumon-Kayal/FOSS-Ludo"
-            ).setPositiveButton("OK",null).show()
+                "GNU GPL v3. Ludo rules and AI adapted from Chogan (copyright 2026 Chogan / choganhq). Source: github.com/Sumon-Kayal/FOSS-Ludo"
+            ).setNeutralButton("MIT notice"){_,_->showLicense("Chogan-MIT.txt")}
+                .setNegativeButton("GPLv3"){_,_->showLicense("GPL-3.0.txt")}.setPositiveButton("OK",null).show()
         }})
         displayFace=session?.pending?:0
         render()
@@ -138,7 +139,8 @@ class MainActivity:Activity(){
         fun frame(i:Int){
             if(!resumed)return
             if(i==12){
-                displayFace=value;rolling=false;render();schedule();return
+                displayFace=value;render()
+                handler.postDelayed({rolling=false;render();schedule()},200L);return
             }
             displayFace=Random.nextInt(1,7);render()
             handler.postDelayed({frame(i+1)},if(i<10)80L else 100L)
@@ -160,8 +162,10 @@ class MainActivity:Activity(){
     }
     private fun confirmNew(){
         if(rolling)return
+        handler.removeCallbacksAndMessages(null)
         if(session?.state?.winner==-1)AlertDialog.Builder(this).setMessage("Replace the current match?")
-            .setNegativeButton("Cancel",null).setPositiveButton("New game"){_,_->setup()}.show()
+            .setNegativeButton("Cancel"){_,_->schedule()}.setPositiveButton("New game"){_,_->setup()}
+            .setOnCancelListener{schedule()}.show()
         else setup()
     }
     private fun setup(){
@@ -188,6 +192,10 @@ class MainActivity:Activity(){
                     versusBots=mode.selectedItemPosition==1,level=E.Level.entries[difficulty.selectedItemPosition]))
                 rolling=false;ioFailed=false;displayFace=0;message="";save();render();schedule()
             }.setOnCancelListener{schedule()}.show()
+    }
+    private fun showLicense(file:String){
+        val text=assets.open("licenses/"+file).bufferedReader().use{it.readText()}
+        AlertDialog.Builder(this).setTitle(file).setMessage(text).setPositiveButton("OK",null).show()
     }
     private fun showRules(){
         AlertDialog.Builder(this).setTitle("How to play").setMessage(

@@ -67,9 +67,9 @@ Entry offsets: red 0, green 13, yellow 26, blue 39. For shared-track progress p,
 
 Safe cells match the current board artwork: (1,6), (8,1), (13,8), (6,13), (6,2), (12,6), (8,12), (2,8). The rules engine owns this data; the SVG is not the source of truth.
 
-## 4. Classic rules (proposed default variant)
+## 4. Classic rules (FOSS classic variant)
 
-Ludo has regional rule differences. These are explicit project defaults, not a claim that every physical Ludo set uses identical rules.
+Ludo has regional rule differences. These rules describe the original FOSS classic variant, now selectable alongside the Chogan classic variant. Chogan classic is the default in the native prototype; it starts with red, grants an extra roll on capture or reaching home, and passes a turn when no move is possible (including an unusable six). Both variants support two-token quick matches and four-token full matches. Dice probabilities remain independent of the rules.
 
 1. Each active player begins with four tokens in the yard. Choose the first player uniformly among active seats using secure randomness; play clockwise.
 2. A six allows one token to enter its starting square, or one existing token to advance six steps. Entering uses the whole roll.
@@ -286,7 +286,7 @@ Milestone names and sequence are proposed, not established branch names beyond U
 
 ## 16. Current status and non-goals
 
-Update00 contains the secure Kotlin dice engine, SVG artwork, license and design documentation. It does **not** contain a complete playable Android application, build configuration, native screens, rules implementation, 3D physics, audio, or AI. These are future implementation tasks. No physical-device performance or compatibility claim is made by this design.
+Update00 now includes the secure Kotlin dice engine, SVG artwork, license, design documentation, native rules and AI, a save-state controller and a basic Android match/setup interface. Gradle configuration has been added but the Android build has not yet been verified. Production screens, 3D physics, audio and polish remain future implementation tasks. No physical-device performance or compatibility claim is made by this design.
 
 Do not add gambling, paid random outcomes, competitive ranking infrastructure or proprietary services to the initial offline scope. Keep each implementation change focused on the agreed game design.
 

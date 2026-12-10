@@ -9,7 +9,7 @@ Free, open-source native Android Ludo, with fair dice and the classic physical-b
 
 ## Update00 development snapshot
 
-Native Kotlin port of Chogan Ludo's rules, AI, quick/full matches and board geometry. FOSS Ludo's secure dice engine remains authoritative. Includes native match/setup prototype, local save/restore and the existing 130 SVG assets. No Carrom, WebView or embedded web game is used.
+Native Kotlin port of Chogan Ludo's rules, AI, quick/full matches and board geometry. FOSS Ludo's secure dice engine remains authoritative. Includes native match/setup prototype, local save/restore and the existing 142 SVG assets. No Carrom, WebView or embedded web game is used.
 
 ## Build
 

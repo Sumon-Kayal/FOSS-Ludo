@@ -19,3 +19,5 @@ The original web extraction passed 32 upstream assertions before porting. The Ko
 Pending: full production navigation and settings, native translations, sound, haptics, animated token travel/capture, 3D dice physics, tutorial graphics, achievements, theme integration, screen-size/accessibility testing, dependency license packaging and CI. The deterministic daily challenge is not enabled because FOSS Ludo requires unpredictable dice in normal gameplay; it would need an explicitly separate ruleset and UI.
 
 The app is a native development prototype, not a verified release APK.
+
+The full GPLv3 and upstream MIT notices are also bundled in Android assets and available in the About dialog. The new text-free Ludo illustrations are original FOSS Ludo SVG artwork. Other dependency notices still require audit before release.
