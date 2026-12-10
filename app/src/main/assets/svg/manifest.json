@@ -1,0 +1,601 @@
+{
+  "appName": "FOSS Ludo",
+  "applicationId": "com.sumon.fofssludo",
+  "license": "GPL-3.0",
+  "svgCount": 130,
+  "existing": [
+    "dice/face_1.svg",
+    "dice/face_2.svg",
+    "dice/face_3.svg",
+    "dice/face_4.svg",
+    "dice/face_5.svg",
+    "dice/face_6.svg",
+    "tokens/red.svg",
+    "tokens/green.svg",
+    "tokens/yellow.svg",
+    "tokens/blue.svg",
+    "board/ludo_board.svg",
+    "branding/app_icon.svg",
+    "branding/wordmark.svg",
+    "branding/splash.svg",
+    "ui/roll_button.svg"
+  ],
+  "assets": [
+    {
+      "file": "dice/textures/ivory_1.svg",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "dice/textures/dark_1.svg",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "dice/textures/ivory_2.svg",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "dice/textures/dark_2.svg",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "dice/textures/ivory_3.svg",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "dice/textures/dark_3.svg",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "dice/textures/ivory_4.svg",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "dice/textures/dark_4.svg",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "dice/textures/ivory_5.svg",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "dice/textures/dark_5.svg",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "dice/textures/ivory_6.svg",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "dice/textures/dark_6.svg",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "dice/cube_net.svg",
+      "width": 512,
+      "height": 384
+    },
+    {
+      "file": "dice/shadow.svg",
+      "width": 160,
+      "height": 90
+    },
+    {
+      "file": "dice/tray.svg",
+      "width": 320,
+      "height": 200
+    },
+    {
+      "file": "tokens/red_selected.svg",
+      "width": 112,
+      "height": 112
+    },
+    {
+      "file": "tokens/red_flat.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "tokens/red_finished.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "board/overlays/red_legal_move.svg",
+      "width": 40,
+      "height": 40
+    },
+    {
+      "file": "board/overlays/red_turn_ring.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "board/overlays/red_direction.svg",
+      "width": 40,
+      "height": 40
+    },
+    {
+      "file": "players/red_avatar.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "players/red_panel.svg",
+      "width": 320,
+      "height": 100
+    },
+    {
+      "file": "tokens/green_selected.svg",
+      "width": 112,
+      "height": 112
+    },
+    {
+      "file": "tokens/green_flat.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "tokens/green_finished.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "board/overlays/green_legal_move.svg",
+      "width": 40,
+      "height": 40
+    },
+    {
+      "file": "board/overlays/green_turn_ring.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "board/overlays/green_direction.svg",
+      "width": 40,
+      "height": 40
+    },
+    {
+      "file": "players/green_avatar.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "players/green_panel.svg",
+      "width": 320,
+      "height": 100
+    },
+    {
+      "file": "tokens/yellow_selected.svg",
+      "width": 112,
+      "height": 112
+    },
+    {
+      "file": "tokens/yellow_flat.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "tokens/yellow_finished.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "board/overlays/yellow_legal_move.svg",
+      "width": 40,
+      "height": 40
+    },
+    {
+      "file": "board/overlays/yellow_turn_ring.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "board/overlays/yellow_direction.svg",
+      "width": 40,
+      "height": 40
+    },
+    {
+      "file": "players/yellow_avatar.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "players/yellow_panel.svg",
+      "width": 320,
+      "height": 100
+    },
+    {
+      "file": "tokens/blue_selected.svg",
+      "width": 112,
+      "height": 112
+    },
+    {
+      "file": "tokens/blue_flat.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "tokens/blue_finished.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "board/overlays/blue_legal_move.svg",
+      "width": 40,
+      "height": 40
+    },
+    {
+      "file": "board/overlays/blue_turn_ring.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "board/overlays/blue_direction.svg",
+      "width": 40,
+      "height": 40
+    },
+    {
+      "file": "players/blue_avatar.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "players/blue_panel.svg",
+      "width": 320,
+      "height": 100
+    },
+    {
+      "file": "board/overlays/safe_star.svg",
+      "width": 40,
+      "height": 40
+    },
+    {
+      "file": "board/overlays/capture.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "board/overlays/blocked.svg",
+      "width": 40,
+      "height": 40
+    },
+    {
+      "file": "ui/icons/play.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/pause.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/back.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/forward.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/close.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/check.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/menu.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/settings.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/sound_on.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/sound_off.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/music.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/vibration.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/restart.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/home.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/help.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/info.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/trophy.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/person.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/group.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/robot.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/globe.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/clock.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/lock.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/unlock.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/exit.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/sun.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/moon.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/language.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/dice.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/shake.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/swipe.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/timer.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/shield.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/code.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/plus.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/minus.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/icons/share.svg",
+      "width": 24,
+      "height": 24
+    },
+    {
+      "file": "ui/buttons/primary.svg",
+      "width": 320,
+      "height": 88
+    },
+    {
+      "file": "ui/buttons/secondary.svg",
+      "width": 320,
+      "height": 88
+    },
+    {
+      "file": "ui/buttons/danger.svg",
+      "width": 320,
+      "height": 88
+    },
+    {
+      "file": "ui/buttons/disabled.svg",
+      "width": 320,
+      "height": 88
+    },
+    {
+      "file": "ui/controls/toggle_on.svg",
+      "width": 64,
+      "height": 36
+    },
+    {
+      "file": "ui/controls/toggle_off.svg",
+      "width": 64,
+      "height": 36
+    },
+    {
+      "file": "ui/controls/checkbox_on.svg",
+      "width": 32,
+      "height": 32
+    },
+    {
+      "file": "ui/controls/checkbox_off.svg",
+      "width": 32,
+      "height": 32
+    },
+    {
+      "file": "ui/controls/slider_thumb.svg",
+      "width": 32,
+      "height": 32
+    },
+    {
+      "file": "ui/controls/radio_on.svg",
+      "width": 32,
+      "height": 32
+    },
+    {
+      "file": "ui/controls/radio_off.svg",
+      "width": 32,
+      "height": 32
+    },
+    {
+      "file": "backgrounds/light.svg",
+      "width": 480,
+      "height": 800
+    },
+    {
+      "file": "backgrounds/dark.svg",
+      "width": 480,
+      "height": 800
+    },
+    {
+      "file": "backgrounds/wood.svg",
+      "width": 480,
+      "height": 800
+    },
+    {
+      "file": "backgrounds/felt.svg",
+      "width": 480,
+      "height": 800
+    },
+    {
+      "file": "ui/dialog_panel.svg",
+      "width": 360,
+      "height": 240
+    },
+    {
+      "file": "ui/card_panel.svg",
+      "width": 320,
+      "height": 128
+    },
+    {
+      "file": "ui/turn_timer_ring.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "ui/gesture_hint.svg",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "results/medal_1.svg",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "results/medal_2.svg",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "results/medal_3.svg",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "results/trophy.svg",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "results/confetti.svg",
+      "width": 320,
+      "height": 200
+    },
+    {
+      "file": "results/finish_flag.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "branding/adaptive_foreground.svg",
+      "width": 108,
+      "height": 108
+    },
+    {
+      "file": "branding/adaptive_background.svg",
+      "width": 108,
+      "height": 108
+    },
+    {
+      "file": "branding/monochrome.svg",
+      "width": 108,
+      "height": 108
+    }
+  ],
+  "notes": "All SVGs are editable source artwork. Convert or render at runtime. UI icons use dark strokes; tint for dark theme. Button and player-panel labels are drawn by the Android UI."
+}

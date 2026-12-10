@@ -9,8 +9,9 @@ A free and open-source native Android Ludo game project focused on fair dice rol
 
 ## Current development snapshot
 
-The Update00 branch contains a Kotlin dice engine and 15 original SVG assets: a board, six dice faces, four player tokens, an icon, wordmark, splash graphic and roll button. The engine uses SecureRandom.nextInt(6) + 1 and commits the result before its 1.2-second cosmetic animation. It requires kotlinx-coroutines-core (or kotlinx-coroutines-android).
+The Update00 branch contains a Kotlin dice engine and 130 original SVG assets, including a board, dice faces and textures, tokens, branding, UI controls and icons, player indicators, backgrounds and result graphics. The engine uses SecureRandom.nextInt(6) + 1 and commits the result before its nominal 1.2-second cosmetic animation. It requires kotlinx-coroutines-core (or kotlinx-coroutines-android).
 
-This is not yet a buildable Android application. No Gradle configuration, activity, manifest, game rules or APK are included. SVGs are source assets; Android needs SVG rendering or conversion to suitable drawables. Text in branding is a draft and may require font-independent paths for production.
+This is not yet a buildable Android application. No Gradle configuration, activity, manifest, game rules or APK are included. SVGs are source assets; Android needs SVG rendering or conversion to suitable drawables.
 
-See [design notes](docs/realistic-dice-engine.md) for planned gameplay and rendering features.
+See the [asset catalog](docs/assets.md) and [design notes](docs/realistic-dice-engine.md).
+
