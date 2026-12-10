@@ -1,17 +1,24 @@
 # FOSS Ludo
 
-A free and open-source native Android Ludo game project focused on fair dice rolls and a physical board-game experience.
+Free, open-source native Android Ludo, with fair dice and the classic physical-board experience.
 
 - App name: FOSS Ludo
-- Application ID (planned): `com.sumon.fofssludo`
-- APK name (planned): `FOSS-Ludo.apk`
-- License: [GNU GPL v3](LICENSE)
+- Package: `com.sumon.fofssludo`
+- Project license: [GNU GPL v3](LICENSE)
+- Original Chogan Ludo attribution: [MIT notice](third-party/chogan-MIT.txt)
 
-## Current development snapshot
+## Update00 development snapshot
 
-The Update00 branch contains a Kotlin dice engine and 130 original SVG assets, including a board, dice faces and textures, tokens, branding, UI controls and icons, player indicators, backgrounds and result graphics. The engine uses SecureRandom.nextInt(6) + 1 and commits the result before its nominal 1.2-second cosmetic animation. It requires kotlinx-coroutines-core (or kotlinx-coroutines-android).
+Native Kotlin port of Chogan Ludo's rules, AI, quick/full matches and board geometry. FOSS Ludo's secure dice engine remains authoritative. Includes native match/setup prototype, local save/restore and the existing 130 SVG assets. No Carrom, WebView or embedded web game is used.
 
-This is not yet a buildable Android application. No Gradle configuration, activity, manifest, game rules or APK are included. SVGs are source assets; Android needs SVG rendering or conversion to suitable drawables.
+## Build
 
-See the [asset catalog](docs/assets.md) and [design notes](docs/realistic-dice-engine.md).
+JDK 17, Gradle 8.10.2 and Android SDK 35. Minimum Android API 24. A Gradle wrapper and CI are still pending.
 
+```sh
+gradle :app:testDebugUnitTest :app:assembleDebug
+```
+
+The Android build and device testing have not yet been verified.
+
+See [game design](docs/game-design.md), [native port](docs/chogan-ludo-port.md), [assets](docs/assets.md) and [dice design](docs/realistic-dice-engine.md).
