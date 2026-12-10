@@ -21,3 +21,18 @@ Project code and original artwork remain GPLv3. Imported Kenney artwork and soun
 - `third-party/assets/kenney/boardgame-pack/license.txt` — `e496beaaba8daaea0171582e3a90792663bfe741`
 
 The OGG files are packaged assets only; playback is not yet wired into the game.
+
+## Kenney UI Pack and additional board-game sounds
+
+- Author: Kenney
+- Original UI pack: https://kenney.nl/assets/ui-pack
+- Mirror: https://github.com/OmniTender-Systems/game-visual-assets/tree/main/vendor/kenney/ui-pack
+- License: CC0 1.0; original UI notice in third-party/assets/kenney/ui-pack/License.txt
+
+- `third-party/assets/kenney/ui-pack/Vector/Blue/button_rectangle_depth_flat.svg` — `0a3a7c95de98f16743229f91345104f88fdad84f`
+- `third-party/assets/kenney/ui-pack/Vector/Blue/check_square_color_checkmark.svg` — `fc64cee49333cba516805a3977223d5840e98e76`
+- `third-party/assets/kenney/ui-pack/Vector/Blue/slide_horizontal_color.svg` — `2559469dd20b853862a272c5e42a55622b779014`
+- `third-party/assets/kenney/ui-pack/Vector/Blue/star.svg` — `3cc98d8277dbda4920b9f40fd7a95abe3f3a36ad`
+- `third-party/assets/kenney/ui-pack/License.txt` — `a8334da095dea694756ae286fdb3d70a50dbdc83`
+- `app/src/main/assets/audio/kenney/boardgame-pack/chipsCollide1.ogg` — `9eea3d6f07e0ef1c75bbc227c0b86eba6f438053`
+- `app/src/main/assets/audio/kenney/boardgame-pack/dieThrow2.ogg` — `4e876b222986a2c0557d26460db49589e6c35b10`
