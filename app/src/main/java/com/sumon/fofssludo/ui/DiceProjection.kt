@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.sumon.fofssludo.ui
+
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** Reusable linear transform for one frame. Input is a unit cube coordinate.
+ * Compose the committed face orientation, relative quaternion and fixed camera.
+ */
+internal class DiceProjection{
+    private val m=FloatArray(9)
+    private val cameraCx=cos(-.18f);private val cameraSx=sin(-.18f)
+    private val cameraCy=cos(.22f);private val cameraSy=sin(.22f)
+    var x=0f;private set
+    var y=0f;private set
+    var z=0f;private set
+    fun prepare(target:Int,q:TrayPhysics.Rotation){
+        // Columns are transformed unit basis vectors. Fixed quarter turns are exact.
+        for(i in 0..2){
+            val a=if(i==0)1f else 0f;val b=if(i==1)1f else 0f;val c=if(i==2)1f else 0f
+            val bx=when(target){2->-c;5->c;6->-a;else->a}
+            val by=when(target){3->-c;4->c;else->b}
+            val bz=when(target){2->a;5->-a;6->-c;3->b;4->-b;else->c}
+            val tx=2f*(q.y*bz-q.z*by);val ty=2f*(q.z*bx-q.x*bz);val tz=2f*(q.x*by-q.y*bx)
+            val qx=bx+tx*q.w+(q.y*tz-q.z*ty)
+            val qy=by+ty*q.w+(q.z*tx-q.x*tz)
+            val qz=bz+tz*q.w+(q.x*ty-q.y*tx)
+            val py=qy*cameraCx-qz*cameraSx;val pz=qy*cameraSx+qz*cameraCx
+            m[i]=qx*cameraCy+pz*cameraSy
+            m[3+i]=py
+            m[6+i]=-qx*cameraSy+pz*cameraCy
+        }
+    }
+    fun transform(a:Float,b:Float,c:Float){
+        x=m[0]*a+m[1]*b+m[2]*c
+        y=m[3]*a+m[4]*b+m[5]*c
+        z=depth(a,b,c)
+    }
+    fun depth(a:Float,b:Float,c:Float)=m[6]*a+m[7]*b+m[8]*c
+    fun project(a:Float,b:Float,c:Float,cx:Float,cy:Float,size:Float){
+        transform(a,b,c)
+        val perspective=5f/(5f-z)
+        x=cx+x*size*perspective;y=cy+y*size*perspective
+    }
+}

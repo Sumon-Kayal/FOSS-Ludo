@@ -52,7 +52,8 @@ object TrayPhysics {
             // response. Tangential friction is bounded by the normal impulse.
             repeat(4){for(plane in planes){
                 val n=plane.normal
-                val r=corners.map{q.rotate(it)}.minBy{it.dot(n)}
+                var r=q.rotate(corners[0]);var lowest=r.dot(n)
+                for(i in 1 until corners.size){val candidate=q.rotate(corners[i]);val depth=candidate.dot(n);if(depth<lowest){r=candidate;lowest=depth}}
                 val depth=plane.offset-(pos+r).dot(n)
                 if(depth>0f){
                     pos+=n*depth

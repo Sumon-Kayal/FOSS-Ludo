@@ -20,7 +20,6 @@ import com.sumon.fofssludo.ludo.LudoSession
 import com.sumon.fofssludo.ludo.LudoSave
 import com.sumon.fofssludo.ludo.AdvancedStats
 import com.sumon.fofssludo.ludo.ProgressBackup
-import com.sumon.fofssludo.ludo.RecordCounts
 import com.sumon.fofssludo.ludo.LifetimeStats
 import com.sumon.fofssludo.ludo.MatchStore
 import com.sumon.fofssludo.ludo.MatchTransaction
@@ -56,9 +55,7 @@ class MainActivity:Activity(){
     private var modal=false
     private var ioFailed=false
     private var playing=false
-    private var timerKey=""
-    private var timerRemaining=0L
-    private var timerStarted=0L
+    private val turnClock=com.sumon.fofssludo.ludo.TurnClock{SystemClock.elapsedRealtime()}
     private lateinit var timerLabel:TextView
     private var displayFace=0
     private var message=""
@@ -120,8 +117,7 @@ class MainActivity:Activity(){
         theme=runCatching{GameTheme.valueOf(prefs.getString("theme","LIGHT")!!)}.getOrDefault(GameTheme.LIGHT)
         sound=prefs.getBoolean("sound",true);haptics=prefs.getBoolean("haptics",true);reduced=prefs.getBoolean("reduced",false);shake=prefs.getBoolean("shake",false)
         tilt=prefs.getBoolean("tilt",false);symbols=prefs.getBoolean("symbols",false);preview=prefs.getBoolean("preview",true);animationScale=prefs.getFloat("animationScale",1f).coerceIn(.65f,1.5f)
-        timerKey=savedInstanceState?.getString("timerKey")?:""
-        timerRemaining=savedInstanceState?.getLong("timerRemaining")?:0L
+        turnClock.restore(savedInstanceState?.getString("timerKey")?:"",savedInstanceState?.getLong("timerRemaining")?:0L)
         audio=GameAudio(this)
         @Suppress("DEPRECATION")
         val retained=lastNonConfigurationInstance as? Retained
@@ -159,7 +155,7 @@ class MainActivity:Activity(){
             loadFailed=true;message=getString(R.string.load_error)
         }
     }
-    override fun onSaveInstanceState(outState:Bundle){outState.putBoolean("playing",playing);outState.putString("timerKey",timerKey);outState.putLong("timerRemaining",remainingTime());super.onSaveInstanceState(outState)}
+    override fun onSaveInstanceState(outState:Bundle){outState.putBoolean("playing",playing);outState.putString("timerKey",turnClock.key);outState.putLong("timerRemaining",turnClock.remaining());super.onSaveInstanceState(outState)}
     override fun onResume(){super.onResume();resumed=true;registerShake();render();schedule()}
     override fun onPause(){intro?.dismiss();intro=null;resumed=false;sensors.unregisterListener(shakeListener);stopPresentation();audio.pause();super.onPause()}
     override fun onDestroy(){intro?.dismiss();intro=null;handler.removeCallbacksAndMessages(null);dialog?.setOnDismissListener(null);dialog?.dismiss();audio.release();super.onDestroy()}
@@ -385,8 +381,7 @@ class MainActivity:Activity(){
         }else{message=getString(R.string.save_error);if(playing)render() else showHome()}
     }
     private fun canAdvance()=playing&&resumed&&!modal&&!rolling&&!moving&&!ioFailed
-    private fun remainingTime()=if(timerStarted==0L)timerRemaining else (timerRemaining-(SystemClock.elapsedRealtime()-timerStarted)).coerceAtLeast(0L)
-    private fun freezeTimer(){timerRemaining=remainingTime();timerStarted=0L}
+    private fun freezeTimer(){turnClock.pause()}
     private fun timerPhase(s:LudoSession)=s.snapshot.matchId+":"+s.state.rolls+":"+s.state.turn+":"+s.pending
     private fun startTimer(s:LudoSession,ticket:Long){
         if(!::timerLabel.isInitialized)return
@@ -394,13 +389,11 @@ class MainActivity:Activity(){
         if(seconds==0||s.isBot||s.dead()!=null||(s.pending!=0&&s.snapshot.autoMove&&s.legalMoves().size==1)){
             freezeTimer();timerLabel.visibility=View.GONE;return
         }
-        val key=timerPhase(s)
-        if(key!=timerKey){timerKey=key;timerRemaining=seconds*1000L;timerStarted=0L}
-        if(timerStarted==0L)timerStarted=SystemClock.elapsedRealtime()
+        turnClock.start(timerPhase(s),seconds)
         timerLabel.visibility=View.VISIBLE
         fun tick(){
             if(!canAdvance()||session!==s||ticket!=generation)return
-            val left=remainingTime()
+            val left=turnClock.remaining()
             timerLabel.text=getString(R.string.time_left,(left+999)/1000)
             if(left>0){handler.postDelayed({tick()},minOf(left,250L));return}
             freezeTimer()
@@ -680,50 +673,11 @@ class MainActivity:Activity(){
         val practice=PracticeView(builder.context,theme,symbols,preview)
         showDialog(builder.setTitle(R.string.practice).setView(ScrollView(builder.context).apply{addView(practice)}).setPositiveButton(R.string.done,null))
     }
-    private fun duration(ms:Long)=if(ms<=0)"—" else getString(R.string.progress_duration,ms/60000,(ms/1000)%60)
-    private fun modeName(mode:E.Mode)=getString(when(mode){E.Mode.CLASSIC->R.string.mode_classic;E.Mode.RANKED->R.string.mode_ranked;E.Mode.TEAMS->R.string.mode_teams})
-    private fun difficultyName(group:String)=getString(when(group){
-        "EASY"->R.string.easy;"MEDIUM"->R.string.medium;"HARD"->R.string.hard;"MIXED"->R.string.progress_mixed;else->R.string.progress_local})
-    private fun countText(c:RecordCounts)=getString(R.string.progress_record,c.wins,c.played,duration(c.fastestMillis))
+    private val progressDialogs by lazy{ProgressDialogs(this,cache,{theme},::dialogBuilder,::showDialog,::playerName,::colourName)}
     private fun showStatistics(){
-        val s=session
-        val text=buildString{
-            append(getString(R.string.completed_prefix)+lifetime.matches+getString(R.string.human_winners)+lifetime.humanWins+getString(R.string.ai_winners)+lifetime.aiWins+getString(R.string.total_rolls)+lifetime.rolls+getString(R.string.recorded_captures)+lifetime.captures+getString(R.string.best_rolls)+(if(lifetime.bestRolls>0)lifetime.bestRolls.toString() else "—"))
-            appendLine();appendLine(getString(R.string.progress_fastest,duration(lifetime.advanced.fastestHumanMillis)))
-            appendLine(getString(R.string.face_counts));appendLine(lifetime.faces.mapIndexed{i,n->"${i+1}: $n"}.joinToString(" • "))
-            appendLine(getString(R.string.best_streak)+lifetime.bestHumanStreak)
-            appendLine();appendLine(getString(R.string.progress_modes))
-            E.Mode.entries.forEach{appendLine(modeName(it)+": "+countText(lifetime.advanced.modes[it]?:RecordCounts()))}
-            appendLine();appendLine(getString(R.string.progress_difficulties))
-            AdvancedStats.DIFFICULTIES.forEach{appendLine(difficultyName(it)+": "+countText(lifetime.advanced.difficulty[it]?:RecordCounts()))}
-            appendLine(getString(R.string.progress_legacy_note))
-            if(s!=null){appendLine();appendLine(getString(R.string.current_match));append(s.state.colours.indices.joinToString("\n"){i->playerName(s,i)+": "+s.state.positions[i].count{it==E.HOME}+"/"+s.state.tokenCount+getString(R.string.home_bullet)+s.snapshot.seatRolls[i]+getString(R.string.rolls_bullet)+s.snapshot.captures[i]+getString(R.string.captures_suffix)})}
-        }
-        val builder=dialogBuilder();val ctx=builder.context
-        val content=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(8),dp(16),dp(8))}
-        content.addView(TextView(ctx).apply{this.text=text;textSize=16f})
-        fun action(id:Int,enabled:Boolean=true,run:()->Unit){
-            content.addView(Button(ctx).apply{setText(id);isAllCaps=false;minHeight=dp(48);isEnabled=enabled;setOnClickListener{run()}})
-        }
-        action(R.string.history){showHistory()}
-        action(R.string.progress_profiles){showProfiles()}
         val ready=transaction.pending==null&&!ioFailed&&!loadFailed&&transaction.committed!=null
-        action(R.string.progress_export,ready){launchBackup(false)}
-        action(R.string.progress_import,!ioFailed&&transaction.pending==null){confirmImport()}
-        action(R.string.progress_reset,ready){confirmResetStats()}
-        showDialog(builder.setTitle(R.string.match_stats).setView(ScrollView(ctx).apply{addView(content)}).setPositiveButton(R.string.ok,null))
-    }
-    private fun showProfiles(){
-        val builder=dialogBuilder();val ctx=builder.context
-        val content=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(8),dp(16),dp(8))}
-        content.addView(TextView(ctx).apply{setText(R.string.progress_profile_hint)})
-        for(profile in lifetime.advanced.profiles.values.sortedBy{AdvancedStats.key(it.name)}){
-            val line=LinearLayout(ctx).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;minimumHeight=dp(56)}
-            line.addView(SvgView(ctx,cache).apply{asset=profile.avatar.asset(E.Colour.RED)},LinearLayout.LayoutParams(dp(44),dp(44)))
-            line.addView(TextView(ctx).apply{text=profile.name+"\n"+countText(profile.record);textSize=16f},LinearLayout.LayoutParams(0,-2,1f))
-            content.addView(line)
-        }
-        showDialog(builder.setTitle(R.string.progress_profiles).setView(ScrollView(ctx).apply{addView(content)}).setPositiveButton(R.string.ok,null))
+        progressDialogs.showStatistics(lifetime,session,ready,!ioFailed&&transaction.pending==null,
+            {launchBackup(false)},::confirmImport,::confirmResetStats)
     }
     private fun confirmResetStats(){
         showDialog(dialogBuilder().setTitle(R.string.progress_reset).setMessage(R.string.progress_reset_confirm)
@@ -765,38 +719,13 @@ class MainActivity:Activity(){
                 if(!transaction.replace(candidate){store.write(it)}){
                     loadFailed=false;ioFailed=true;message=getString(R.string.save_error);showHome();return
                 }
-                publish();loadFailed=false;message="";displayFace=session?.pending?:0;timerKey="";timerRemaining=0;timerStarted=0
+                publish();loadFailed=false;message="";displayFace=session?.pending?:0;turnClock.clear()
                 showHome()
             }
             Toast.makeText(this,R.string.progress_done,Toast.LENGTH_SHORT).show()
         }catch(_:Exception){Toast.makeText(this,R.string.progress_file_error,Toast.LENGTH_LONG).show()}
     }
-    private fun showHistory(){
-        val fmt=java.text.DateFormat.getDateTimeInstance()
-        val text=lifetime.history.joinToString("\n\n"){h->
-            val name=h.winner.ifBlank{h.winnerColour?.let{colourName(it)}?:"—"}
-            val date=if(h.finishedAt>0)fmt.format(java.util.Date(h.finishedAt)) else "—"
-            val duration=duration(h.elapsedMillis)
-            "$date\n$name"+getString(R.string.wins_suffix)+(if(h.ai)getString(R.string.ai_suffix) else "")+
-                "\n"+getString(R.string.players)+": "+h.players+" • "+getString(R.string.dice_prefix)+h.rolls+" • "+duration+"\n"+listOfNotNull(h.mode?.let{modeName(it)},h.difficulty?.let{difficultyName(it)},getString(R.string.progress_history_captures,h.captures)).joinToString(" • ")
-        }
-        showDialog(dialogBuilder().setTitle(getString(R.string.history)).setMessage(text.ifBlank{getString(R.string.no_history)}).setPositiveButton(getString(R.string.ok),null))
-    }
-    private fun showAchievements(){
-        val s=session
-        val items=listOf(getString(R.string.first_roll) to ("first_roll" in lifetime.unlocked||lifetime.rolls>0||(s?.state?.rolls?:0)>0),getString(R.string.first_home) to ("first_home" in lifetime.unlocked||lifetime.matches>0||s?.state?.positions?.any{E.HOME in it}==true),getString(R.string.first_capture) to ("first_capture" in lifetime.unlocked||lifetime.captures>0),getString(R.string.match_completed) to ("match_completed" in lifetime.unlocked||lifetime.matches>0),getString(R.string.ten_matches) to ("ten_matches" in lifetime.unlocked||lifetime.matches>=10),getString(R.string.hundred_captures) to ("hundred_captures" in lifetime.unlocked||lifetime.captures>=100),getString(R.string.human_victory) to ("human_victory" in lifetime.unlocked||lifetime.humanWins>0))
-        val builder=dialogBuilder();val ctx=builder.context
-        val list=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(8),dp(16),dp(8))}
-        for((name,done) in items){
-            val line=LinearLayout(ctx).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;minimumHeight=dp(48)}
-            // Tint the monochrome icon for the current dialog palette.
-            val picture=ImageView(ctx).apply{setImageDrawable(cache.icon(if(done)"ui/icons/unlock.svg" else "ui/icons/lock.svg",dp(24),theme.text));importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO}
-            line.addView(picture,LinearLayout.LayoutParams(dp(32),dp(32)))
-            line.addView(TextView(ctx).apply{text=(if(done)getString(R.string.unlocked) else getString(R.string.locked))+name;textSize=16f},LinearLayout.LayoutParams(0,-2,1f))
-            list.addView(line)
-        }
-        showDialog(builder.setTitle(getString(R.string.achievements)).setView(ScrollView(ctx).apply{addView(list)}).setPositiveButton(getString(R.string.ok),null))
-    }
+    private fun showAchievements(){progressDialogs.showAchievements(lifetime,session)}
     private fun shareResult(s:LudoSession){
         if(s.state.winner<0)return
         val text=buildString{

@@ -91,7 +91,7 @@ python3 .github/scripts/regression_bot.py static
 python3 .github/scripts/regression_bot.py report
 ```
 
-Automated tests do not replace physical-device, accessibility or performance testing. Dice range tests are not a statistical proof of uniformity.
+The renderer reuses geometry buffers, and countdown/progress presentation are separated from the activity; see [technical optimization](docs/technical-optimization.md). Automated tests do not replace physical-device, accessibility or performance testing. Dice range tests are not a statistical proof of uniformity.
 
 ## Project structure
 

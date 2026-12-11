@@ -38,7 +38,13 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
     private var state:E.State?=null
     private var spots=emptyList<BoardGeometry.Spot>()
-    private var area=RectF()
+    private val area=RectF()
+    private val drawRect=RectF()
+    private var blockadeCells=emptyList<Int>()
+    private var lastLegal=emptyList<Int>()
+    private var lastPreview=true
+    private val plainLabels=Array(4){(it+1).toString()}
+    private val symbolLabels=Array(4){seat->Array(4){token->arrayOf("●","▲","■","◆")[seat]+(token+1)}}
     private var touch:BoardGeometry.Spot?=null
     private var touchX=0f
     private var touchY=0f
@@ -88,7 +94,11 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
 
     init { isClickable=true;contentDescription=context.getString(R.string.board_description) }
     fun update(s:E.State?,legal:List<Int>,face:Int=0){
-        touch=null;state=s;spots=s?.let{BoardGeometry.spots(it,legal)}?:emptyList();pendingFace=face
+        touch=null
+        if(state==s&&lastLegal==legal&&pendingFace==face&&lastPreview==showPreview){invalidate();return}
+        if(state!=s)blockadeCells=s?.let{st->st.colours.indices.flatMap{E.blockades(st,it)}}?:emptyList()
+        state=s;lastLegal=legal.toList();lastPreview=showPreview
+        spots=s?.let{BoardGeometry.spots(it,legal)}?:emptyList();pendingFace=face
         destinations=if(s!=null&&showPreview&&face in 1..6)legal.mapNotNull{k->
             E.play(s,k,face)?.let{r->BoardGeometry.point(s.colours[s.turn],k,r.state.positions[s.turn][k],s.tokenCount) to r.captured.isNotEmpty()}
         }.distinct() else emptyList()
@@ -99,15 +109,15 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
         val size=minOf(width,height).toFloat()
         if(size<=0)return
         val x=(width-size)/2;val y=(height-size)/2
-        area=RectF(x,y,x+size,y+size)
-        canvas.drawPicture(texture,RectF(0f,0f,width.toFloat(),height.toFloat()))
+        area.set(x,y,x+size,y+size)
+        drawRect.set(0f,0f,width.toFloat(),height.toFloat());canvas.drawPicture(texture,drawRect)
         canvas.drawPicture(board,area)
         val s=state?:return
         val unit=size/15
         // Blockades use the same coordinate map as move validation.
-        for(seat in s.colours.indices) for(index in E.blockades(s,seat)){
+        for(index in blockadeCells){
             val cell=E.track[index]
-            blockedArt?.let{canvas.drawPicture(it,RectF(x+cell.x*unit,y+cell.y*unit,x+(cell.x+1)*unit,y+(cell.y+1)*unit))}
+            blockedArt?.let{drawRect.set(x+cell.x*unit,y+cell.y*unit,x+(cell.x+1)*unit,y+(cell.y+1)*unit);canvas.drawPicture(it,drawRect)}
             paint.color=0xFF172338.toInt()
             paint.style=Paint.Style.STROKE
             paint.strokeWidth=unit*.085f
@@ -118,7 +128,7 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
         for((point,capture) in destinations){
             val px=x+point.x*unit;val py=y+point.y*unit
             (if(capture)captureArt else legalArt[s.colours[s.turn]])?.let{
-                canvas.drawPicture(it,RectF(px-unit*.30f,py-unit*.30f,px+unit*.30f,py+unit*.30f))
+                drawRect.set(px-unit*.30f,py-unit*.30f,px+unit*.30f,py+unit*.30f);canvas.drawPicture(it,drawRect)
             }
             paint.style=Paint.Style.STROKE;paint.strokeWidth=unit*.07f
             paint.color=if(capture)0xFFB91C1C.toInt() else Color.WHITE
@@ -131,20 +141,20 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
             val px=x+t.centre.x*unit;val py=y+t.centre.y*unit
             val r=t.radius*unit
             if(t.movable){
-                rings[s.colours[t.seat]]?.let{canvas.drawPicture(it,RectF(px-r*1.42f,py-r*1.42f,px+r*1.42f,py+r*1.42f))}
+                rings[s.colours[t.seat]]?.let{drawRect.set(px-r*1.42f,py-r*1.42f,px+r*1.42f,py+r*1.42f);canvas.drawPicture(it,drawRect)}
                 paint.color=0xFF172338.toInt();paint.style=Paint.Style.STROKE
                 paint.strokeWidth=unit*.075f;canvas.drawCircle(px,py,r*1.36f,paint)
                 paint.style=Paint.Style.FILL
             }
             val art=if(transient==null&&s.positions[t.seat][t.token]==E.HOME)finished else tokens
-            canvas.drawPicture(checkNotNull(art[s.colours[t.seat]]),RectF(px-r,py-r,px+r,py+r))
+            drawRect.set(px-r,py-r,px+r,py+r);canvas.drawPicture(checkNotNull(art[s.colours[t.seat]]),drawRect)
             // Label tokens independently of colour and match the selection buttons.
             if((t.movable||showSymbols)&&r>=5f){
                 paint.style=Paint.Style.FILL;paint.color=Color.WHITE
                 paint.textAlign=Paint.Align.CENTER;paint.textSize=r*.95f
                 paint.typeface=android.graphics.Typeface.DEFAULT_BOLD
                 paint.setShadowLayer(1.5f,0f,0f,Color.BLACK)
-                val marker=if(showSymbols)listOf("●","▲","■","◆")[s.colours[t.seat].ordinal]+(t.token+1) else (t.token+1).toString()
+                val marker=if(showSymbols)symbolLabels[s.colours[t.seat].ordinal][t.token] else plainLabels[t.token]
                 canvas.drawText(marker,px,py-(paint.ascent()+paint.descent())/2,paint)
                 paint.clearShadowLayer()
             }
