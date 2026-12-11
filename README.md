@@ -14,7 +14,9 @@
   <img alt="Development (pre-alpha)" src="https://img.shields.io/badge/status-dev-orange">
 </p>
 
-## About
+[Download](#download) · [Features](#features) · [Build from source](#build-from-source) · [Documentation](#documentation) · [Contributing](#contributing) · [License](#license-and-acknowledgements)
+
+## Overview
 
 FOSS Ludo brings the traditional physical-board experience to Android without requiring an internet connection. Play with friends on one device or challenge computer opponents, customize the rules, and resume a saved match at any time.
 
@@ -41,7 +43,7 @@ The game intentionally has no online, LAN or Bluetooth multiplayer. All gameplay
 Development APKs are available from [GitHub Actions](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml?query=branch%3Amain).
 
 1. Open the latest successful **Android debug build** for `main`.
-2. Download the **FOSS-Ludo-debug** artifact (GitHub sign-in may be required).
+2. Download the **FOSS-Ludo-debug** artifact (GitHub sign-in may be required). On builds that support manual ABI selection, the artifact includes an ABI suffix, such as `FOSS-Ludo-debug-universal`.
 3. Extract the archive to obtain `FOSS-Ludo.apk` and `SHA256SUMS`.
 4. Install the APK on Android 7.0 or later.
 
@@ -53,7 +55,7 @@ sha256sum -c SHA256SUMS
 
 > These APKs are debug-signed development builds, not stable production releases. Android may require permission to install apps from the selected file manager. CI artifacts expire after seven days.
 
-## Test releases
+### Test releases
 
 Use the manual [Debug-signed test release workflow](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/test-release.yml) after it exists on the default branch. Select the source branch and enter a unique tag such as `test-0.1.0-01` (1–64 ASCII letters, digits, dots, underscores or hyphens after `test-`, starting with a letter or digit and satisfying Git ref-name rules). The workflow runs the static checks and JVM tests, assembles the debug APK, verifies its signature and publishes a GitHub prerelease containing `FOSS-Ludo.apk`, `SHA256SUMS` and `signing-info.txt`. GitHub supplies the corresponding source archives. No production signing credentials are required.
 
@@ -117,17 +119,37 @@ third-party/          # Attribution and source assets
 
 ## Documentation
 
+### Gameplay and design
+
 | Document | Description |
 | --- | --- |
 | [Game design](docs/game-design.md) | Architecture and design goals |
 | [Ludo rules](docs/ludo-rules-research.md) | Rule presets and gameplay research |
+| [Advanced gameplay](docs/advanced-gameplay.md) | Rankings, teams, timers, save slots and AI |
+| [Offline feature expansion](docs/offline-feature-expansion.md) | Customization, motion and progression |
+| [Native UI overhaul](docs/ui-overhaul.md) | Native interface and gameplay polish |
+| [UI completion](docs/ui-completion.md) | Practice, layouts, startup and avatars |
+
+### Engineering and distribution
+
+| Document | Description |
+| --- | --- |
 | [Native port](docs/chogan-ludo-port.md) | Chogan-derived implementation and attribution |
 | [Dice engine](docs/realistic-dice-engine.md) | Outcome-constrained 3D dice design |
-| [Feature expansion](docs/offline-feature-expansion.md) | Customization, motion and progression |
 | [Stability](docs/stability-pass.md) | Atomic persistence and lifecycle handling |
+| [Technical optimization](docs/technical-optimization.md) | Rendering and performance engineering |
 | [Regression bot](docs/regression-bot.md) | Automated verification |
+| [Test releases](docs/test-release.md) | Debug signing, release workflow and migration precautions |
 | [Asset catalog](docs/assets.md) | Runtime SVG integration and inventory |
 | [Third-party assets](THIRD_PARTY_ASSETS.md) | Asset provenance and licensing |
+
+### Project background
+
+| Document | Description |
+| --- | --- |
+| [Developer's confession](docs/developer-confession.md) | The project's origins, AI-Driven UI Engineering and Android-only development workflow |
+
+Some engineering documents describe earlier development phases; the README summarizes the current branch's features and distribution policy.
 
 ## Roadmap
 
@@ -138,28 +160,6 @@ third-party/          # Attribution and source assets
 - Validate debug-signed test prereleases, instrumentation coverage, lint, dependency notices and device compatibility. Production signing and F-Droid packaging are out of scope for this phase.
 
 Network multiplayer is outside the project scope.
-
-## Developer's Confession
-
-### What this project was
-
-FOSS Ludo began as an experiment to discover how far I could develop a native Android application using AI-assisted engineering.
-
-### Why I'm doing this
-
-As an Android user for over a decade, I wanted to create a genuinely free, offline Ludo game without advertisements, tracking, mandatory accounts or in-app purchases.
-
-### How I'm doing this
-
-I follow a methodology I call **AI-Driven UI Engineering**. I focus on user experience, functional behaviour, dependencies and expected outcomes while delegating code implementation to AI.
-
-All of this was written using ChatGPT's Codex integration from my own Android device, without using a PC. I direct development from my phone, while GitHub Actions handles automated builds and tests on its runners.
-
-I use CodeRabbit AI in Assertive mode, CodeAnt AI, CodeQL (part of my planned security-review pipeline), automated regression tests and GitHub Actions to review and validate the implementation.
-
-I also personally test development builds on my own Android device.
-
-This project is both a game and a continuing experiment in AI-assisted software engineering, learning and open-source development.
 
 ## Contributing
 
