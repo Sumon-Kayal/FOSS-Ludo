@@ -204,4 +204,5 @@
     <string name="progress_profile_overflow">প্রোফাইলের সীমা পূর্ণ হয়েছে। এই খেলোয়াড়দের প্রোফাইলের স্থান নেই: %1$s। ব্যক্তিগত রেকর্ড ছাড়া অতিথি হিসেবে চালিয়ে যান, অথবা সেভ করা ম্যাচ অপরিবর্তিত রাখতে বাতিল করুন।</string>
     <string name="progress_continue_guests">অতিথি হিসেবে চালিয়ে যান</string>
     <string name="player_avatar_selection">খেলোয়াড় %1$d-এর অবতার: %2$s</string>
+    <string name="save_working">খেলার তথ্য সংরক্ষণ বা লোড করা হচ্ছে…</string>
 </resources>

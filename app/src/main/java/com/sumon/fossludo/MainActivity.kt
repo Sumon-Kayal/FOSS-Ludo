@@ -36,6 +36,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.asCoroutineDispatcher
+import java.util.concurrent.Executors
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -44,6 +48,14 @@ class MainActivity:Activity(){
     // Independent of gameplay Handler cancellation; closed when this activity is destroyed.
     private val backupScope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private var backupBusy=false
+    private var loading=false
+    private var saveTask:Deferred<Boolean>?=null
+    private val saving get()=saveTask!=null
+    // Process-wide queue: a recreated activity reads after outstanding disk writes.
+    private companion object {
+        val diskDispatcher=Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+        val diskScope=CoroutineScope(SupervisorJob()+diskDispatcher)
+    }
     private var destroying=false
     private val dice=DiceEngine()
     private val random=SecureRandom()
@@ -55,10 +67,10 @@ class MainActivity:Activity(){
     private val store by lazy{MatchStore(java.io.File(filesDir,"match-state.json"))}
     private var transaction=MatchTransaction()
     private var loadFailed=false
-    private data class Retained(val transaction:MatchTransaction,val playing:Boolean)
+    private data class Retained(val transaction:MatchTransaction,val playing:Boolean,val task:Deferred<Boolean>?)
     @Suppress("DEPRECATION")
     override fun onRetainNonConfigurationInstance():Any? =
-        if(transaction.pending!=null)Retained(transaction,playing) else null
+        if(transaction.pending!=null)Retained(transaction,playing,saveTask) else null
     private var generation=0L
     private var resumed=false
     private var rolling=false
@@ -138,41 +150,50 @@ class MainActivity:Activity(){
         audio=GameAudio(this)
         @Suppress("DEPRECATION")
         val retained=lastNonConfigurationInstance as? Retained
+        fun finishStartup(){
+            if(savedInstanceState?.getBoolean("backupInterrupted")==true&&retained?.task==null)
+                Toast.makeText(this,R.string.progress_file_error,Toast.LENGTH_LONG).show()
+            if((retained?.playing==true||savedInstanceState?.getBoolean("playing")==true)&&session!=null)showGame() else showHome()
+            if(savedInstanceState==null&&retained==null&&!playing&&!ioFailed&&!loadFailed&&!reduced&&
+                StartupIntro.animationsEnabled(this)){
+                intro=StartupIntro(this,root,cache,theme,animationScale).also{it.show()}
+            }
+        }
         if(retained!=null){
             transaction=retained.transaction
             transaction.committed?.let{session=LudoSession(it.snapshot);lifetime=it.stats}
-            ioFailed=transaction.pending!=null
+            saveTask=retained.task
+            ioFailed=transaction.pending!=null&&!saving
             if(ioFailed)message=getString(R.string.save_error)
-        }else loadMatch()
-        if(savedInstanceState?.getBoolean("backupInterrupted")==true){
-            Toast.makeText(this,R.string.progress_file_error,Toast.LENGTH_LONG).show()
-        }
-        if((retained?.playing==true||savedInstanceState?.getBoolean("playing")==true)&&session!=null)showGame() else showHome()
-        if(savedInstanceState==null&&retained==null&&!playing&&!ioFailed&&!loadFailed&&!reduced&&
-            StartupIntro.animationsEnabled(this)){
-            intro=StartupIntro(this,root,cache,theme,animationScale).also{it.show()}
-        }
+            finishStartup()
+            retained.task?.let{task->awaitSave(task,checkNotNull(transaction.pending)){if(playing)showGame() else showHome()}}
+        }else loadMatch{finishStartup()}
     }
-    private fun loadMatch(){
-        try{
-            val existing=store.read()
-            val initial=existing?:run{
-                val raw=prefs.getString("match",null)
-                if(raw==null)null else {
-                    val snapshot=checkNotNull(LudoSave.decode(raw))
-                    val stats=LifetimeStats(prefs.getLong("stats_matches",0),prefs.getLong("stats_human",0),
-                        prefs.getLong("stats_ai",0),prefs.getLong("stats_rolls",0),prefs.getLong("stats_captures",0),
-                        prefs.getInt("stats_best",0),prefs.getString("stats_last","")?:"")
-                    MatchTransaction.Record(snapshot,stats)
+    private fun loadMatch(done:()->Unit){
+        if(loading||saving)return
+        loading=true;showHome()
+        val storage=store;val preferences=prefs
+        backupScope.launch{
+            try{
+                val initial=withContext(diskDispatcher){
+                    storage.read()?:run{
+                        val raw=preferences.getString("match",null)
+                        if(raw==null)null else {
+                            val snapshot=checkNotNull(LudoSave.decode(raw))
+                            val stats=LifetimeStats(preferences.getLong("stats_matches",0),preferences.getLong("stats_human",0),preferences.getLong("stats_ai",0),preferences.getLong("stats_rolls",0),preferences.getLong("stats_captures",0),
+                                preferences.getInt("stats_best",0),preferences.getString("stats_last","")?:"")
+                            MatchTransaction.Record(snapshot,stats)
+                        }
+                    }
                 }
-            }
-            transaction=MatchTransaction(initial)
-            session=initial?.let{LudoSession(it.snapshot)}
-            lifetime=initial?.stats?:LifetimeStats()
-            loadFailed=false;ioFailed=false;message=""
-        }catch(e:Exception){
-            // Do not overwrite an unreadable save with a new match.
-            loadFailed=true;message=getString(R.string.load_error)
+                transaction=MatchTransaction(initial)
+                session=initial?.let{LudoSession(it.snapshot)}
+                lifetime=initial?.stats?:LifetimeStats()
+                loadFailed=false;ioFailed=false;message=""
+            }catch(e:CancellationException){throw e}
+            catch(_:Exception){loadFailed=true;message=getString(R.string.load_error)}
+            finally{loading=false}
+            if(!destroying&&!isDestroyed&&!isFinishing)done()
         }
     }
     override fun onSaveInstanceState(outState:Bundle){outState.putBoolean("playing",playing);outState.putBoolean("backupInterrupted",backupBusy);outState.putString("timerKey",turnClock.key);outState.putLong("timerRemaining",turnClock.remaining());super.onSaveInstanceState(outState)}
@@ -245,15 +266,15 @@ class MainActivity:Activity(){
         c.addView(icon("branding/app_icon.svg",92,92))
         add(c,label(getString(R.string.app_name),32f).apply{gravity=Gravity.CENTER;setTypeface(null,android.graphics.Typeface.BOLD)})
         add(c,label(getString(R.string.tagline),14f,true).apply{gravity=Gravity.CENTER})
-        if(backupBusy){
-            add(c,label(getString(R.string.progress_working),16f).apply{accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE})
+        if(backupBusy||saving||loading){
+            add(c,label(getString(if(backupBusy)R.string.progress_working else R.string.save_working),16f).apply{accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE})
             c.addView(ProgressBar(this),LinearLayout.LayoutParams(dp(48),dp(48)))
             return
         }
         if(loadFailed||ioFailed){
             add(c,label(message,15f,true))
             add(c,button(getString(R.string.retry_save),true){
-                if(loadFailed){loadMatch();showHome()}else retryWrite()
+                if(loadFailed){loadMatch{showHome()}}else retryWrite()
             })
             if(loadFailed&&!ioFailed)add(c,button(getString(R.string.progress_import)){confirmImport()})
             return
@@ -281,10 +302,10 @@ class MainActivity:Activity(){
     }
     private fun showGame(){
         val current=session?:run{showHome();return}
-        if(!ioFailed&&current.state.winner<0&&AdvancedStats.overflowSeats(current.snapshot,lifetime.advanced.profiles).isNotEmpty()){
+        if(!saving&&!ioFailed&&current.state.winner<0&&AdvancedStats.overflowSeats(current.snapshot,lifetime.advanced.profiles).isNotEmpty()){
             showHome()
             confirmProfileCapacity(current.snapshot){candidate->
-                if(session?.snapshot==current.snapshot&&writeCandidate(LudoSession(candidate)))showGame() else showHome()
+                if(session?.snapshot==current.snapshot)writeCandidate(LudoSession(candidate)){ok->if(ok)showGame() else showHome()} else showHome()
             }
             return
         }
@@ -340,7 +361,7 @@ class MainActivity:Activity(){
         if(!playing||!::board.isInitialized)return
         val s=session?:return
         val st=s.state
-        val active=resumed&&!modal&&!rolling&&!moving&&!ioFailed&&st.winner<0
+        val active=resumed&&!modal&&!rolling&&!moving&&!ioFailed&&!saving&&st.winner<0
         val legal=if(active&&!s.isBot)s.legalMoves() else emptyList()
         val cardKey=st.turn.toString()+":"+st.winner+":"+st.positions+":"+theme+":"+s.snapshot.avatars
         if(lastCards!=cardKey){
@@ -382,7 +403,7 @@ class MainActivity:Activity(){
             corner(bottomCards,E.Colour.BLUE);corner(bottomCards,E.Colour.YELLOW)
         }
         val title=if(st.winner>=0)E.winners(st).joinToString(" & "){playerName(s,it)}+getString(R.string.wins_suffix) else playerName(s,st.turn)+getString(R.string.turn_name_suffix)
-        val hint=when{ioFailed->message;rolling->getString(R.string.rolling);moving->getString(R.string.moving);s.pending!=0&&s.dead()==null&&!s.isBot->getString(R.string.choose_token);message.isNotBlank()->message;s.isBot->getString(R.string.thinking);else->getString(R.string.roll_hint)}
+        val hint=when{saving->getString(R.string.save_working);ioFailed->message;rolling->getString(R.string.rolling);moving->getString(R.string.moving);s.pending!=0&&s.dead()==null&&!s.isBot->getString(R.string.choose_token);message.isNotBlank()->message;s.isBot->getString(R.string.thinking);else->getString(R.string.roll_hint)}
         val line=title+"\n"+hint+if(!rolling&&s.pending!=0)" • "+getString(R.string.dice_prefix)+s.pending else ""
         if(status.text.toString()!=line)status.text=line
         if(!moving)board.update(st,legal,s.pending)
@@ -394,7 +415,7 @@ class MainActivity:Activity(){
         if(!rolling)die.showFace(face)
         die.isEnabled=roll.isEnabled
         die.contentDescription=if(rolling)getString(R.string.dice_rolling) else if(displayFace==0)getString(R.string.dice_ready) else getString(R.string.dice_prefix)+displayFace
-        result.visibility=if(st.winner>=0&&!moving&&!ioFailed)View.VISIBLE else View.GONE
+        result.visibility=if(st.winner>=0&&!moving&&!ioFailed&&!saving)View.VISIBLE else View.GONE
         val moveKey=legal.toString()+":"+ioFailed
         if(lastMoves!=moveKey){
             lastMoves=moveKey;moves.removeAllViews()
@@ -409,20 +430,40 @@ class MainActivity:Activity(){
         lifetime=record.stats
         ioFailed=false
     }
-    private fun writeCandidate(candidate:LudoSession):Boolean{
-        if(backupBusy||ioFailed||loadFailed||transaction.pending!=null)return false
-        val ok=transaction.submit(candidate.snapshot,lifetime){store.write(it)}
-        if(ok)publish() else {ioFailed=true;message=getString(R.string.save_error)}
-        return ok
+    private fun writeCandidate(candidate:LudoSession,done:(Boolean)->Unit){
+        if(backupBusy||saving||ioFailed||loadFailed||transaction.pending!=null){done(false);return}
+        transaction.stageSubmit(candidate.snapshot,lifetime)
+        startSave(done)
+    }
+    private fun startSave(done:(Boolean)->Unit){
+        check(!saving)
+        val candidate=checkNotNull(transaction.pending)
+        val storage=store
+        freezeTimer();handler.removeCallbacksAndMessages(null)
+        val task=diskScope.async{try{storage.write(candidate)}catch(e:CancellationException){throw e}catch(_:Exception){false}}
+        saveTask=task
+        if(playing)render() else showHome()
+        awaitSave(task,candidate,done)
+    }
+    private fun awaitSave(task:Deferred<Boolean>,candidate:MatchTransaction.Record,done:(Boolean)->Unit){
+        backupScope.launch{
+            val ok=task.await()
+            if(destroying||isDestroyed||isFinishing)return@launch
+            check(saveTask===task)
+            saveTask=null
+            if(ok){transaction.acknowledge(candidate);publish()}
+            else{ioFailed=true;message=getString(R.string.save_error)}
+            done(ok)
+        }
     }
     private fun retryWrite(){
-        if(!ioFailed)return
-        if(transaction.retry{store.write(it)}){
-            publish();message="";displayFace=session?.pending?:0
+        if(!ioFailed||saving||transaction.pending==null)return
+        startSave{ok->
+            if(ok){message="";displayFace=session?.pending?:0}
             if(playing)showGame() else showHome()
-        }else{message=getString(R.string.save_error);if(playing)render() else showHome()}
+        }
     }
-    private fun canAdvance()=playing&&resumed&&!modal&&!rolling&&!moving&&!ioFailed&&!backupBusy
+    private fun canAdvance()=playing&&resumed&&!modal&&!rolling&&!moving&&!ioFailed&&!backupBusy&&!saving
     private fun freezeTimer(){turnClock.pause();hudAvatars.values.forEach{it.fraction=-1f}}
     private fun timerPhase(s:LudoSession)=s.snapshot.matchId+":"+s.state.rolls+":"+s.state.turn+":"+s.pending
     private fun startTimer(s:LudoSession,ticket:Long){
@@ -444,8 +485,7 @@ class MainActivity:Activity(){
             // still be played legally; choose a deterministic valid token.
             if(s.pending==0){
                 val candidate=LudoSession(s.snapshot);candidate.skipUnrolled()
-                if(writeCandidate(candidate))message=getString(R.string.time_expired)
-                render();schedule()
+                writeCandidate(candidate){ok->if(ok)message=getString(R.string.time_expired);render();schedule()}
             }else s.legalMoves().firstOrNull()?.let{applyMove(it)}
         }
         tick()
@@ -464,8 +504,7 @@ class MainActivity:Activity(){
                 message=if(dead==E.Dead.THREE_SIXES)getString(R.string.three_sixes_lost) else getString(R.string.no_move)
                 render();handler.postDelayed({if(canAdvance()&&session===s&&ticket==generation){
                     val candidate=LudoSession(s.snapshot);candidate.pass()
-                    if(writeCandidate(candidate))message=""
-                    render();schedule()
+                    writeCandidate(candidate){ok->if(ok)message="";render();schedule()}
                 }},650)
             }else if(s.isBot)handler.postDelayed({if(canAdvance()&&session===s&&ticket==generation)s.botMove()?.let{applyMove(it)}},420)
             else if(s.snapshot.autoMove&&s.legalMoves().size==1)handler.postDelayed({
@@ -480,14 +519,17 @@ class MainActivity:Activity(){
         if(::timerLabel.isInitialized)timerLabel.visibility=View.GONE
         val value=dice.roll()
         val candidate=LudoSession(s.snapshot);candidate.commitRoll(value)
-        if(!writeCandidate(candidate)){render();return}
-        val committed=session
-        val ticket=generation
-        rolling=true;message="";feedback("roll",true);render()
-        fun finish(){displayFace=value;rolling=false;die.showFace(value);feedback("land",true);render();schedule()}
-        if(reduced||(Build.VERSION.SDK_INT>=26&&!android.animation.ValueAnimator.areAnimatorsEnabled())){finish();return}
-        die.tiltX=if(tilt)tiltX else 0f;die.tiltY=if(tilt)tiltY else 0f
-        die.rollTo(value,TrayPhysics.Throw(force,dx,dy)){if(playing&&resumed&&!modal&&session===committed&&ticket==generation)finish()}
+        writeCandidate(candidate){ok->
+            if(!ok){render();return@writeCandidate}
+            val committed=session
+            val ticket=generation
+            if(!playing||!resumed||modal){displayFace=value;message="";render();schedule();return@writeCandidate}
+            rolling=true;message="";feedback("roll",true);render()
+            fun finish(){displayFace=value;rolling=false;die.showFace(value);feedback("land",true);render();schedule()}
+            if(reduced||(Build.VERSION.SDK_INT>=26&&!android.animation.ValueAnimator.areAnimatorsEnabled())){finish();return@writeCandidate}
+            die.tiltX=if(tilt)tiltX else 0f;die.tiltY=if(tilt)tiltY else 0f
+            die.rollTo(value,TrayPhysics.Throw(force,dx,dy)){if(playing&&resumed&&!modal&&session===committed&&ticket==generation)finish()}
+        }
     }
     private fun choose(k:Int){
         val s=session?:return
@@ -503,17 +545,20 @@ class MainActivity:Activity(){
         val candidate=LudoSession(s.snapshot)
         val r=candidate.move(k)
         message=when{r.state.winner>=0->getString(R.string.all_home);r.captured.isNotEmpty()->getString(R.string.capture_prefix)+r.captured.size+getString(R.string.capture_suffix);r.home->getString(R.string.token_home);r.again->getString(R.string.roll_again);else->""}
-        if(!writeCandidate(candidate)){render();return}
-        val committed=session
-        val ticket=generation
-        fun done(){
-            moving=false
-            feedback(if(r.state.winner>=0)"win" else if(r.captured.isNotEmpty())"capture" else "step",true)
-            render();schedule()
+        writeCandidate(candidate){ok->
+            if(!ok){render();return@writeCandidate}
+            val committed=session
+            val ticket=generation
+            fun done(){
+                moving=false
+                feedback(if(r.state.winner>=0)"win" else if(r.captured.isNotEmpty())"capture" else "step",true)
+                render();schedule()
+            }
+            if(!playing||!resumed||modal){render();schedule();return@writeCandidate}
+            if(reduced||(Build.VERSION.SDK_INT>=26&&!android.animation.ValueAnimator.areAnimatorsEnabled())){done();return@writeCandidate}
+            moving=true;render()
+            board.animateMove(before,k,r){if(playing&&resumed&&!modal&&session===committed&&ticket==generation)done()}
         }
-        if(reduced||(Build.VERSION.SDK_INT>=26&&!android.animation.ValueAnimator.areAnimatorsEnabled())){done();return}
-        moving=true;render()
-        board.animateMove(before,k,r){if(playing&&resumed&&!modal&&session===committed&&ticket==generation)done()}
     }
     private fun dialogBuilder()=AlertDialog.Builder(this,when(theme){
         GameTheme.DARK->R.style.GameDialogDark
@@ -530,7 +575,7 @@ class MainActivity:Activity(){
         d.window?.setBackgroundDrawable(android.graphics.drawable.InsetDrawable(rounded(theme.surface,dp(18).toFloat()),dp(12)))
     }
     private fun pauseMenu(){
-        if(ioFailed)return
+        if(ioFailed||saving||loading)return
         showDialog(dialogBuilder().setTitle(getString(R.string.paused)).setItems(arrayOf(getString(R.string.resume),getString(R.string.settings),getString(R.string.how_to_play),getString(R.string.restart),getString(R.string.home_keep))){_,which->
             when(which){1->showSettings();2->showRules();3->confirmNew(session?.snapshot?.versusBots==true);4->showHome()}
         }.setNegativeButton(getString(R.string.resume),null))
@@ -564,16 +609,15 @@ class MainActivity:Activity(){
                 .setPositiveButton(R.string.continue_game){_,_->
                     if(!ioFailed&&!loadFailed&&transaction.committed?.saved?.any{it.matchId==target.matchId}==true){
                         confirmProfileCapacity(target){candidate->
-                            if(transaction.committed?.saved?.any{it==target}==true&&writeCandidate(LudoSession(candidate))){displayFace=candidate.pending;message="";showGame()}else showHome()
+                            if(transaction.committed?.saved?.any{it==target}==true)writeCandidate(LudoSession(candidate)){ok->if(ok){displayFace=candidate.pending;message="";showGame()}else showHome()}else showHome()
                         }
                     }
                 }.setNegativeButton(R.string.cancel,null).setNeutralButton(R.string.delete_game){_,_->
                     showDialog(dialogBuilder().setTitle(R.string.delete_game).setMessage(R.string.delete_game_confirm)
                         .setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.delete_game){_,_->
                             if(!ioFailed&&!loadFailed&&transaction.pending==null){
-                                if(transaction.deleteSaved(target.matchId){store.write(it)})publish()
-                                else {ioFailed=true;message=getString(R.string.save_error)}
-                                showHome()
+                                transaction.stageDelete(target.matchId)
+                                 startSave{showHome()}
                             }
                         })
                 })
@@ -590,8 +634,7 @@ class MainActivity:Activity(){
         {builder->showDialog(builder);checkNotNull(dialog)},::colourName)}
     private fun setup(bots:Boolean){
         matchSetup.show(bots,session,lifetime,transaction.committed?.reservedProfileKeys().orEmpty(),{!ioFailed&&!loadFailed&&transaction.pending==null}){candidate->
-            if(writeCandidate(candidate)){displayFace=0;message="";showGame()}
-            else if(playing)render() else showHome()
+            writeCandidate(candidate){ok->if(ok){displayFace=0;message="";showGame()} else if(playing)render() else showHome()}
         }
     }
     private fun showSettings(){
@@ -670,9 +713,8 @@ class MainActivity:Activity(){
         showDialog(dialogBuilder().setTitle(R.string.progress_reset).setMessage(R.string.progress_reset_confirm)
             .setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.progress_reset){_,_->
                 if(!ioFailed&&!loadFailed&&transaction.pending==null&&transaction.committed!=null){
-                    if(transaction.resetStatistics{store.write(it)}){publish();Toast.makeText(this,R.string.progress_done,Toast.LENGTH_SHORT).show()}
-                    else{ioFailed=true;message=getString(R.string.save_error)}
-                    showHome()
+                    transaction.stageReset()
+                     startSave{ok->if(ok)Toast.makeText(this,R.string.progress_done,Toast.LENGTH_SHORT).show();showHome()}
                 }
             })
     }
@@ -709,11 +751,18 @@ class MainActivity:Activity(){
             try{
                 if(exporting){
                     withContext(Dispatchers.IO){
-                        val bytes=ProgressBackup.encode(checkNotNull(exportRecord))
-                        ensureActive()
-                        checkNotNull(resolver.openOutputStream(uri,"wt")).use{it.write(bytes)}
-                        ensureActive()
-                        checkNotNull(resolver.openInputStream(uri)).use{ProgressBackup.verifyExport(it,bytes)}
+                        var verified=false
+                        try{
+                            val bytes=ProgressBackup.encode(checkNotNull(exportRecord))
+                            ensureActive()
+                            checkNotNull(resolver.openOutputStream(uri,"wt")).use{it.write(bytes)}
+                            ensureActive()
+                            checkNotNull(resolver.openInputStream(uri)).use{ProgressBackup.verifyExport(it,bytes)}
+                            verified=true
+                        }finally{
+                            // ACTION_CREATE_DOCUMENT creates a new document; cleanup is best effort.
+                            if(!verified)runCatching{android.provider.DocumentsContract.deleteDocument(resolver,uri)}
+                        }
                     }
                 }else{
                     val candidate=withContext(Dispatchers.IO){
@@ -724,11 +773,13 @@ class MainActivity:Activity(){
                     // start the imported phase fresh. The private atomic commit
                     // stays serialized with all other MatchTransaction mutations.
                     turnClock.clear()
-                    if(!transaction.replace(candidate){store.write(it)}){
-                        loadFailed=false;ioFailed=true;message=getString(R.string.save_error)
-                        return@launch
-                    }
-                    publish();loadFailed=false;message="";displayFace=session?.pending?:0
+                    transaction.stageReplace(candidate)
+                     loadFailed=false
+                     startSave{ok->
+                         if(ok){message="";displayFace=session?.pending?:0;Toast.makeText(this,R.string.progress_done,Toast.LENGTH_SHORT).show()}
+                         showHome()
+                     }
+                     return@launch
                 }
                 if(!destroying&&!isDestroyed&&!isFinishing)
                     Toast.makeText(this@MainActivity,R.string.progress_done,Toast.LENGTH_SHORT).show()
@@ -812,7 +863,7 @@ class MainActivity:Activity(){
             if(!AdvancedStats.canUse(candidate.snapshot.names.filterIndexed{i,_->i !in candidate.snapshot.botSeats},lifetime.advanced.profiles,transaction.committed?.reservedProfileKeys().orEmpty())){
                 Toast.makeText(this,R.string.progress_profile_limit,Toast.LENGTH_LONG).show()
                 setup(old.versusBots)
-            }else if(writeCandidate(candidate)){displayFace=0;message="";showGame()}else render()
+            }else writeCandidate(candidate){ok->if(ok){displayFace=0;message="";showGame()}else render()}
         }.setNegativeButton(getString(R.string.home)){_,_->showHome()}.setNeutralButton(getString(R.string.close),null))
     }
     private fun showAbout(){
@@ -822,5 +873,5 @@ class MainActivity:Activity(){
         showDialog(dialogBuilder().setTitle(file).setMessage(assets.open("licenses/"+file).bufferedReader().use{it.readText()}).setPositiveButton(getString(R.string.ok),null))
     }
     @Deprecated("Legacy back navigation for API 24 compatibility")
-    override fun onBackPressed(){if(backupBusy)return;if(intro?.visible==true){intro?.dismiss();intro=null;return};if(ioFailed&&playing)showHome() else if(playing)pauseMenu() else super.onBackPressed()}
+    override fun onBackPressed(){if(backupBusy||saving||loading)return;if(intro?.visible==true){intro?.dismiss();intro=null;return};if(ioFailed&&playing)showHome() else if(playing)pauseMenu() else super.onBackPressed()}
 }

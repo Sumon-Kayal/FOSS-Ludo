@@ -204,4 +204,5 @@
     <string name="progress_profile_overflow">The profile limit has been reached. These players have no available profile: %1$s. Continue as guests without personal records, or cancel to keep the saved match unchanged.</string>
     <string name="progress_continue_guests">Continue as guests</string>
     <string name="player_avatar_selection">Player %1$d avatar: %2$s</string>
+    <string name="save_working">Saving or loading game data…</string>
 </resources>

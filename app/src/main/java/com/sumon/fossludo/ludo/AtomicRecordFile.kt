@@ -11,7 +11,7 @@ import java.util.logging.Logger
  * Never writes the base directly, including the very first save.
  * A legacy AtomicFile backup is authoritative until recovered.
  * A stale staging file is never read as a committed match.
- * Access is serialized by the caller on the activity's main thread.
+ * Access is serialized by the process-wide disk worker.
  */
 internal class AtomicRecordFile(private val base:File){
     private val backup=File(base.path+".bak")
