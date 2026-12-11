@@ -32,8 +32,8 @@ The initial release prioritizes offline play, responsiveness, privacy, accessibi
 | Local pass-and-play | 2–4 human players, one device | MVP |
 | Solo against computer | 1 human, 1–3 computer opponents | After local rules are stable |
 | Mixed local | 2–4 total, human and computer | After AI |
-| Local network | Separate devices, no central internet service required | Future |
-| Online multiplayer | 2–4 remote participants | Future, separate scope |
+| Local network | Not supported (offline-only scope) | Excluded |
+| Online multiplayer | Not supported (offline-only scope) | Excluded |
 
 A two-player default match uses opposite colors. Three- and four-player matches use the selected seats in clockwise order. Every active color starts with four tokens. Unused colors remain visible but inactive. No network permissions are needed for the initial offline game.
 
@@ -69,7 +69,7 @@ Safe cells match the current board artwork: (1,6), (8,1), (13,8), (6,13), (6,2),
 
 ## 4. Classic rules (FOSS classic variant)
 
-Ludo has regional rule differences. These rules describe the original FOSS classic variant, now selectable alongside the Chogan classic variant. Chogan classic is the default in the native prototype; it starts with red, grants an extra roll on capture or reaching home, and passes a turn when no move is possible (including an unusable six). Both variants support two-token quick matches and four-token full matches. Dice probabilities remain independent of the rules.
+Ludo has regional rule differences. These rules describe the original FOSS classic variant, now selectable alongside the Chogan classic variant. Chogan classic is the default in the native prototype; it starts with the chosen seat-0 colour (red by default), grants an extra roll on capture or reaching home, and passes a turn when no move is possible (including an unusable six). Both variants support two-token quick matches and four-token full matches. Dice probabilities remain independent of the rules.
 
 1. Each active player begins with four tokens in the yard. Choose the first player uniformly among active seats using secure randomness; play clockwise.
 2. A six allows one token to enter its starting square, or one existing token to advance six steps. Entering uses the whole roll.
@@ -200,7 +200,7 @@ Provide sound, music (if implemented), vibration, optional motion gestures, anim
 
 ## 9. Visual identity and assets
 
-Use the existing original 130 SVG files. See [asset catalog](assets.md) and [manifest](../app/src/main/assets/svg/manifest.json).
+Use the existing original 145 runtime SVG files. See [asset catalog](assets.md) and [manifest](../app/src/main/assets/svg/manifest.json).
 
 | Role | Color |
 | --- | --- |
@@ -218,7 +218,7 @@ Use light/dark surfaces, optional wood/felt backgrounds, selected and finished t
 
 ## 10. Sound and haptics
 
-Create or record original, license-compatible audio: dice shake, initial impact, bounce, settle, token step, capture, finish and victory. Add attribution and license notices for any external media. Audio clips are not yet present.
+Create or record original, license-compatible audio: dice shake, initial impact, bounce, settle, token step, capture, finish and victory. Add attribution and license notices for any external media. The app already bundles Kenney CC0 OGG clips, with playback through GameAudio.kt. See [third-party asset notices](../THIRD_PARTY_ASSETS.md). Original maintainer recordings are deferred.
 
 Use Android SoundPool for short effects and platform haptic feedback for key events. Respect system settings and separate sound/haptic toggles. No audio or sensor feature should be required to play.
 

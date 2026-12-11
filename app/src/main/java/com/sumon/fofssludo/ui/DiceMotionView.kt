@@ -47,7 +47,10 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
     private var touchActive=false
     init{isClickable=true;isFocusable=true}
     fun showFace(face:Int){target=face.coerceIn(1,6);invalidate()}
-    fun stop(){touchActive=false;val a=animator;animator=null;a?.cancel();fraction=1f;motion=TrayPhysics.Sample(0f,0f,0f,0f);invalidate()}
+    private fun cancelGesture(){touchActive=false;parent?.requestDisallowInterceptTouchEvent(false)}
+    override fun setEnabled(enabled:Boolean){if(!enabled)cancelGesture();super.setEnabled(enabled)}
+    override fun onDetachedFromWindow(){stop();super.onDetachedFromWindow()}
+    fun stop(){cancelGesture();val a=animator;animator=null;a?.cancel();fraction=1f;motion=TrayPhysics.Sample(0f,0f,0f,0f);invalidate()}
     fun rollTo(face:Int,input:TrayPhysics.Throw,done:()->Unit){
         stop();target=face;strength=input.force.coerceIn(.6f,1.5f);fraction=0f
         trajectory=TrayPhysics.trajectory(input,tiltX,tiltY)
@@ -108,13 +111,13 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
         }
     }
     override fun onTouchEvent(e:MotionEvent):Boolean{
-        if(!isEnabled){touchActive=false;return false}
+        if(!isEnabled){cancelGesture();return false}
         when(e.actionMasked){
-            MotionEvent.ACTION_DOWN->{touchActive=true;startX=e.x;startY=e.y;downAt=e.eventTime;return true}
-            MotionEvent.ACTION_POINTER_DOWN,MotionEvent.ACTION_CANCEL->{touchActive=false;return true}
+            MotionEvent.ACTION_DOWN->{parent?.requestDisallowInterceptTouchEvent(true);touchActive=true;startX=e.x;startY=e.y;downAt=e.eventTime;return true}
+            MotionEvent.ACTION_POINTER_DOWN,MotionEvent.ACTION_CANCEL->{cancelGesture();return true}
             MotionEvent.ACTION_UP->{
-                if(!touchActive)return true
-                touchActive=false
+                if(!touchActive){cancelGesture();return true}
+                cancelGesture()
                 val dx=e.x-startX;val dy=e.y-startY
                 val distance=hypot(dx,dy)
                 val held=(e.eventTime-downAt).coerceIn(0L,1200L)

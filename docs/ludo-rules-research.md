@@ -17,7 +17,7 @@ All modes use a clockwise 52-cell track, eight safe cells (four entries and four
 
 | Rule | Chogan | FOSS classic | Traditional (FOSS) |
 | --- | --- | --- | --- |
-| Starting seat | Red | Uniform random | Uniform random |
+| Starting seat | First seat (chosen colour; red by default) | Uniform random | Uniform random |
 | Usable six bonus | Yes | Yes | Yes |
 | Unusable six bonus | No | Yes | No |
 | Capture/finish bonus | Yes | No | No |

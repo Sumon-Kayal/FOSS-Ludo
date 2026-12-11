@@ -3,7 +3,22 @@
         <item name="android:colorAccent">#2859A7</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:statusBarColor">#FAF8EF</item>
-        <item name="android:navigationBarColor">#FAF8EF</item>
+        <item name="android:navigationBarColor">#172338</item>
         <item name="android:windowBackground">#FAF8EF</item>
+    </style>
+    <style name="GameDialogLight" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#2859A7</item>
+    </style>
+    <style name="GameDialogDark" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#9AC4FF</item>
+        <item name="android:colorBackground">#29384F</item>
+    </style>
+    <style name="GameDialogWood" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#704625</item>
+        <item name="android:colorBackground">#FFF1D8</item>
+    </style>
+    <style name="GameDialogFelt" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#246D4D</item>
+        <item name="android:colorBackground">#EAF4E8</item>
     </style>
 </resources>

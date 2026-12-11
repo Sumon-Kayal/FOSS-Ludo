@@ -134,4 +134,5 @@
     <string name="no_history">"এখনও সম্পূর্ণ খেলার রেকর্ড নেই।"</string>
     <string name="minutes">"মিনিট"</string>
     <string name="first_capture">"প্রথম গুটি কাটা"</string>
+    <string name="licenses">লাইসেন্স</string>
 </resources>

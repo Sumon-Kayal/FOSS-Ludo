@@ -2,7 +2,7 @@
 package com.sumon.fofssludo.ludo
 
 data class MatchHistory(val id:String,val winner:String,val ai:Boolean,val players:Int,val tokens:Int,
-    val variant:String,val rolls:Int,val captures:Long,val finishedAt:Long,val elapsedMillis:Long)
+    val variant:String,val rolls:Int,val captures:Long,val finishedAt:Long,val elapsedMillis:Long,val winnerColour:LudoEngine.Colour?=null)
 data class LifetimeStats(val matches:Long=0,val humanWins:Long=0,val aiWins:Long=0,
     val rolls:Long=0,val captures:Long=0,val bestRolls:Int=0,val lastMatchId:String="",
     val faces:List<Long> = List(6){0L},val history:List<MatchHistory> = emptyList(),
@@ -16,10 +16,11 @@ data class LifetimeStats(val matches:Long=0,val humanWins:Long=0,val aiWins:Long
         val human=s.state.winner !in s.botSeats
         val r=s.state.rolls
         val captured=s.captures.sumOf{it.toLong()}
-        val winner=s.names[s.state.winner].ifBlank{s.state.colours[s.state.winner].name}
+        val winner=s.names[s.state.winner]
+        val winnerColour=s.state.colours[s.state.winner]
         val item=MatchHistory(s.matchId,winner,!human,s.state.colours.size,s.state.tokenCount,
             s.state.variant.name,r,captured,s.finishedAt,
-            if(s.startedAt>0&&s.finishedAt>=s.startedAt)s.finishedAt-s.startedAt else 0L)
+            if(s.startedAt>0&&s.finishedAt>=s.startedAt)s.finishedAt-s.startedAt else 0L,winnerColour)
         val streak=if(human)(humanStreak+1).coerceAtLeast(humanStreak) else 0
         milestones.add("match_completed")
         if(matches+1>=10)milestones.add("ten_matches")

@@ -134,4 +134,5 @@
     <string name="no_history">"No completed matches recorded yet."</string>
     <string name="minutes">"minutes"</string>
     <string name="first_capture">"First capture"</string>
+    <string name="licenses">Licenses</string>
 </resources>

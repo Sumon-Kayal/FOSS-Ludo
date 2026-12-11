@@ -189,9 +189,10 @@ class MainActivity:Activity(){
         window.decorView.systemUiVisibility=window.decorView.systemUiVisibility and (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
         if(theme!=GameTheme.DARK){
             @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility=window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            window.decorView.systemUiVisibility=window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            if(Build.VERSION.SDK_INT>=26)window.decorView.systemUiVisibility=window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         }
-        window.statusBarColor=Color.TRANSPARENT;window.navigationBarColor=Color.TRANSPARENT
+        window.statusBarColor=Color.TRANSPARENT;window.navigationBarColor=if(Build.VERSION.SDK_INT<26)0xFF172338.toInt() else Color.TRANSPARENT
         setContentView(root);root.requestApplyInsets()
         return content
     }
@@ -331,6 +332,7 @@ class MainActivity:Activity(){
         ioFailed=false
     }
     private fun writeCandidate(candidate:LudoSession):Boolean{
+        if(ioFailed||loadFailed||transaction.pending!=null)return false
         val ok=transaction.submit(candidate.snapshot,lifetime){store.write(it)}
         if(ok)publish() else {ioFailed=true;message=getString(R.string.save_error)}
         return ok
@@ -401,6 +403,12 @@ class MainActivity:Activity(){
         moving=true;render()
         board.animateMove(before,k,r){if(playing&&resumed&&!modal&&session===committed&&ticket==generation)done()}
     }
+    private fun dialogBuilder()=AlertDialog.Builder(this,when(theme){
+        GameTheme.DARK->R.style.GameDialogDark
+        GameTheme.WOOD->R.style.GameDialogWood
+        GameTheme.FELT->R.style.GameDialogFelt
+        GameTheme.LIGHT->R.style.GameDialogLight
+    })
     private fun showDialog(builder:AlertDialog.Builder){
         stopPresentation();modal=true;render()
         dialog?.setOnDismissListener(null);dialog?.dismiss()
@@ -410,21 +418,23 @@ class MainActivity:Activity(){
     }
     private fun pauseMenu(){
         if(ioFailed)return
-        showDialog(AlertDialog.Builder(this).setTitle(getString(R.string.paused)).setItems(arrayOf(getString(R.string.resume),getString(R.string.settings),getString(R.string.how_to_play),getString(R.string.restart),getString(R.string.home_keep))){_,which->
+        showDialog(dialogBuilder().setTitle(getString(R.string.paused)).setItems(arrayOf(getString(R.string.resume),getString(R.string.settings),getString(R.string.how_to_play),getString(R.string.restart),getString(R.string.home_keep))){_,which->
             when(which){1->showSettings();2->showRules();3->confirmNew(session?.snapshot?.versusBots==true);4->showHome()}
         }.setNegativeButton(getString(R.string.resume),null))
     }
     private fun confirmNew(bots:Boolean){
         if(ioFailed||loadFailed)return
-        if(session?.state?.winner==-1)showDialog(AlertDialog.Builder(this).setTitle(getString(R.string.replace_match)).setMessage(getString(R.string.replace_message)).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.continue_label)){_,_->setup(bots)})
+        if(session?.state?.winner==-1)showDialog(dialogBuilder().setTitle(getString(R.string.replace_match)).setMessage(getString(R.string.replace_message)).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.continue_label)){_,_->setup(bots)})
         else setup(bots)
     }
     private fun setup(bots:Boolean){
-        val fields=column().apply{setPadding(dp(16),dp(8),dp(16),dp(8))}
+        val builder=dialogBuilder()
+        val ctx=builder.context
+        val fields=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL}.apply{setPadding(dp(16),dp(8),dp(16),dp(8))}
         fun choices(title:String,labels:List<String>,selected:Int):RadioGroup{
-            fields.addView(TextView(this).apply{text=title;textSize=16f})
-            val g=RadioGroup(this).apply{orientation=RadioGroup.VERTICAL}
-            labels.forEachIndexed{i,value->g.addView(RadioButton(this).apply{id=View.generateViewId();text=value;tag=i;minHeight=dp(48)})}
+            fields.addView(TextView(ctx).apply{text=title;textSize=16f})
+            val g=RadioGroup(ctx).apply{orientation=RadioGroup.VERTICAL}
+            labels.forEachIndexed{i,value->g.addView(RadioButton(ctx).apply{id=View.generateViewId();text=value;tag=i;minHeight=dp(48)})}
             g.check(g.getChildAt(selected).id);fields.addView(g);return g
         }
         fun selected(g:RadioGroup)=g.findViewById<RadioButton>(g.checkedRadioButtonId).tag as Int
@@ -434,7 +444,7 @@ class MainActivity:Activity(){
         // Difficulty also applies to optional AI seats in local matches.
         val rules=choices(getString(R.string.rules),listOf(getString(R.string.chogan),getString(R.string.foss_classic),getString(R.string.traditional)),0)
         val colour=choices(getString(R.string.choose_colour),E.Colour.entries.map{colourName(it)},0)
-        fun check(text:Int)=CheckBox(this).apply{setText(text);fields.addView(this)}
+        fun check(text:Int)=CheckBox(ctx).apply{setText(text);fields.addView(this)}
         val block=check(R.string.rule_block);val capture=check(R.string.rule_capture)
         val home=check(R.string.rule_home);val unusable=check(R.string.rule_unusable)
         val auto=check(R.string.auto_move)
@@ -443,14 +453,14 @@ class MainActivity:Activity(){
             block.isChecked=r.blockades;capture.isChecked=r.captureBonus;home.isChecked=r.homeBonus;unusable.isChecked=r.unusableSixBonus
         }
         rules.setOnCheckedChangeListener{_,_->preset()};preset()
-        fields.addView(TextView(this).apply{text=getString(R.string.player_names);textSize=16f})
-        val names=List(4){i->EditText(this).apply{hint=getString(R.string.player_prefix)+(i+1);isSingleLine=true
+        fields.addView(TextView(ctx).apply{text=getString(R.string.player_names);textSize=16f})
+        val names=List(4){i->EditText(ctx).apply{hint=getString(R.string.player_prefix)+(i+1);isSingleLine=true
             filters=arrayOf(android.text.InputFilter.LengthFilter(40))
             setText(session?.snapshot?.names?.getOrNull(i)?:"")
             fields.addView(this)}}
-        val botsBySeat=List(3){i->CheckBox(this).apply{text=getString(R.string.player_prefix)+(i+2)+getString(R.string.computer_suffix);isChecked=bots;fields.addView(this)}}
-        val levels=List(3){i->Spinner(this).apply{
-            adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf(getString(R.string.easy),getString(R.string.medium),getString(R.string.hard)))
+        val botsBySeat=List(3){i->CheckBox(ctx).apply{text=getString(R.string.player_prefix)+(i+2)+getString(R.string.computer_suffix);isChecked=bots;fields.addView(this)}}
+        val levels=List(3){i->Spinner(ctx).apply{
+            adapter=ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,listOf(getString(R.string.easy),getString(R.string.medium),getString(R.string.hard)))
             setSelection(1);contentDescription=getString(R.string.player_prefix)+(i+2)+" • "+getString(R.string.difficulty)
             fields.addView(this)
         }}
@@ -462,9 +472,10 @@ class MainActivity:Activity(){
             levels.forEachIndexed{i,e->e.visibility=if(i+1<n&&botsBySeat[i].isChecked)View.VISIBLE else View.GONE}
         }
         people.setOnCheckedChangeListener{_,_->seatsChanged()};botsBySeat.forEach{it.setOnCheckedChangeListener{_,_->seatsChanged()}};seatsChanged()
-        val sc=ScrollView(this).apply{addView(fields)}
-        showDialog(AlertDialog.Builder(this).setTitle(if(bots)getString(R.string.play_ai) else getString(R.string.local_multi)).setView(sc)
+        val sc=ScrollView(ctx).apply{addView(fields)}
+        showDialog(builder.setTitle(if(bots)getString(R.string.play_ai) else getString(R.string.local_multi)).setView(sc)
             .setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.start)){_,_->
+                if(ioFailed||loadFailed||transaction.pending!=null)return@setPositiveButton
                 val n=selected(people)+2;val count=if(selected(pieces)==0)2 else 4
                 val v=E.Variant.entries[selected(rules)]
                 val ai=(1 until n).filter{botsBySeat[it-1].isChecked}.toSet()
@@ -476,25 +487,27 @@ class MainActivity:Activity(){
             })
     }
     private fun showSettings(){
-        val fields=column().apply{setPadding(dp(16),dp(8),dp(16),dp(8))}
-        val group=RadioGroup(this)
-        GameTheme.entries.forEach{t->group.addView(RadioButton(this).apply{id=View.generateViewId();text=getString(t.labelRes);tag=t;minHeight=dp(48)})}
+        val builder=dialogBuilder()
+        val ctx=builder.context
+        val fields=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL}.apply{setPadding(dp(16),dp(8),dp(16),dp(8))}
+        val group=RadioGroup(ctx)
+        GameTheme.entries.forEach{t->group.addView(RadioButton(ctx).apply{id=View.generateViewId();text=getString(t.labelRes);tag=t;minHeight=dp(48)})}
         group.check(group.getChildAt(theme.ordinal).id)
         fields.addView(group)
-        val s=CheckBox(this).apply{text=getString(R.string.sound);isChecked=sound}
-        val h=CheckBox(this).apply{text=getString(R.string.haptics);isChecked=haptics}
-        val m=CheckBox(this).apply{text=getString(R.string.reduce_motion);isChecked=reduced}
-        val sh=CheckBox(this).apply{text=getString(R.string.shake_roll);isChecked=shake;isEnabled=sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)!=null}
-        val ti=CheckBox(this).apply{setText(R.string.tilt_tray);isChecked=tilt;isEnabled=sh.isEnabled}
-        val sy=CheckBox(this).apply{setText(R.string.symbols);isChecked=symbols}
-        val pr=CheckBox(this).apply{setText(R.string.preview);isChecked=preview}
-        val speed=Spinner(this).apply{
-            adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf(getString(R.string.fast_motion),getString(R.string.normal_motion),getString(R.string.slow_motion)))
+        val s=CheckBox(ctx).apply{text=getString(R.string.sound);isChecked=sound}
+        val h=CheckBox(ctx).apply{text=getString(R.string.haptics);isChecked=haptics}
+        val m=CheckBox(ctx).apply{text=getString(R.string.reduce_motion);isChecked=reduced}
+        val sh=CheckBox(ctx).apply{text=getString(R.string.shake_roll);isChecked=shake;isEnabled=sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)!=null}
+        val ti=CheckBox(ctx).apply{setText(R.string.tilt_tray);isChecked=tilt;isEnabled=sh.isEnabled}
+        val sy=CheckBox(ctx).apply{setText(R.string.symbols);isChecked=symbols}
+        val pr=CheckBox(ctx).apply{setText(R.string.preview);isChecked=preview}
+        val speed=Spinner(ctx).apply{
+            adapter=ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,listOf(getString(R.string.fast_motion),getString(R.string.normal_motion),getString(R.string.slow_motion)))
             setSelection(if(animationScale<.9f)0 else if(animationScale>1.1f)2 else 1)
             contentDescription=getString(R.string.motion_speed)
         }
         fields.addView(s);fields.addView(h);fields.addView(m);fields.addView(sh);fields.addView(ti);fields.addView(sy);fields.addView(pr);fields.addView(speed)
-        showDialog(AlertDialog.Builder(this).setTitle(getString(R.string.settings)).setView(ScrollView(this).apply{addView(fields)}).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.save)){_,_->
+        showDialog(builder.setTitle(getString(R.string.settings)).setView(ScrollView(ctx).apply{addView(fields)}).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.save)){_,_->
             theme=group.findViewById<RadioButton>(group.checkedRadioButtonId)?.tag as? GameTheme?:theme
             sound=s.isChecked;haptics=h.isChecked;reduced=m.isChecked;shake=sh.isChecked&&sh.isEnabled;tilt=ti.isChecked&&ti.isEnabled;symbols=sy.isChecked;preview=pr.isChecked;animationScale=listOf(.65f,1f,1.5f)[speed.selectedItemPosition]
             prefs.edit().putString("theme",theme.name).putBoolean("sound",sound).putBoolean("haptics",haptics).putBoolean("reduced",reduced).putBoolean("shake",shake).putBoolean("tilt",tilt).putBoolean("symbols",symbols).putBoolean("preview",preview).putFloat("animationScale",animationScale).apply()
@@ -502,51 +515,56 @@ class MainActivity:Activity(){
         })
     }
     private fun showRules(){
-        val content=column().apply{setPadding(dp(12),0,dp(12),0)}
+        val builder=dialogBuilder()
+        val ctx=builder.context
+        val content=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL}.apply{setPadding(dp(12),0,dp(12),0)}
         val steps=listOf("tutorial_enter" to getString(R.string.tutorial_enter),"tutorial_move" to getString(R.string.tutorial_move),"tutorial_capture" to getString(R.string.tutorial_capture),"tutorial_safe" to getString(R.string.tutorial_safe),"tutorial_home" to getString(R.string.tutorial_home),"extra_turn" to getString(R.string.tutorial_extra),"three_sixes" to getString(R.string.tutorial_three))
         for((art,copy) in steps){
-            val line=row();line.addView(icon("ui/illustrations/"+art+".svg",92,76));line.addView(TextView(this).apply{text=copy;textSize=14f},LinearLayout.LayoutParams(0,-2,1f));content.addView(line)
+            val line=LinearLayout(ctx).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL};line.addView(icon("ui/illustrations/"+art+".svg",92,76));line.addView(TextView(ctx).apply{text=copy;textSize=14f},LinearLayout.LayoutParams(0,-2,1f));content.addView(line)
         }
-        showDialog(AlertDialog.Builder(this).setTitle(getString(R.string.how_to_play)).setView(ScrollView(this).apply{addView(content)}).setPositiveButton(getString(R.string.done),null))
+        showDialog(builder.setTitle(getString(R.string.how_to_play)).setView(ScrollView(ctx).apply{addView(content)}).setPositiveButton(getString(R.string.done),null))
     }
     private fun showStatistics(){
         val s=session
         val text=getString(R.string.completed_prefix)+lifetime.matches+getString(R.string.human_winners)+lifetime.humanWins+getString(R.string.ai_winners)+lifetime.aiWins+getString(R.string.total_rolls)+lifetime.rolls+getString(R.string.recorded_captures)+lifetime.captures+getString(R.string.best_rolls)+(if(lifetime.bestRolls>0)lifetime.bestRolls.toString() else "—")+"\n\n"+
             if(s==null)getString(R.string.no_save) else getString(R.string.current_match)+s.state.colours.indices.joinToString("\n"){i->playerName(s,i)+": "+s.state.positions[i].count{it==E.HOME}+"/"+s.state.tokenCount+getString(R.string.home_bullet)+s.snapshot.seatRolls[i]+getString(R.string.rolls_bullet)+s.snapshot.captures[i]+getString(R.string.captures_suffix)}
-        showDialog(AlertDialog.Builder(this).setTitle(getString(R.string.match_stats)).setMessage(text+"\n\n"+getString(R.string.face_counts)+"\n"+lifetime.faces.mapIndexed{i,n->"${i+1}: $n"}.joinToString(" • ")+"\n"+getString(R.string.best_streak)+lifetime.bestHumanStreak).setNeutralButton(getString(R.string.history)){_,_->showHistory()}.setPositiveButton(getString(R.string.ok),null))
+        showDialog(dialogBuilder().setTitle(getString(R.string.match_stats)).setMessage(text+"\n\n"+getString(R.string.face_counts)+"\n"+lifetime.faces.mapIndexed{i,n->"${i+1}: $n"}.joinToString(" • ")+"\n"+getString(R.string.best_streak)+lifetime.bestHumanStreak).setNeutralButton(getString(R.string.history)){_,_->showHistory()}.setPositiveButton(getString(R.string.ok),null))
     }
     private fun showHistory(){
         val fmt=java.text.DateFormat.getDateTimeInstance()
         val text=lifetime.history.joinToString("\n\n"){h->
-            val name=E.Colour.entries.firstOrNull{it.name==h.winner}?.let{colourName(it)}?:h.winner
+            val name=h.winner.ifBlank{h.winnerColour?.let{colourName(it)}?:"—"}
             val date=if(h.finishedAt>0)fmt.format(java.util.Date(h.finishedAt)) else "—"
             val duration=if(h.elapsedMillis>0)(h.elapsedMillis/60000).toString()+" "+getString(R.string.minutes) else "—"
             "$date\n$name"+getString(R.string.wins_suffix)+(if(h.ai)getString(R.string.ai_suffix) else "")+
                 "\n"+getString(R.string.players)+": "+h.players+" • "+getString(R.string.dice_prefix)+h.rolls+" • "+duration
         }
-        showDialog(AlertDialog.Builder(this).setTitle(getString(R.string.history)).setMessage(text.ifBlank{getString(R.string.no_history)}).setPositiveButton(getString(R.string.ok),null))
+        showDialog(dialogBuilder().setTitle(getString(R.string.history)).setMessage(text.ifBlank{getString(R.string.no_history)}).setPositiveButton(getString(R.string.ok),null))
     }
     private fun showAchievements(){
         val s=session
         val text=listOf(getString(R.string.first_roll) to ("first_roll" in lifetime.unlocked||lifetime.rolls>0||(s?.state?.rolls?:0)>0),getString(R.string.first_home) to ("first_home" in lifetime.unlocked||lifetime.matches>0||s?.state?.positions?.any{E.HOME in it}==true),getString(R.string.first_capture) to ("first_capture" in lifetime.unlocked||lifetime.captures>0),getString(R.string.match_completed) to (lifetime.matches>0),getString(R.string.ten_matches) to (lifetime.matches>=10),getString(R.string.hundred_captures) to (lifetime.captures>=100),getString(R.string.human_victory) to (lifetime.humanWins>0)).joinToString("\n"){(name,done)->(if(done)getString(R.string.unlocked) else getString(R.string.locked))+name}
-        showDialog(AlertDialog.Builder(this).setTitle(getString(R.string.achievements)).setMessage(text).setPositiveButton(getString(R.string.ok),null))
+        showDialog(dialogBuilder().setTitle(getString(R.string.achievements)).setMessage(text).setPositiveButton(getString(R.string.ok),null))
     }
     private fun showResults(){
+        val builder=dialogBuilder()
+        val ctx=builder.context
         val s=session?:return
         if(s.state.winner<0)return
-        val c=column().apply{gravity=Gravity.CENTER_HORIZONTAL;setPadding(dp(12),dp(8),dp(12),dp(8))}
-        c.addView(icon("results/trophy.svg",112,112));c.addView(TextView(this).apply{text=playerName(s,s.state.winner)+getString(R.string.winner_rolls)+s.state.rolls;textSize=20f;gravity=Gravity.CENTER})
-        showDialog(AlertDialog.Builder(this).setTitle(getString(R.string.match_complete)).setView(c).setPositiveButton(getString(R.string.rematch)){_,_->
+        val c=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL}.apply{gravity=Gravity.CENTER_HORIZONTAL;setPadding(dp(12),dp(8),dp(12),dp(8))}
+        c.addView(icon("results/trophy.svg",112,112));c.addView(TextView(ctx).apply{text=playerName(s,s.state.winner)+getString(R.string.winner_rolls)+s.state.rolls;textSize=20f;gravity=Gravity.CENTER})
+        showDialog(builder.setTitle(getString(R.string.match_complete)).setView(c).setPositiveButton(getString(R.string.rematch)){_,_->
+            if(ioFailed||loadFailed||transaction.pending!=null||session!==s)return@setPositiveButton
             val old=s.snapshot;val st=old.state
             val candidate=LudoSession(LudoSession.Snapshot(E.newGame(st.colours.size,st.tokenCount,st.variant,if(st.variant==E.Variant.CHOGAN)0 else random.nextInt(st.colours.size),st.colours.first(),st.rules),versusBots=old.versusBots,level=old.level,names=old.names,botSeats=old.botSeats,seatLevels=old.seatLevels,autoMove=old.autoMove))
             if(writeCandidate(candidate)){displayFace=0;message="";showGame()}else render()
         }.setNegativeButton(getString(R.string.home)){_,_->showHome()}.setNeutralButton(getString(R.string.close),null))
     }
     private fun showAbout(){
-        showDialog(AlertDialog.Builder(this).setTitle(getString(R.string.app_name)).setMessage(getString(R.string.about_body)).setNeutralButton("MIT"){_,_->showLicense("Chogan-MIT.txt")}.setNegativeButton("GPLv3"){_,_->showLicense("GPL-3.0.txt")}.setPositiveButton(getString(R.string.ok),null))
+        showDialog(dialogBuilder().setTitle(getString(R.string.app_name)).setMessage(getString(R.string.about_body)).setNeutralButton(getString(R.string.licenses)){_,_->showDialog(dialogBuilder().setTitle(R.string.about).setItems(arrayOf("Chogan MIT","Apache-2.0")){_,which->showLicense(if(which==0)"Chogan-MIT.txt" else "Apache-2.0.txt")})}.setNegativeButton("GPLv3"){_,_->showLicense("GPL-3.0.txt")}.setPositiveButton(getString(R.string.ok),null))
     }
     private fun showLicense(file:String){
-        showDialog(AlertDialog.Builder(this).setTitle(file).setMessage(assets.open("licenses/"+file).bufferedReader().use{it.readText()}).setPositiveButton(getString(R.string.ok),null))
+        showDialog(dialogBuilder().setTitle(file).setMessage(assets.open("licenses/"+file).bufferedReader().use{it.readText()}).setPositiveButton(getString(R.string.ok),null))
     }
     @Deprecated("Legacy back navigation for API 24 compatibility")
     override fun onBackPressed(){if(ioFailed&&playing)showHome() else if(playing)pauseMenu() else super.onBackPressed()}
