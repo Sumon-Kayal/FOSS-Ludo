@@ -11,6 +11,14 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0-dev"
+        // Filter native libraries when an ABI is requested. Kotlin bytecode is ABI-neutral.
+        val targetAbi = providers.gradleProperty("targetAbi").orElse("universal").get()
+        require(targetAbi in setOf("universal", "armeabi-v7a", "arm64-v8a", "x86", "x86_64")) {
+            "Unsupported Android ABI: $targetAbi"
+        }
+        if (targetAbi != "universal") {
+            ndk { abiFilters.add(targetAbi) }
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
