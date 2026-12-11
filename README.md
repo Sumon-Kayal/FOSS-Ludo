@@ -7,8 +7,7 @@
 <p align="center">A free, open-source, entirely offline Ludo game for Android, built with native Kotlin.</p>
 
 <p align="center">
-  <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml?query=branch%3Amain"><img alt="Android build" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/regression.yml?query=branch%3Amain"><img alt="Regression tests" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/regression.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml?query=branch%3Amain"><img alt="Android build and regression tests" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/codeql.yml?query=branch%3Amain"><img alt="CodeQL" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/codeql.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="GPL v3" src="https://img.shields.io/badge/license-GPLv3-blue.svg"></a>
   <img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-3DDC84">
@@ -64,6 +63,8 @@ Use the manual [Debug-signed test release workflow](https://github.com/Sumon-Kay
 
 Debug keys generated on fresh CI runners may differ. If Android rejects an update because the certificates differ, **do not uninstall until you have a supported and verified progress migration method**. Update00 and older builds without progress export also disable Android backup; uninstalling those builds can permanently erase progress. Keep the installed app and seek a compatible signing key or another supported migration method. For builds with progress export, export and verify the backup before uninstalling, then import it after installation. Do not use these APKs for production distribution. See [test release instructions](docs/test-release.md).
 
+> The application ID changed in update05 from the previous misspelled ID to `com.sumon.fossludo`. Android treats these as separate apps; export and verify progress from the old app, then import it into the new app before removing the old installation. App preferences are not included in progress backups.
+
 ## Build from source
 
 ### Requirements
@@ -94,7 +95,7 @@ The local debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Testing
 
-The repository includes JVM tests for game rules, AI play, save migration, interrupted writes, statistics, dice motion and gameplay regressions. The regression bot checks 180 simulated matches, 12,000 dice rolls for valid face range, SVG inventory and XML integrity, translation parity and offline permission policy.
+The Android debug build workflow runs static checks and JVM tests together with APK assembly, and uploads regression evidence. The repository includes JVM tests for game rules, AI play, save migration, interrupted writes, statistics, dice motion and gameplay regressions. The regression bot checks 180 simulated matches, 12,000 dice rolls for valid face range, SVG inventory and XML integrity, translation parity and offline permission policy.
 
 ```sh
 python3 .github/scripts/regression_bot.py static
@@ -102,14 +103,14 @@ python3 .github/scripts/regression_bot.py static
 python3 .github/scripts/regression_bot.py report
 ```
 
-[CodeQL](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/codeql.yml) scans Java/Kotlin, Python and GitHub Actions on pushes to `main` and `Update*` branches, pull requests targeting those branches, and manual runs. For other branches, run the workflow manually.
+[CodeQL](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/codeql.yml) scans Java/Kotlin, Python and GitHub Actions on pushes to `main`, `Update*` and `update*` branches, pull requests targeting those branches, and manual runs. For other branches, run the workflow manually.
 
 The renderer reuses geometry buffers, and countdown/progress presentation are separated from the activity; see [technical optimization](docs/technical-optimization.md). Automated tests do not replace physical-device, accessibility or performance testing. Dice range tests are not a statistical proof of uniformity.
 
 ## Project structure
 
 ```text
-app/src/main/java/com/sumon/fofssludo/
+app/src/main/java/com/sumon/fossludo/
 ├── ludo/       # Rules, session, board, persistence and statistics
 ├── ui/         # Native UI, SVG rendering and dice presentation
 ├── DiceEngine.kt
@@ -180,4 +181,4 @@ FOSS Ludo is licensed under the [GNU General Public License, version 3](LICENSE)
 - Kenney artwork and sound assets: CC0 1.0; see [asset provenance](THIRD_PARTY_ASSETS.md).
 - Kotlin coroutines, AndroidSVG and Gradle wrapper: applicable Apache-2.0 licensing; see the [bundled license text](app/src/main/assets/licenses/Apache-2.0.txt) and upstream notices.
 
-Application ID: `com.sumon.fofssludo`.
+Application ID: `com.sumon.fossludo`.

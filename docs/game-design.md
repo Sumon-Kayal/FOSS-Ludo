@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Draft design, Update00 |
 | App name | FOSS Ludo |
-| Application ID | `com.sumon.fofssludo` |
+| Application ID | `com.sumon.fossludo` |
 | APK filename | `FOSS-Ludo.apk` (proposed release filename) |
 | Platform | Native Android |
 | License | GNU GPL v3 |

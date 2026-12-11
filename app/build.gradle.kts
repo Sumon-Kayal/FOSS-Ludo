@@ -3,10 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 android {
-    namespace = "com.sumon.fofssludo"
+    namespace = "com.sumon.fossludo"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.sumon.fofssludo"
+        applicationId = "com.sumon.fossludo"
         minSdk = 24
         targetSdk = 35
         versionCode = 1

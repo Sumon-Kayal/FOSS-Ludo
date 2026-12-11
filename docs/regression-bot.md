@@ -1,6 +1,6 @@
 # GitHub regression bot
 
-The built-in GitHub Actions bot checks pushes to main and Update00, pull requests, and manual runs. It needs no secret, external app or repository write access. It reports failures as check-run annotations and publishes a run summary and JUnit evidence. The existing Android build workflow remains separate.
+The built-in GitHub Actions regression bot runs within `android-build.yml` on pushes to `main`, `Update*` and `update*` branches, pull requests, and manual runs. It needs no secret, external app or repository write access. It reports failures as check-run annotations and publishes a run summary and JUnit evidence. The same job assembles and verifies the debug APK, so JVM tests are not repeated in a separate regression workflow. Regression reports are retained for 14 days.
 
 Checks:
 - Offline-only manifest permission policy (no networking/Bluetooth permissions).

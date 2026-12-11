@@ -1,9 +1,9 @@
 name: CodeQL
 on:
   push:
-    branches: [main, 'Update*']
+    branches: [main, 'Update*', 'update*']
   pull_request:
-    branches: [main, 'Update*']
+    branches: [main, 'Update*', 'update*']
   workflow_dispatch:
 permissions:
   contents: read

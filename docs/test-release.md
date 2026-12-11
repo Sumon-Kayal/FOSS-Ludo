@@ -4,7 +4,7 @@ The current distribution phase uses the Android debug variant only. Production-s
 
 ## Automated builds
 
-The Android debug build and regression workflows run on pushes to main and Update* branches, pull requests and manual dispatch. Ordinary builds upload short-lived CI artifacts and do not publish releases. Automatic builds use `FOSS-Ludo-debug-universal`; manual debug builds use `FOSS-Ludo-debug-<abi>` and run independently of other manual requests. Use GitHub's native branch selector and the architecture input (`universal`, `arm64-v8a`, `armeabi-v7a`, `x86` or `x86_64`). The ABI filter applies only to native libraries when present; Kotlin-only APKs remain ABI-neutral.
+The combined Android debug build and regression workflow runs on pushes to `main`, `Update*` and `update*` branches, pull requests and manual dispatch. Ordinary builds upload short-lived CI artifacts and do not publish releases. Automatic builds use `FOSS-Ludo-debug-universal`; manual debug builds use `FOSS-Ludo-debug-<abi>` and run independently of other manual requests. Use GitHub's native branch selector and the architecture input (`universal`, `arm64-v8a`, `armeabi-v7a`, `x86` or `x86_64`). The ABI filter applies only to native libraries when present; Kotlin-only APKs remain ABI-neutral.
 
 ## Manual GitHub test prerelease
 
@@ -19,5 +19,7 @@ Use the manual `test-release.yml` workflow:
 Only the publication job receives contents: write. The build job uses the standard Android Gradle debug signing configuration; no production keys or signing secrets are requested. Prereleases are never marked as latest stable releases. If publication fails after tag creation, inspect the tag and release state before retrying with a new tag; the workflow intentionally does not delete refs.
 
 Debug keys on fresh runners may differ. If the next APK cannot update the installed app, do not uninstall until a supported and verified progress migration method is available. Update00 and older builds without progress export disable Android backup, so uninstalling can permanently erase progress. Keep the installed app if no supported migration exists; a compatible signing key is needed for an in-place update. Builds that have progress export can export and verify a backup before uninstalling, then import it after installation. The backup includes match progress and statistics, not app preferences. No stable update signature or production distribution is promised.
+
+The application ID changed in update05 from the previous misspelled ID to `com.sumon.fossludo`. Android treats these as separate apps; export and verify progress from the old app, then import it into the new app before removing the old installation. App preferences are not included in progress backups.
 
 Physical-device testing, instrumentation, distribution diagnostics, lint, review of CodeQL security findings and complete dependency-license verification are separate validation tasks. Test release publication remains manual.
