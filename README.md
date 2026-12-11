@@ -25,13 +25,13 @@ The application is written in Kotlin with native Android views, editable SVG art
 ## Features
 
 - **Offline gameplay:** 2–4 local players, pass-and-play, computer opponents, optional complete rankings and four-seat 2-vs-2 teams.
-- **Customizable rules:** Chogan, FOSS Classic and FOSS Traditional presets; configurable blockades and bonus-roll rules, two- or four-token games, selectable starting colour, player names and 12 built-in avatar choices with live previews.
+- **Customizable rules:** Chogan, FOSS Classic and FOSS Traditional presets; configurable blockades and bonus-roll rules, two- or four-token games, selectable starting colour (any two distinct colours in two-player local or AI matches), player names and 12 built-in avatar choices with live previews.
 - **Computer opponents:** Easy, medium and hard difficulty, configurable per AI seat.
 - **Dice:** Secure random outcomes, 3D presentation with simulated gravity, bounce, tray-wall collisions and friction; tap, velocity-sensitive flick, hold-to-throw and optional directional shake/tilt controls; continuous previous-face startup, damped settling and floor-aligned shadows. Motion affects presentation only, not the result.
-- **Board and controls:** Four themes (Light, Dark, Wood and Felt) with setup previews, animated tokens, legal destination and capture previews, optional sole-token auto-move; illustrated setup, skippable animated startup and victory effects.
+- **Board and controls:** Four themes (Light, Dark, Wood and Felt) with setup previews, direct tap-to-move pawns, accessible board actions, animated token hops and legal halos, shared-square stack badges, legal destination and capture previews, optional sole-token auto-move; illustrated setup, skippable animated startup and victory effects.
 - **Local progress:** Up to eight local match slots (active plus seven archived), optional per-action countdowns, atomic match saves, resume, persistent achievements, dice-frequency statistics, winning streaks, the latest 50 completed matches, reusable named local profiles and cumulative personal, game-mode and opponent-difficulty records, fastest human victories, statistics reset and JSON progress export/import.
-- **Practice and results:** Seven interactive scripted exercises, corner-aligned player panels, wide-screen layout and optional result sharing through the Android share sheet.
-- **Accessibility:** Colour-independent token symbols, descriptive move buttons, reduced motion and adjustable animation speed.
+- **Practice and results:** Seven interactive scripted exercises, corner-aligned player panels with countdown rings and token progress dots, detailed per-player result cards, wide-screen layout and optional result sharing through the Android share sheet.
+- **Accessibility:** Colour-independent token symbols, descriptive board accessibility actions, reduced motion and adjustable animation speed.
 - **Languages:** English, Bengali and Hindi, selectable in the app (or through Android 13+ system per-app language settings).
 
 The game intentionally has no online, LAN or Bluetooth multiplayer. All gameplay and progress stay on the device; no account is required, and the application declares no network permissions.
