@@ -12,12 +12,13 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.view.View
 import com.caverock.androidsvg.SVG
+import com.sumon.fofssludo.R
 
-enum class GameTheme(val label:String,val background:Int,val surface:Int,val text:Int,val muted:Int,val accent:Int) {
-    LIGHT("Classic light",0xFFFAF8EF.toInt(),0xFFFFFFFF.toInt(),0xFF172338.toInt(),0xFF526174.toInt(),0xFF2859A7.toInt()),
-    DARK("Midnight dark",0xFF172338.toInt(),0xFF29384F.toInt(),0xFFF8FAFF.toInt(),0xFFBDC9DB.toInt(),0xFF3978CF.toInt()),
-    WOOD("Wood",0xFFB58D60.toInt(),0xFFFFF1D8.toInt(),0xFF302318.toInt(),0xFF5D4836.toInt(),0xFF704625.toInt()),
-    FELT("Green felt",0xFFC5DEC9.toInt(),0xFFEAF4E8.toInt(),0xFF17382A.toInt(),0xFF405B4D.toInt(),0xFF246D4D.toInt())
+enum class GameTheme(val labelRes:Int,val background:Int,val surface:Int,val text:Int,val muted:Int,val accent:Int) {
+    LIGHT(R.string.theme_light,0xFFFAF8EF.toInt(),0xFFFFFFFF.toInt(),0xFF172338.toInt(),0xFF526174.toInt(),0xFF2859A7.toInt()),
+    DARK(R.string.theme_dark,0xFF172338.toInt(),0xFF29384F.toInt(),0xFFF8FAFF.toInt(),0xFFBDC9DB.toInt(),0xFF3978CF.toInt()),
+    WOOD(R.string.theme_wood,0xFFB58D60.toInt(),0xFFFFF1D8.toInt(),0xFF302318.toInt(),0xFF5D4836.toInt(),0xFF704625.toInt()),
+    FELT(R.string.theme_felt,0xFFC5DEC9.toInt(),0xFFEAF4E8.toInt(),0xFF17382A.toInt(),0xFF405B4D.toInt(),0xFF246D4D.toInt())
 }
 class SvgAssetCache(private val context:Context) {
     private val pictures=mutableMapOf<String,Picture?>()

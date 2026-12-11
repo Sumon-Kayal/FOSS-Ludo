@@ -14,6 +14,7 @@ import com.caverock.androidsvg.SVG
 import kotlin.math.hypot
 import com.sumon.fofssludo.ui.GameTheme
 import android.graphics.Color
+import com.sumon.fofssludo.R
 import com.sumon.fofssludo.ludo.LudoEngine as E
 
 /** Renders the editable FOSS Ludo SVG artwork, with game state supplied by Kotlin. */
@@ -72,7 +73,7 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
     }
     var onToken:((Int)->Unit)?=null
 
-    init { isClickable=true;contentDescription="Ludo board. Use the token buttons to select a legal move." }
+    init { isClickable=true;contentDescription=context.getString(R.string.board_description) }
     fun update(s:E.State?,legal:List<Int>){
         state=s;spots=s?.let{BoardGeometry.spots(it,legal)}?:emptyList();invalidate()
     }
