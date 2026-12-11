@@ -41,7 +41,14 @@ internal class MatchSetupDialog(private val context:Context,private val cache:Sv
         val difficulty=choices(getString(R.string.difficulty),listOf(getString(R.string.easy),getString(R.string.medium),getString(R.string.hard)),1)
         // Difficulty also applies to optional AI seats in local matches.
         val rules=choices(getString(R.string.rules),listOf(getString(R.string.chogan),getString(R.string.foss_classic),getString(R.string.traditional)),0)
-        val colour=choices(getString(R.string.choose_colour),E.Colour.entries.map{colourName(it)},0)
+        val colour=choices(getString(R.string.choose_colour)+" • "+getString(R.string.player_prefix)+"1",E.Colour.entries.map{colourName(it)},session?.state?.colours?.firstOrNull()?.ordinal?:0)
+        val secondTitle=TextView(ctx).apply{text=getString(R.string.choose_colour)+" • "+getString(R.string.player_prefix)+"2";textSize=16f}
+        fields.addView(secondTitle)
+        val second=RadioGroup(ctx).apply{orientation=RadioGroup.VERTICAL}
+        E.Colour.entries.forEachIndexed{i,c->second.addView(RadioButton(ctx).apply{id=View.generateViewId();text=colourName(c);tag=i;minHeight=dp(48)})}
+        val initialSecond=session?.state?.colours?.getOrNull(1)?.ordinal?:((selected(colour)+2)%4)
+        second.check(second.getChildAt(initialSecond).id);fields.addView(second)
+        fun selectedSecond(n:Int)=if(n==2)E.Colour.entries[selected(second)] else null
         fun check(text:Int)=CheckBox(ctx).apply{setText(text);fields.addView(this)}
         val block=check(R.string.rule_block);val capture=check(R.string.rule_capture)
         val home=check(R.string.rule_home);val unusable=check(R.string.rule_unusable)
@@ -73,12 +80,16 @@ internal class MatchSetupDialog(private val context:Context,private val cache:Sv
             val n=selected(people)+2
             names.forEachIndexed{i,e->e.visibility=if(i<n)View.VISIBLE else View.GONE}
             val first=E.Colour.entries[selected(colour)]
-            val seats=E.newGame(n,2,colour=first).colours
+            secondTitle.visibility=if(n==2)View.VISIBLE else View.GONE
+            second.visibility=secondTitle.visibility
+            if(selected(second)==first.ordinal)second.check(second.getChildAt((first.ordinal+2)%4).id)
+            E.Colour.entries.forEachIndexed{i,_->second.getChildAt(i).isEnabled=i!=first.ordinal}
+            val seats=E.newGame(n,2,colour=first,secondColour=selectedSecond(n)).colours
             avatars.forEachIndexed{i,e->e.visibility=if(i<n)View.VISIBLE else View.GONE;if(i<n)e.colour=seats[i]}
             botsBySeat.forEachIndexed{i,e->e.visibility=if(i+1<n)View.VISIBLE else View.GONE}
             levels.forEachIndexed{i,e->e.visibility=if(i+1<n&&botsBySeat[i].isChecked)View.VISIBLE else View.GONE}
         }
-        people.setOnCheckedChangeListener{_,_->if(selected(people)!=2&&selected(mode)==2)mode.check(mode.getChildAt(0).id);seatsChanged()};botsBySeat.forEach{it.setOnCheckedChangeListener{_,_->seatsChanged()}};colour.setOnCheckedChangeListener{_,_->seatsChanged()};seatsChanged()
+        people.setOnCheckedChangeListener{_,_->if(selected(people)!=2&&selected(mode)==2)mode.check(mode.getChildAt(0).id);seatsChanged()};botsBySeat.forEach{it.setOnCheckedChangeListener{_,_->seatsChanged()}};colour.setOnCheckedChangeListener{_,_->seatsChanged()};second.setOnCheckedChangeListener{_,_->seatsChanged()};seatsChanged()
         val sc=ScrollView(ctx).apply{addView(fields)}
         val dialog=showDialog(builder.setTitle(if(bots)getString(R.string.play_ai) else getString(R.string.local_multi)).setView(sc)
             .setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.start),null))
@@ -93,7 +104,7 @@ internal class MatchSetupDialog(private val context:Context,private val cache:Sv
                     return@setOnClickListener
                 }
                 val candidate=LudoSession(LudoSession.Snapshot(E.newGame(n,count,v,if(v==E.Variant.CHOGAN)0 else random.nextInt(n),
-                    E.Colour.entries[selected(colour)],E.HouseRules(block.isChecked,capture.isChecked,home.isChecked,unusable.isChecked),E.Mode.entries[selected(mode)]),versusBots=ai.isNotEmpty(),level=E.Level.entries[selected(difficulty)],
+                    E.Colour.entries[selected(colour)],E.HouseRules(block.isChecked,capture.isChecked,home.isChecked,unusable.isChecked),E.Mode.entries[selected(mode)],secondColour=selectedSecond(n)),versusBots=ai.isNotEmpty(),level=E.Level.entries[selected(difficulty)],
                     names=chosenNames,botSeats=ai,seatLevels=List(n){i->if(i==0)E.Level.entries[selected(difficulty)] else E.Level.entries[levels[i-1].selectedItemPosition]},autoMove=auto.isChecked,timerSeconds=listOf(0,15,30,60)[selected(timer)],avatars=avatars.take(n).map{it.selectedAvatar}))
                 dialog.dismiss()
                 onStart(candidate)
