@@ -1,205 +1,371 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package com.sumon.fofssludo
 
 import android.app.Activity
 import android.app.AlertDialog
 import android.os.Bundle
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.content.res.Configuration
+import android.graphics.Color
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.*
-import com.caverock.androidsvg.SVG
 import com.sumon.fofssludo.ludo.LudoBoardView
 import com.sumon.fofssludo.ludo.LudoEngine as E
 import com.sumon.fofssludo.ludo.LudoSession
 import com.sumon.fofssludo.ludo.LudoSave
+import com.sumon.fofssludo.ui.*
 import java.security.SecureRandom
 import kotlin.random.Random
 
-/** Native, offline match prototype; no WebView, HTML or JavaScript runtime. */
 class MainActivity:Activity(){
     private val handler=Handler(Looper.getMainLooper())
     private val dice=DiceEngine()
     private val random=SecureRandom()
     private val prefs by lazy{getSharedPreferences("ludo",MODE_PRIVATE)}
+    private val cache by lazy{SvgAssetCache(this)}
+    private lateinit var audio:GameAudio
     private var session:LudoSession?=null
     private var resumed=false
     private var rolling=false
+    private var moving=false
+    private var modal=false
     private var ioFailed=false
+    private var playing=false
     private var displayFace=0
     private var message=""
+    private var theme=GameTheme.LIGHT
+    private var sound=true
+    private var haptics=true
+    private var reduced=false
+    private var dialog:AlertDialog?=null
+    private lateinit var root:LinearLayout
     private lateinit var status:TextView
     private lateinit var board:LudoBoardView
     private lateinit var roll:Button
-    private lateinit var die:ImageView
+    private lateinit var die:SvgView
     private lateinit var moves:LinearLayout
-    private lateinit var root:LinearLayout
-    private lateinit var newButton:Button
-
+    private lateinit var cards:LinearLayout
+    private lateinit var result:Button
+    private var lastCards=""
+    private var lastMoves=""
+    private val colours=intArrayOf(0xFFDC393E.toInt(),0xFF24985B.toInt(),0xFFE8B523.toInt(),0xFF2876CB.toInt())
+    private fun dp(n:Int)=(n*resources.displayMetrics.density+.5f).toInt()
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
+        theme=runCatching{GameTheme.valueOf(prefs.getString("theme","LIGHT")!!)}.getOrDefault(GameTheme.LIGHT)
+        sound=prefs.getBoolean("sound",true);haptics=prefs.getBoolean("haptics",true);reduced=prefs.getBoolean("reduced",false)
+        audio=GameAudio(this)
         val raw=prefs.getString("match",null)
         session=raw?.let{LudoSave.decode(it)}?.let{LudoSession(it)}
         if(raw!=null&&session==null)message="Saved match is invalid. Start a new game."
-        root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(12),dp(12),dp(12),dp(12));setBackgroundColor(0xFFFAF8EF.toInt())}
-        val scroll=ScrollView(this).apply{isFillViewport=true;addView(root)}
-        setContentView(scroll)
-        val top=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
-        top.addView(TextView(this).apply{text="FOSS Ludo";textSize=24f},LinearLayout.LayoutParams(0,-2,1f))
-        newButton=Button(this).apply{text="New game";setOnClickListener{confirmNew()}}
-        top.addView(newButton);root.addView(top)
-        status=TextView(this).apply{textSize=16f;setPadding(0,dp(10),0,dp(10))}
-        root.addView(status)
-        board=LudoBoardView(this).apply{onToken={choose(it)}}
-        val dm=resources.displayMetrics
-        val side=minOf(dm.widthPixels-dp(24),dm.heightPixels-dp(145)).coerceAtLeast(dp(150))
-        root.addView(board,LinearLayout.LayoutParams(-1,side))
-        val bar=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
-        die=ImageView(this).apply{setPadding(dp(5),dp(5),dp(5),dp(5))}
-        bar.addView(die,LinearLayout.LayoutParams(dp(68),dp(68)))
-        roll=Button(this).apply{text="Roll dice";setOnClickListener{throwDie()}}
-        bar.addView(roll,LinearLayout.LayoutParams(0,dp(58),1f));root.addView(bar)
-        moves=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
-        root.addView(moves)
-        root.addView(Button(this).apply{text="How to play";setOnClickListener{showRules()}})
-        root.addView(Button(this).apply{text="About / licenses";setOnClickListener{
-            AlertDialog.Builder(this@MainActivity).setTitle("FOSS Ludo").setMessage(
-                "GNU GPL v3. Ludo rules and AI adapted from Chogan (copyright 2026 Chogan / choganhq). Source: github.com/Sumon-Kayal/FOSS-Ludo"
-            ).setNeutralButton("MIT notice"){_,_->showLicense("Chogan-MIT.txt")}
-                .setNegativeButton("GPLv3"){_,_->showLicense("GPL-3.0.txt")}.setPositiveButton("OK",null).show()
-        }})
-        displayFace=session?.pending?:0
-        render()
+        if(savedInstanceState?.getBoolean("playing")==true&&session!=null)showGame() else showHome()
     }
-    private fun dp(n:Int)=(n*resources.displayMetrics.density+.5f).toInt()
-    override fun onResume(){super.onResume();resumed=true;rolling=false;displayFace=session?.pending?:0;render();schedule()}
-    override fun onPause(){resumed=false;handler.removeCallbacksAndMessages(null);rolling=false;super.onPause()}
+    override fun onSaveInstanceState(outState:Bundle){outState.putBoolean("playing",playing);super.onSaveInstanceState(outState)}
+    override fun onResume(){super.onResume();resumed=true;render();schedule()}
+    override fun onPause(){resumed=false;stopPresentation();audio.pause();super.onPause()}
+    override fun onDestroy(){handler.removeCallbacksAndMessages(null);dialog?.setOnDismissListener(null);dialog?.dismiss();audio.release();super.onDestroy()}
+    private fun stopPresentation(){
+        handler.removeCallbacksAndMessages(null);rolling=false;moving=false
+        displayFace=session?.pending?.takeIf{it!=0}?:displayFace
+        if(::board.isInitialized)board.cancelMotion()
+        if(::die.isInitialized){die.animate().cancel();die.rotation=0f;die.translationY=0f}
+    }
+    private fun feedback(key:String,vibrate:Boolean=false){
+        if(sound)audio.play(key)
+        if(vibrate&&haptics&&::root.isInitialized)root.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+    }
+    private fun label(value:String,size:Float=16f,muted:Boolean=false)=TextView(this).apply{
+        text=value;textSize=size;setTextColor(if(muted)theme.muted else theme.text)
+    }
+    private fun column()=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+    private fun row()=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
+    private fun button(value:String,primary:Boolean=false,action:()->Unit)=Button(this).apply{
+        text=value;isAllCaps=false;minHeight=dp(48);minimumHeight=dp(48);textSize=15f
+        setTextColor(if(primary)Color.WHITE else theme.text)
+        background=buttonBackground(if(primary)theme.accent else theme.surface,dp(14).toFloat())
+        setPadding(dp(12),dp(4),dp(12),dp(4));setOnClickListener{action()}
+    }
+    private fun add(parent:LinearLayout,v:View,h:Int=-2){parent.addView(v,LinearLayout.LayoutParams(-1,h).apply{bottomMargin=dp(6)})}
+    private fun icon(path:String,w:Int,h:Int)=SvgView(this,cache).apply{asset=path;layoutParams=LinearLayout.LayoutParams(dp(w),dp(h))}
+    private fun screen(scroll:Boolean):LinearLayout{
+        root=column().apply{setBackgroundColor(theme.background)}
+        val content=column().apply{setPadding(dp(12),dp(8),dp(12),dp(8))}
+        if(scroll)root.addView(ScrollView(this).apply{isFillViewport=true;addView(content)},LinearLayout.LayoutParams(-1,-1))
+        else root.addView(content,LinearLayout.LayoutParams(-1,-1))
+        // Native WindowInsets are available on all supported API levels.
+        if(Build.VERSION.SDK_INT>=30)window.setDecorFitsSystemWindows(false)
+        else window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        root.setOnApplyWindowInsetsListener{v,i->
+            @Suppress("DEPRECATION")
+            v.setPadding(i.systemWindowInsetLeft,i.systemWindowInsetTop,i.systemWindowInsetRight,i.systemWindowInsetBottom)
+            i
+        }
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility=window.decorView.systemUiVisibility and (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
+        if(theme==GameTheme.LIGHT||theme==GameTheme.WOOD){
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility=window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+        window.statusBarColor=Color.TRANSPARENT;window.navigationBarColor=Color.TRANSPARENT
+        setContentView(root);root.requestApplyInsets()
+        return content
+    }
+    private fun header(parent:LinearLayout,title:String,back:()->Unit,action:String?=null,onAction:()->Unit={}){
+        val bar=row()
+        bar.addView(button("Back",action=back),LinearLayout.LayoutParams(-2,dp(48)))
+        bar.addView(label(title,20f).apply{gravity=Gravity.CENTER;setTypeface(null,android.graphics.Typeface.BOLD)},LinearLayout.LayoutParams(0,-2,1f))
+        if(action!=null)bar.addView(button(action,action=onAction),LinearLayout.LayoutParams(-2,dp(48)))
+        add(parent,bar)
+    }
+    private fun showHome(){
+        stopPresentation();playing=false
+        val c=screen(true);c.gravity=Gravity.CENTER_HORIZONTAL
+        c.addView(icon("branding/app_icon.svg",92,92))
+        add(c,label("FOSS Ludo",32f).apply{gravity=Gravity.CENTER;setTypeface(null,android.graphics.Typeface.BOLD)})
+        add(c,label("Classic board game • Free and offline",14f,true).apply{gravity=Gravity.CENTER})
+        if(session!=null)add(c,button(if(session!!.state.winner>=0)"View last match" else "Continue game",true){showGame()})
+        add(c,modeCard("Local multiplayer","2–4 players • Pass and play","ui/illustrations/pass_and_play.svg"){confirmNew(false)})
+        add(c,modeCard("Play with AI","Easy, Medium or Hard","ui/illustrations/computer_match.svg"){confirmNew(true)})
+        add(c,button("Statistics"){showStatistics()})
+        add(c,button("Achievements"){showAchievements()})
+        add(c,button("Settings"){showSettings()})
+        add(c,button("How to play"){showRules()})
+        add(c,button("About / licenses"){showAbout()})
+        if(message.isNotBlank())add(c,label(message,13f,true))
+    }
+    private fun modeCard(title:String,subtitle:String,path:String,action:()->Unit):View=row().apply{
+        background=rounded(theme.surface,dp(16).toFloat());setPadding(dp(10),dp(8),dp(10),dp(8))
+        addView(icon(path,88,64))
+        val t=column();t.addView(label(title,19f));t.addView(label(subtitle,13f,true))
+        addView(t,LinearLayout.LayoutParams(0,-2,1f));isClickable=true;isFocusable=true
+        contentDescription=title+". "+subtitle;setOnClickListener{feedback("click");action()}
+    }
+    private fun showGame(){
+        if(session==null){showHome();return}
+        stopPresentation();playing=true;lastCards="";lastMoves=""
+        val c=screen(false)
+        header(c,"FOSS Ludo",{pauseMenu()},"Pause"){pauseMenu()}
+        val landscape=resources.configuration.orientation==Configuration.ORIENTATION_LANDSCAPE
+        val body=if(landscape)row() else column()
+        c.addView(body,LinearLayout.LayoutParams(-1,0,1f))
+        val controls=column()
+        cards=column()
+        status=label("",15f).apply{gravity=Gravity.CENTER;accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE;setPadding(0,dp(3),0,dp(3))}
+        board=LudoBoardView(this).apply{onToken={choose(it)}}
+        val bar=row()
+        die=SvgView(this,cache).apply{asset="dice/face_1.svg";importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES;setOnClickListener{if(roll.isEnabled)throwDie()}}
+        bar.addView(die,LinearLayout.LayoutParams(dp(60),dp(60)))
+        roll=button("Roll dice",true){throwDie()}
+        bar.addView(roll,LinearLayout.LayoutParams(0,dp(54),1f).apply{leftMargin=dp(8)})
+        moves=row()
+        result=button("View results",true){showResults()}
+        if(landscape){
+            body.addView(board,LinearLayout.LayoutParams(0,-1,1.2f))
+            body.addView(ScrollView(this).apply{addView(controls)},LinearLayout.LayoutParams(0,-1,1f).apply{leftMargin=dp(10)})
+            add(controls,cards);add(controls,status);add(controls,bar);add(controls,moves);add(controls,result)
+        }else{
+            add(body,cards)
+            body.addView(board,LinearLayout.LayoutParams(-1,0,1f))
+            // Board remains fixed; only controls may scroll on unusually short displays.
+            add(controls,status);add(controls,bar);add(controls,moves);add(controls,result)
+            body.addView(controls,LinearLayout.LayoutParams(-1,-2))
+        }
+        displayFace=session?.pending?.takeIf{it!=0}?:displayFace
+        render();schedule()
+    }
+    private fun playerName(s:LudoSession,i:Int):String=s.state.colours[i].name.lowercase().replaceFirstChar{it.uppercase()}+
+        if(s.snapshot.versusBots&&i!=0)" • AI" else ""
+    private fun render(){
+        if(!playing||!::board.isInitialized)return
+        val s=session?:return
+        val st=s.state
+        val active=resumed&&!modal&&!rolling&&!moving&&!ioFailed&&st.winner<0
+        val legal=if(active&&!s.isBot)s.legalMoves() else emptyList()
+        val cardKey=st.turn.toString()+":"+st.winner+":"+st.positions+":"+theme
+        if(lastCards!=cardKey){
+            lastCards=cardKey;cards.removeAllViews()
+            for(group in st.colours.indices.chunked(2)){
+                val line=row()
+                for(i in group){
+                    val col=colours[st.colours[i].ordinal]
+                    val card=row().apply{background=rounded(theme.surface,dp(12).toFloat(),if(i==st.turn)col else null);setPadding(dp(6),dp(4),dp(6),dp(4))}
+                    card.addView(icon("players/"+st.colours[i].name.lowercase(java.util.Locale.ROOT)+"_avatar.svg",32,32))
+                    val t=column()
+                    t.addView(label(playerName(s,i),14f).apply{setTypeface(null,android.graphics.Typeface.BOLD)})
+                    t.addView(label(st.positions[i].count{it==E.HOME}.toString()+"/"+st.tokenCount+" home"+if(i==st.turn&&st.winner<0)" • Turn" else "",12f,true))
+                    card.addView(t,LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(4)})
+                    line.addView(card,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(2),dp(2),dp(2),dp(2))})
+                }
+                if(group.size==1)line.addView(View(this),LinearLayout.LayoutParams(0,1,1f))
+                cards.addView(line)
+            }
+        }
+        val title=if(st.winner>=0)playerName(s,st.winner)+" wins!" else playerName(s,st.turn)+"'s turn"
+        val hint=when{ioFailed->message;rolling->"Rolling…";moving->"Moving token…";message.isNotBlank()->message;s.pending!=0&&s.dead()==null->"Choose a highlighted token";s.isBot->"Computer is thinking";else->"Roll the dice"}
+        val line=title+"\n"+hint
+        if(status.text.toString()!=line)status.text=line
+        if(!moving)board.update(st,legal)
+        roll.isEnabled=active&&!s.isBot&&s.pending==0
+        roll.alpha=if(roll.isEnabled)1f else .55f
+        roll.text=if(rolling)"Rolling…" else "Roll dice"
+        val face=displayFace.takeIf{it in 1..6}?:1
+        die.asset=if(theme==GameTheme.DARK)"dice/textures/dark_"+face+".svg" else "dice/face_"+face+".svg"
+        die.contentDescription=if(rolling)"Dice rolling" else if(displayFace==0)"Dice ready" else "Dice "+displayFace
+        result.visibility=if(st.winner>=0&&!moving&&!ioFailed)View.VISIBLE else View.GONE
+        val moveKey=legal.toString()+":"+ioFailed
+        if(lastMoves!=moveKey){
+            lastMoves=moveKey;moves.removeAllViews()
+            for(k in legal)moves.addView(button("Token "+(k+1)){choose(k)},LinearLayout.LayoutParams(0,dp(48),1f).apply{setMargins(dp(2),0,dp(2),0)})
+            if(ioFailed)moves.addView(button("Retry save",true){ioFailed=false;if(save())message="";render();schedule()},LinearLayout.LayoutParams(-1,dp(48)))
+        }
+        moves.visibility=if(legal.isEmpty()&&!ioFailed)View.GONE else View.VISIBLE
+    }
     private fun save():Boolean{
         val s=session?:return false
         val ok=prefs.edit().putString("match",LudoSave.encode(s.snapshot)).commit()
-        if(!ok){ioFailed=true;message="Could not save. Play stopped to protect the committed dice result."}
+        if(!ok){ioFailed=true;message="Could not save. Play stopped to protect the committed result."}
         return ok
     }
-    private fun render(){
-        val s=session
-        val playable=s!=null&&!rolling&&!ioFailed&&s.state.winner<0
-        val human=playable&&s?.isBot==false
-        val legal=if(human)s!!.legalMoves() else emptyList()
-        status.text=if(s==null) message.ifBlank{"Start a local or computer game."} else {
-            val st=s.state
-            val names=st.colours.mapIndexed{i,c->c.name.lowercase().replaceFirstChar{it.uppercase()}+
-                (if(s.snapshot.versusBots&&i!=0)" (AI)" else "")}
-            val line=if(st.winner>=0)names[st.winner]+" wins!" else names[st.turn]+"'s turn"
-            val counts=st.positions.mapIndexed{i,row->names[i]+": "+row.count{it==E.HOME}+"/"+st.tokenCount}.joinToString("   ")
-            line+"\n"+counts+"\n"+message.ifBlank{when{
-                rolling->"Rolling…";s.pending!=0&&s.dead()==null->"Choose a token";else->""
-            }}
-        }
-        board.update(s?.state,legal)
-        newButton.isEnabled=!rolling
-        roll.isEnabled=human&&s?.pending==0
-        roll.text=if(rolling)"Rolling…" else "Roll dice"
-        val face=displayFace.takeIf{it in 1..6}?:1
-        die.setImageDrawable(android.graphics.drawable.PictureDrawable(
-            SVG.getFromAsset(assets,"svg/dice/face_"+face+".svg").renderToPicture()))
-        die.contentDescription=if(rolling)"Dice rolling" else if(displayFace==0)"Dice ready" else "Dice: "+displayFace
-        moves.removeAllViews()
-        for(k in legal) moves.addView(Button(this).apply{
-            text="Move token "+(k+1);setOnClickListener{choose(k)}
-        })
-        if(ioFailed)moves.addView(Button(this).apply{text="Retry save";setOnClickListener{
-            ioFailed=false;if(save())message="";render();schedule()
-        }})
-    }
+    private fun canAdvance()=playing&&resumed&&!modal&&!rolling&&!moving&&!ioFailed
     private fun schedule(){
         handler.removeCallbacksAndMessages(null)
         val s=session?:return
-        if(!resumed||rolling||ioFailed||s.state.winner>=0)return
+        if(!canAdvance()||s.state.winner>=0)return
         if(s.pending!=0){
             val dead=s.dead()
             if(dead!=null){
                 message=if(dead==E.Dead.THREE_SIXES)"Three sixes: turn lost" else "No legal move"
-                render()
-                handler.postDelayed({
-                    s.pass();if(save())message="";render();schedule()
-                },650)
-            }else if(s.isBot){
-                handler.postDelayed({val k=s.botMove();if(k!=null)applyMove(k)},420)
-            }
-        }else if(s.isBot)handler.postDelayed({throwDie()},650)
+                render();handler.postDelayed({if(canAdvance()&&session===s){s.pass();if(save())message="";render();schedule()}},650)
+            }else if(s.isBot)handler.postDelayed({if(canAdvance()&&session===s)s.botMove()?.let{applyMove(it)}},420)
+        }else if(s.isBot)handler.postDelayed({if(canAdvance()&&session===s)throwDie()},650)
     }
     private fun throwDie(){
         val s=session?:return
-        if(!resumed||rolling||ioFailed||s.pending!=0||s.state.winner>=0)return
-        val value=dice.roll()
-        s.commitRoll(value)
+        if(!canAdvance()||s.pending!=0||s.state.winner>=0)return
+        val value=dice.roll();s.commitRoll(value)
         if(!save()){render();return}
-        rolling=true;message="";render()
-        // Secure result already persisted; previews are presentation only.
+        rolling=true;message="";feedback("roll",true);render()
+        fun finish(){displayFace=value;rolling=false;die.rotation=0f;die.translationY=0f;feedback("land",true);render();schedule()}
+        if(reduced){finish();return}
         fun frame(i:Int){
-            if(!resumed)return
-            if(i==12){
-                displayFace=value;render()
-                handler.postDelayed({rolling=false;render();schedule()},200L);return
-            }
-            displayFace=Random.nextInt(1,7);render()
-            handler.postDelayed({frame(i+1)},if(i<10)80L else 100L)
+            if(!resumed||!playing||modal||session!==s)return
+            if(i==12){displayFace=value;die.rotation=0f;die.translationY=0f;render();handler.postDelayed({finish()},200);return}
+            displayFace=Random.nextInt(1,7);die.rotation=(i*73%360).toFloat()
+            die.translationY=if(i%2==0)-dp((12-i).coerceAtLeast(0)).toFloat() else 0f
+            render();handler.postDelayed({frame(i+1)},if(i<10)80L else 100L)
         }
         frame(0)
     }
     private fun choose(k:Int){
         val s=session?:return
-        if(!resumed||rolling||ioFailed||s.isBot||s.pending==0||s.dead()!=null)return
-        if(!E.canMove(s.state,k,s.pending))return
+        if(!canAdvance()||s.isBot||s.pending==0||s.dead()!=null||!E.canMove(s.state,k,s.pending))return
         applyMove(k)
     }
     private fun applyMove(k:Int){
         val s=session?:return
-        if(ioFailed||rolling)return
+        if(!canAdvance()||s.pending==0||!E.canMove(s.state,k,s.pending))return
+        val before=s.state
         val r=s.move(k)
         message=when{r.state.winner>=0->"All tokens home";r.captured.isNotEmpty()->"Captured "+r.captured.size+" token(s)";r.home->"Token reached home";r.again->"Roll again";else->""}
-        save();render();schedule()
-    }
-    private fun confirmNew(){
-        if(rolling)return
-        handler.removeCallbacksAndMessages(null)
-        if(session?.state?.winner==-1)AlertDialog.Builder(this).setMessage("Replace the current match?")
-            .setNegativeButton("Cancel"){_,_->schedule()}.setPositiveButton("New game"){_,_->setup()}
-            .setOnCancelListener{schedule()}.show()
-        else setup()
-    }
-    private fun setup(){
-        val fields=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),0,dp(20),0)}
-        fun options(label:String,values:List<String>,selected:Int=0):Spinner{
-            fields.addView(TextView(this).apply{text=label})
-            val sp=Spinner(this);sp.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,values)
-            fields.addView(sp);sp.setSelection(selected);return sp
+        if(!save()){render();return}
+        fun done(){
+            moving=false
+            feedback(if(r.state.winner>=0)"win" else if(r.captured.isNotEmpty())"capture" else "step",true)
+            render();schedule()
         }
-        val people=options("Players",listOf("2","3","4"),2)
-        val pieces=options("Tokens per player",listOf("Quick — 2","Full — 4"),1)
-        val mode=options("Mode",listOf("Pass and play","Against computers"))
-        val difficulty=options("AI difficulty",listOf("Easy","Medium","Hard"),1)
-        val rules=options("Rules",listOf("Chogan classic","FOSS classic","Traditional (blockades)"))
-        handler.removeCallbacksAndMessages(null)
-        AlertDialog.Builder(this).setTitle("New Ludo game").setView(fields)
-            .setNegativeButton("Cancel"){_,_->schedule()}
-            .setPositiveButton("Start"){_,_->
-                val players=people.selectedItemPosition+2
-                val count=if(pieces.selectedItemPosition==0)2 else 4
-                val variant=E.Variant.entries[rules.selectedItemPosition]
-                val first=if(variant==E.Variant.CHOGAN)0 else random.nextInt(players)
-                session=LudoSession(LudoSession.Snapshot(E.newGame(players,count,variant,first),
-                    versusBots=mode.selectedItemPosition==1,level=E.Level.entries[difficulty.selectedItemPosition]))
-                rolling=false;ioFailed=false;displayFace=0;message="";save();render();schedule()
-            }.setOnCancelListener{schedule()}.show()
+        if(reduced){done();return}
+        moving=true;render()
+        board.animateMove(before,k,r){if(playing&&resumed&&!modal&&session===s)done()}
     }
-    private fun showLicense(file:String){
-        val text=assets.open("licenses/"+file).bufferedReader().use{it.readText()}
-        AlertDialog.Builder(this).setTitle(file).setMessage(text).setPositiveButton("OK",null).show()
+    private fun showDialog(builder:AlertDialog.Builder){
+        stopPresentation();modal=true;render()
+        val d=builder.create();dialog=d
+        d.setOnDismissListener{if(dialog===d){dialog=null;modal=false;render();schedule()}}
+        d.show()
+    }
+    private fun pauseMenu(){
+        showDialog(AlertDialog.Builder(this).setTitle("Paused").setItems(arrayOf("Resume","Settings","How to play","Restart match","Home (keep saved match)")){_,which->
+            when(which){1->showSettings();2->showRules();3->confirmNew(session?.snapshot?.versusBots==true);4->showHome()}
+        }.setNegativeButton("Resume",null))
+    }
+    private fun confirmNew(bots:Boolean){
+        if(session?.state?.winner==-1)showDialog(AlertDialog.Builder(this).setTitle("Replace saved match?").setMessage("The current match will be replaced only after starting a new one.").setNegativeButton("Cancel",null).setPositiveButton("Continue"){_,_->setup(bots)})
+        else setup(bots)
+    }
+    private fun setup(bots:Boolean){
+        val fields=column().apply{setPadding(dp(16),dp(8),dp(16),dp(8))}
+        fun choices(title:String,labels:List<String>,selected:Int):RadioGroup{
+            fields.addView(TextView(this).apply{text=title;textSize=16f})
+            val g=RadioGroup(this).apply{orientation=RadioGroup.VERTICAL}
+            labels.forEachIndexed{i,value->g.addView(RadioButton(this).apply{id=View.generateViewId();text=value;tag=i;minHeight=dp(48)})}
+            g.check(g.getChildAt(selected).id);fields.addView(g);return g
+        }
+        fun selected(g:RadioGroup)=g.findViewById<RadioButton>(g.checkedRadioButtonId).tag as Int
+        val people=choices("Players",listOf("2","3","4"),2)
+        val pieces=choices("Match length",listOf("Quick — 2 tokens","Full — 4 tokens"),1)
+        val difficulty=choices("Computer difficulty",listOf("Easy","Medium","Hard"),1)
+        if(!bots)difficulty.visibility=View.GONE
+        val rules=choices("Rules",listOf("Chogan classic","FOSS classic","Traditional (blockades)"),0)
+        val sc=ScrollView(this).apply{addView(fields)}
+        showDialog(AlertDialog.Builder(this).setTitle(if(bots)"Play with AI" else "Local multiplayer").setView(sc)
+            .setNegativeButton("Cancel",null).setPositiveButton("Start"){_,_->
+                val n=selected(people)+2;val count=if(selected(pieces)==0)2 else 4
+                val v=E.Variant.entries[selected(rules)]
+                session=LudoSession(LudoSession.Snapshot(E.newGame(n,count,v,if(v==E.Variant.CHOGAN)0 else random.nextInt(n)),versusBots=bots,level=E.Level.entries[selected(difficulty)]))
+                ioFailed=false;displayFace=0;message="";save();showGame()
+            })
+    }
+    private fun showSettings(){
+        val fields=column().apply{setPadding(dp(16),dp(8),dp(16),dp(8))}
+        val group=RadioGroup(this)
+        GameTheme.entries.forEach{t->group.addView(RadioButton(this).apply{id=View.generateViewId();text=t.label;tag=t;minHeight=dp(48);isChecked=t==theme})}
+        fields.addView(group)
+        val s=CheckBox(this).apply{text="Sound effects";isChecked=sound}
+        val h=CheckBox(this).apply{text="Haptic feedback";isChecked=haptics}
+        val m=CheckBox(this).apply{text="Reduce motion";isChecked=reduced}
+        fields.addView(s);fields.addView(h);fields.addView(m)
+        showDialog(AlertDialog.Builder(this).setTitle("Settings").setView(fields).setNegativeButton("Cancel",null).setPositiveButton("Save"){_,_->
+            theme=group.findViewById<RadioButton>(group.checkedRadioButtonId)?.tag as? GameTheme?:theme
+            sound=s.isChecked;haptics=h.isChecked;reduced=m.isChecked
+            prefs.edit().putString("theme",theme.name).putBoolean("sound",sound).putBoolean("haptics",haptics).putBoolean("reduced",reduced).apply()
+            if(playing)showGame() else showHome()
+        })
     }
     private fun showRules(){
-        AlertDialog.Builder(this).setTitle("How to play").setMessage(
-            "Roll a six to leave the yard. Move a token by the rolled value. Land on an opponent to capture it unless the square is safe. Exact roll to finish. Three consecutive sixes end the turn. Chogan classic grants another roll after a capture or reaching home. FOSS classic grants another roll for sixes, even when no move exists. Traditional mode uses blockades: two or more same-colour tokens on an ordinary track square stop opposing tokens from passing or landing there. Safe squares are exempt. Traditional mode grants bonus rolls for usable sixes only."
-        ).setPositiveButton("OK",null).show()
+        val content=column().apply{setPadding(dp(12),0,dp(12),0)}
+        val steps=listOf("tutorial_enter" to "Roll a six to bring a token out of the yard.","tutorial_move" to "Move a token by the rolled value.","tutorial_capture" to "Land on an opponent to capture it, except on a safe square.","tutorial_safe" to "Star and entry squares protect tokens. Traditional mode blocks opposing moves across ordinary same-colour stacks.","tutorial_home" to "Use the exact roll to reach home. All tokens home wins.","extra_turn" to "A usable six grants another roll. Chogan also rewards capture or home. FOSS classic rewards even an unusable six.","three_sixes" to "Three consecutive sixes forfeit the third roll.")
+        for((art,copy) in steps){
+            val line=row();line.addView(icon("ui/illustrations/"+art+".svg",92,76));line.addView(TextView(this).apply{text=copy;textSize=14f},LinearLayout.LayoutParams(0,-2,1f));content.addView(line)
+        }
+        showDialog(AlertDialog.Builder(this).setTitle("How to play").setView(ScrollView(this).apply{addView(content)}).setPositiveButton("Done",null))
     }
+    private fun showStatistics(){
+        val s=session
+        val text=if(s==null)"No saved match yet." else "Current / last match\nDice rolls: "+s.state.rolls+"\n"+s.state.colours.indices.joinToString("\n"){i->playerName(s,i)+": "+s.state.positions[i].count{it==E.HOME}+"/"+s.state.tokenCount+" home"}
+        showDialog(AlertDialog.Builder(this).setTitle("Match statistics").setMessage(text).setPositiveButton("OK",null))
+    }
+    private fun showAchievements(){
+        val s=session
+        val text=if(s==null)"Play a match to earn milestones." else listOf("First roll" to (s.state.rolls>0),"First token home" to s.state.positions.any{E.HOME in it},"Match completed" to (s.state.winner>=0)).joinToString("\n"){(name,done)->(if(done)"Unlocked: " else "Locked: ")+name}
+        showDialog(AlertDialog.Builder(this).setTitle("Current match milestones").setMessage(text).setPositiveButton("OK",null))
+    }
+    private fun showResults(){
+        val s=session?:return
+        if(s.state.winner<0)return
+        val c=column().apply{gravity=Gravity.CENTER_HORIZONTAL;setPadding(dp(12),dp(8),dp(12),dp(8))}
+        c.addView(icon("results/trophy.svg",112,112));c.addView(TextView(this).apply{text=playerName(s,s.state.winner)+" wins!\nDice rolls: "+s.state.rolls;textSize=20f;gravity=Gravity.CENTER})
+        showDialog(AlertDialog.Builder(this).setTitle("Match complete").setView(c).setPositiveButton("Rematch"){_,_->confirmNew(s.snapshot.versusBots)}.setNegativeButton("Home"){_,_->showHome()}.setNeutralButton("Close",null))
+    }
+    private fun showAbout(){
+        showDialog(AlertDialog.Builder(this).setTitle("FOSS Ludo").setMessage("GPLv3. Chogan rules and AI: copyright 2026 Chogan, MIT. Kenney audio: CC0. Source: github.com/Sumon-Kayal/FOSS-Ludo").setNeutralButton("MIT"){_,_->showLicense("Chogan-MIT.txt")}.setNegativeButton("GPLv3"){_,_->showLicense("GPL-3.0.txt")}.setPositiveButton("OK",null))
+    }
+    private fun showLicense(file:String){
+        showDialog(AlertDialog.Builder(this).setTitle(file).setMessage(assets.open("licenses/"+file).bufferedReader().use{it.readText()}).setPositiveButton("OK",null))
+    }
+    @Deprecated("Legacy back navigation for API 24 compatibility")
+    override fun onBackPressed(){if(playing)pauseMenu() else super.onBackPressed()}
 }

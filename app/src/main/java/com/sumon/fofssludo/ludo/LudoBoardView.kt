@@ -1,6 +1,9 @@
 package com.sumon.fofssludo.ludo
 
 import android.content.Context
+import android.animation.ValueAnimator
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Picture
@@ -21,6 +24,43 @@ class LudoBoardView(context:Context):View(context) {
     private var state:E.State?=null
     private var spots=emptyList<BoardGeometry.Spot>()
     private var area=RectF()
+    private var animator:ValueAnimator?=null
+    private var transient:List<BoardGeometry.Spot>?=null
+    fun cancelMotion(){val a=animator;animator=null;a?.cancel();transient=null;invalidate()}
+    fun animateMove(before:E.State,token:Int,move:E.Move,done:()->Unit){
+        cancelMotion()
+        update(before,emptyList())
+        val seat=before.turn
+        val from=BoardGeometry.spots(before,emptyList()).first{it.seat==seat&&it.token==token}
+        val path=listOf(from.centre)+move.steps.map{BoardGeometry.point(before.colours[seat],token,it,before.tokenCount)}
+        val initial=BoardGeometry.spots(before,emptyList())
+        val target=BoardGeometry.spots(move.state,emptyList())
+        val duration=move.steps.size*125L
+        val captureTime=if(move.captured.isEmpty())0L else 280L
+        val a=ValueAnimator.ofFloat(0f,1f).apply{this.duration=duration+captureTime;interpolator=android.view.animation.LinearInterpolator()}
+        animator=a
+        a.addUpdateListener{
+            if(animator!==a)return@addUpdateListener
+            val elapsed=it.animatedFraction*(duration+captureTime)
+            val progress=(elapsed/duration).coerceIn(0f,1f)*move.steps.size
+            val index=progress.toInt().coerceAtMost(path.size-2)
+            val fraction=(progress-index).coerceIn(0f,1f)
+            fun mix(p:BoardGeometry.Point,q:BoardGeometry.Point,f:Float)=BoardGeometry.Point(p.x+(q.x-p.x)*f,p.y+(q.y-p.y)*f)
+            val p=mix(path[index],path[index+1],fraction)
+            transient=initial.map{spot->
+                if(spot.seat==seat&&spot.token==token)spot.copy(centre=p,movable=false)
+                else if(captureTime>0&&elapsed>=duration&&move.captured.any{c->c.seat==spot.seat&&c.token==spot.token}){
+                    val end=target.first{t->t.seat==spot.seat&&t.token==spot.token}
+                    spot.copy(centre=mix(spot.centre,end.centre,((elapsed-duration)/captureTime).coerceIn(0f,1f)))
+                }else spot
+            };invalidate()
+        }
+        a.addListener(object:AnimatorListenerAdapter(){override fun onAnimationEnd(animation:Animator){
+            if(animator!==a)return
+            animator=null;transient=null;update(move.state,emptyList());done()
+        }})
+        a.start()
+    }
     var onToken:((Int)->Unit)?=null
 
     init { isClickable=true;contentDescription="Ludo board. Use the token buttons to select a legal move." }
@@ -46,7 +86,7 @@ class LudoBoardView(context:Context):View(context) {
                 x+(cell.x+.93f)*unit,y+(cell.y+.93f)*unit,unit*.12f,unit*.12f,paint)
             paint.style=Paint.Style.FILL
         }
-        for(t in spots){
+        for(t in transient?:spots){
             val px=x+t.centre.x*unit;val py=y+t.centre.y*unit
             val r=t.radius*unit
             if(t.movable){
@@ -58,8 +98,9 @@ class LudoBoardView(context:Context):View(context) {
         }
     }
     override fun onTouchEvent(event:MotionEvent):Boolean{
+        if(animator!=null)return true
         if(event.action==MotionEvent.ACTION_UP){
-            if(area.width()>0){
+            if(area.width()>0&&area.contains(event.x,event.y)){
                 val x=(event.x-area.left)/area.width()*15
                 val y=(event.y-area.top)/area.height()*15
                 val chosen=spots.filter{it.movable}.minByOrNull{hypot(it.centre.x-x,it.centre.y-y)}
