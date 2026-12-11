@@ -776,7 +776,7 @@ class MainActivity:Activity(){
                     transaction.stageReplace(candidate)
                      loadFailed=false
                      startSave{ok->
-                         if(ok){message="";displayFace=session?.pending?:0;Toast.makeText(this,R.string.progress_done,Toast.LENGTH_SHORT).show()}
+                         if(ok){message="";displayFace=session?.pending?:0;Toast.makeText(this@MainActivity,R.string.progress_done,Toast.LENGTH_SHORT).show()}
                          showHome()
                      }
                      return@launch

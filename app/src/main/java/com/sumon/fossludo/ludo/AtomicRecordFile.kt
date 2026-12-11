@@ -30,9 +30,11 @@ internal class AtomicRecordFile(private val base:File){
         return try{
             recoverLegacy()
             FileOutputStream(staging).use{out->out.write(bytes);out.fd.sync()}
+            // Verify before the commit point: a failure must leave the old base intact.
+            if(!staging.readBytes().contentEquals(bytes))throw IOException("Staged save verification failed")
             // renameTo on Android uses same-filesystem rename; old base survives a failed rename.
             if(!staging.renameTo(base))throw IOException("Could not replace save")
-            base.readBytes().contentEquals(bytes)
+            true
         }catch(e:IOException){
             log.log(Level.WARNING,"Match save failed",e)
             false
