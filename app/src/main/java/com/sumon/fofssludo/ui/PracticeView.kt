@@ -15,7 +15,7 @@ class PracticeView(context:Context,theme:GameTheme,symbols:Boolean,preview:Boole
     private fun dp(n:Int)=(n*resources.displayMetrics.density+.5f).toInt()
     private val progress=TextView(context).apply{textSize=16f;gravity=Gravity.CENTER}
     private val instruction=TextView(context).apply{textSize=16f;accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE}
-    private val board=LudoBoardView(context,theme).apply{showSymbols=symbols;showPreview=preview;onToken={if(lesson.move(it))refresh()}}
+    private val board=LudoBoardView(context,theme).apply{showSymbols=symbols;showPreview=preview;animateHints=false;onToken={if(lesson.move(it))refresh()}}
     private val roll=Button(context).apply{isAllCaps=false;minHeight=dp(48);setOnClickListener{lesson.reveal();refresh()}}
     private val moves=LinearLayout(context).apply{orientation=VERTICAL}
     private val next=Button(context).apply{isAllCaps=false;minHeight=dp(48);setText(R.string.next_lesson);setOnClickListener{if(lesson.next())refresh()}}
@@ -49,10 +49,6 @@ class PracticeView(context:Context,theme:GameTheme,symbols:Boolean,preview:Boole
         roll.text=if(lesson.revealed)context.getString(R.string.dice_prefix)+lesson.face else context.getString(R.string.roll_dice)
         roll.isEnabled=!lesson.revealed&&!lesson.solved
         moves.removeAllViews()
-        for(token in lesson.legal)moves.addView(Button(context).apply{
-            text=context.getString(R.string.token_prefix)+(token+1);isAllCaps=false;minHeight=dp(48)
-            setOnClickListener{if(lesson.move(token))refresh()}
-        })
         if(lesson.canPass)moves.addView(Button(context).apply{setText(R.string.pass_turn);isAllCaps=false;minHeight=dp(48);setOnClickListener{if(lesson.pass())refresh()}})
         next.isEnabled=lesson.solved&&!last
         next.visibility=if(last)View.GONE else View.VISIBLE
