@@ -157,7 +157,7 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
             if(capture){canvas.drawLine(px-unit*.2f,py-unit*.2f,px+unit*.2f,py+unit*.2f,paint);canvas.drawLine(px+unit*.2f,py-unit*.2f,px-unit*.2f,py+unit*.2f,paint)}
             paint.style=Paint.Style.FILL
         }
-        val pulse=animateHints&&animationScale>0f&&(android.os.Build.VERSION.SDK_INT<26||ValueAnimator.areAnimatorsEnabled())&&lastLegal.isNotEmpty()&&transient==null
+        val pulse=animateHints&&animationScale>0f&&(android.os.Build.VERSION.SDK_INT<26||ValueAnimator.areAnimatorsEnabled())&&lastLegal.isNotEmpty()&&transient==null&&hasWindowFocus()
         val halo=if(pulse)1.42f+(.14*kotlin.math.sin(android.os.SystemClock.uptimeMillis()/220.0)).toFloat() else 1.42f
         for(t in transient?:spots){
             val px=x+t.centre.x*unit;val py=y+t.centre.y*unit
@@ -190,6 +190,7 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
         }
         if(pulse&&isShown)postInvalidateOnAnimation()
     }
+    override fun onWindowFocusChanged(hasWindowFocus:Boolean){super.onWindowFocusChanged(hasWindowFocus);invalidate()}
     private fun hit(x:Float,y:Float):BoardGeometry.Spot?{
         if(animator!=null||area.width()<=0||!area.contains(x,y))return null
         return BoardGeometry.hit(spots,(x-area.left)/area.width()*15,(y-area.top)/area.height()*15)
