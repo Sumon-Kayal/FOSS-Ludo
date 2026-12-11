@@ -7,7 +7,10 @@ import com.sumon.fofssludo.ludo.LudoSession.Snapshot
 
 object LudoSave {
     fun encode(s:Snapshot):String=JSONObject().apply{
-        put("version",1);put("pending",s.pending);put("bots",s.versusBots);put("level",s.level.name)
+        put("version",2);put("pending",s.pending);put("bots",s.versusBots);put("level",s.level.name)
+        put("names",JSONArray(s.names));put("botSeats",JSONArray(s.botSeats.sorted()))
+        put("seatRolls",JSONArray(s.seatRolls));put("captures",JSONArray(s.captures))
+        put("matchId",s.matchId)
         put("colours",JSONArray(s.state.colours.map{it.name}))
         put("tokens",s.state.tokenCount)
         put("positions",JSONArray(s.state.positions.map{JSONArray(it)}))
@@ -15,7 +18,7 @@ object LudoSave {
         put("rolls",s.state.rolls);put("variant",s.state.variant.name)
     }.toString()
     fun decode(raw:String):Snapshot?=runCatching{
-        val j=JSONObject(raw);require(j.getInt("version")==1)
+        val j=JSONObject(raw);val version=j.getInt("version");require(version in 1..2)
         val c=j.getJSONArray("colours");val p=j.getJSONArray("positions")
         require(c.length() in 2..4 && p.length()==c.length())
         val n=j.getInt("tokens");require(n in listOf(2,4))
@@ -25,7 +28,12 @@ object LudoSave {
         }
         val s=E.State(colours,n,positions,j.getInt("turn"),j.getInt("sixes"),
             j.getInt("winner"),j.getInt("rolls"),E.Variant.valueOf(j.getString("variant")))
-        val result=Snapshot(s,j.getInt("pending"),j.getBoolean("bots"),E.Level.valueOf(j.getString("level")))
+        val basic=Snapshot(s,j.getInt("pending"),j.getBoolean("bots"),E.Level.valueOf(j.getString("level")))
+        fun ints(key:String):List<Int>{val a=j.getJSONArray(key);return List(a.length()){a.getInt(it)}}
+        val result=if(version==1)basic else basic.copy(
+            names=j.getJSONArray("names").let{a->List(a.length()){a.getString(it)}},
+            botSeats=ints("botSeats").toSet(),seatRolls=ints("seatRolls"),
+            captures=ints("captures"),matchId=j.getString("matchId"))
         LudoSession(result) // validate
         result
     }.getOrNull()

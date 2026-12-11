@@ -36,8 +36,10 @@ object BoardGeometry {
         return all.groupBy{it.centre}.values.flatMap{g->
             if(g.size==1)g else g.mapIndexed{i,t->
                 val angle=2*PI*i/g.size-PI/4
-                t.copy(centre=Point(t.centre.x+(.2*cos(angle)).toFloat(),
-                    t.centre.y+(.2*sin(angle)).toFloat()),radius=.29f)
+                val distance=if(g.size<=4).21 else .31
+                val radius=if(g.size<=4).22f else (.30*Math.sin(PI/g.size)).toFloat().coerceAtLeast(.065f)
+                t.copy(centre=Point(t.centre.x+(distance*cos(angle)).toFloat(),
+                    t.centre.y+(distance*sin(angle)).toFloat()),radius=radius)
             }
         }
     }

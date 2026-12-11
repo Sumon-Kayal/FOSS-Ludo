@@ -12,11 +12,20 @@ import android.view.MotionEvent
 import android.view.View
 import com.caverock.androidsvg.SVG
 import kotlin.math.hypot
+import com.sumon.fofssludo.ui.GameTheme
+import android.graphics.Color
 import com.sumon.fofssludo.ludo.LudoEngine as E
 
 /** Renders the editable FOSS Ludo SVG artwork, with game state supplied by Kotlin. */
-class LudoBoardView(context:Context):View(context) {
-    private val board=SVG.getFromAsset(context.assets,"svg/board/ludo_board.svg").renderToPicture()
+class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(context) {
+    private val board=SVG.getFromAsset(context.assets,when(theme){
+        GameTheme.LIGHT->"svg/board/ludo_board.svg"
+        else->"svg/board/ludo_board_"+theme.name.lowercase(java.util.Locale.ROOT)+".svg"
+    }).renderToPicture()
+    private val texture=if(theme==GameTheme.WOOD||theme==GameTheme.FELT)SVG.getFromAsset(context.assets,"svg/backgrounds/"+theme.name.lowercase(java.util.Locale.ROOT)+".svg").renderToPicture() else null
+    private val finished=E.Colour.entries.associateWith{
+        SVG.getFromAsset(context.assets,"svg/tokens/"+it.name.lowercase(java.util.Locale.ROOT)+"_finished.svg").renderToPicture()
+    }
     private val tokens=E.Colour.entries.associateWith {
         SVG.getFromAsset(context.assets,"svg/tokens/"+it.name.lowercase(java.util.Locale.ROOT)+"_flat.svg").renderToPicture()
     }
@@ -73,6 +82,7 @@ class LudoBoardView(context:Context):View(context) {
         if(size<=0)return
         val x=(width-size)/2;val y=(height-size)/2
         area=RectF(x,y,x+size,y+size)
+        texture?.let{canvas.drawPicture(it,RectF(0f,0f,width.toFloat(),height.toFloat()))}
         canvas.drawPicture(board,area)
         val s=state?:return
         val unit=size/15
@@ -94,7 +104,17 @@ class LudoBoardView(context:Context):View(context) {
                 paint.strokeWidth=unit*.075f;canvas.drawCircle(px,py,r*1.36f,paint)
                 paint.style=Paint.Style.FILL
             }
-            canvas.drawPicture(checkNotNull(tokens[s.colours[t.seat]]),RectF(px-r,py-r,px+r,py+r))
+            val art=if(transient==null&&s.positions[t.seat][t.token]==E.HOME)finished else tokens
+            canvas.drawPicture(checkNotNull(art[s.colours[t.seat]]),RectF(px-r,py-r,px+r,py+r))
+            // Label tokens independently of colour and match the selection buttons.
+            if(t.movable&&r>=7f){
+                paint.style=Paint.Style.FILL;paint.color=Color.WHITE
+                paint.textAlign=Paint.Align.CENTER;paint.textSize=r*.95f
+                paint.typeface=android.graphics.Typeface.DEFAULT_BOLD
+                paint.setShadowLayer(1.5f,0f,0f,Color.BLACK)
+                canvas.drawText((t.token+1).toString(),px,py-(paint.ascent()+paint.descent())/2,paint)
+                paint.clearShadowLayer()
+            }
         }
     }
     override fun onTouchEvent(event:MotionEvent):Boolean{
