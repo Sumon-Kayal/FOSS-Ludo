@@ -203,4 +203,5 @@
     <string name="progress_working">प्रगति बैकअप पर काम हो रहा है…</string>
     <string name="progress_profile_overflow">प्रोफ़ाइल सीमा पूरी हो गई है। इन खिलाड़ियों के लिए प्रोफ़ाइल उपलब्ध नहीं है: %1$s। व्यक्तिगत रिकॉर्ड के बिना अतिथि के रूप में जारी रखें या सहेजे गए मैच को अपरिवर्तित रखने के लिए रद्द करें।</string>
     <string name="progress_continue_guests">अतिथि के रूप में जारी रखें</string>
+    <string name="player_avatar_selection">खिलाड़ी %1$d का अवतार: %2$s</string>
 </resources>

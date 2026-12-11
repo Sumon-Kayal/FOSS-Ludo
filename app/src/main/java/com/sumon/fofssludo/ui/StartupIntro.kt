@@ -21,8 +21,11 @@ class StartupIntro(private val activity:Activity,private val underlying:View,cac
     private val overlay=FrameLayout(activity).apply{
         setBackgroundColor(theme.background)
         isClickable=true
-        isFocusable=true
         setOnClickListener{dismiss()}
+        // Keep touch dismissal, but expose only the labelled Skip button
+        // as the accessible and keyboard-focusable dismissal action.
+        isFocusable=false
+        importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private val stack=LinearLayout(activity).apply{
         orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER
@@ -56,7 +59,7 @@ class StartupIntro(private val activity:Activity,private val underlying:View,cac
         stack.addView(skip,LinearLayout.LayoutParams(-2,-2))
         overlay.addView(stack,FrameLayout.LayoutParams(-1,-2,Gravity.CENTER))
         parent.addView(overlay,FrameLayout.LayoutParams(-1,-1))
-        overlay.requestFocus()
+        skip.requestFocus()
         logo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration((360*speed).toLong()).start()
         name.animate().alpha(1f).setDuration((320*speed).toLong()).start()
         overlay.postDelayed(finish,(600*speed).toLong())

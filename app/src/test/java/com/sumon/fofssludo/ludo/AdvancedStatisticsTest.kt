@@ -97,6 +97,30 @@ class AdvancedStatisticsTest{
         val legacyDone=completed("old")
         assertEquals(full,LifetimeStats(lastMatchId="old",advanced=AdvancedStats(full)).record(legacyDone).advanced.profiles)
     }
+    @Test fun overbookedLegacyReservationsDoNotBlockGuestOrExistingProfiles(){
+        val full=(1..128).associate{n->"player$n" to LocalProfile("Player$n",PlayerAvatar.AUTO)}
+        val saved=LudoSession.Snapshot(E.newGame(2,2),names=listOf("Legacy",""))
+        val active=LudoSession.Snapshot(E.newGame(2,2),names=listOf("Player1",""))
+        val record=MatchTransaction.Record(active,LifetimeStats(advanced=AdvancedStats(full)),listOf(saved))
+        val imported=ProgressBackup.read(ProgressBackup.encode(record).inputStream())
+        val reserved=imported.reservedProfileKeys()
+        assertEquals(129,(full.keys+reserved).size)
+        assertTrue(AdvancedStats.canUse(listOf("",""),full,reserved))
+        assertTrue(AdvancedStats.canUse(listOf("Player128",""),full,reserved))
+        assertFalse(AdvancedStats.canUse(listOf("Legacy",""),full,reserved))
+        assertFalse(AdvancedStats.canUse(listOf("New",""),full,reserved))
+        assertFalse(AdvancedStats.canUse(listOf("Player1"," player1 "),full,reserved))
+        val guest=LudoSession.Snapshot(E.newGame(2,2))
+        val tx=MatchTransaction(imported)
+        assertTrue(tx.submit(guest,imported.stats){true})
+        assertEquals(128,tx.committed!!.stats.advanced.profiles.size)
+        assertTrue(tx.committed!!.saved.contains(saved))
+        val almostFull=full-"player128"
+        val overbooked=reserved+"SecondLegacy"
+        assertTrue(AdvancedStats.canUse(listOf("Legacy",""),almostFull,overbooked))
+        assertFalse(AdvancedStats.canUse(listOf("New",""),almostFull,overbooked))
+        assertFalse(AdvancedStats.canUse(listOf("Legacy","SecondLegacy"),almostFull,overbooked))
+    }
     @Test fun lifetimeAndAdvancedCountersStayExportableAtLimit(){
         val limit=RecordCounts.LIMIT
         val start=LifetimeStats(matches=limit-1,humanWins=limit-1,aiWins=0,rolls=limit-1,captures=limit-1,

@@ -11,6 +11,7 @@ import com.sumon.fofssludo.ludo.AdvancedStats
 import com.sumon.fofssludo.ludo.LifetimeStats
 import com.sumon.fofssludo.ludo.LudoSession
 import com.sumon.fofssludo.ludo.RecordCounts
+import com.sumon.fofssludo.ludo.PlayerAvatar
 import com.sumon.fofssludo.ludo.LudoEngine as E
 
 /** Read-only progress presentation. All writes remain owned by the activity. */
@@ -57,7 +58,14 @@ internal class ProgressDialogs(private val context:Context,private val cache:Svg
         content.addView(TextView(ctx).apply{setText(R.string.progress_profile_hint)})
         for(profile in lifetime.advanced.profiles.values.sortedBy{AdvancedStats.key(it.name)}){
             val line=LinearLayout(ctx).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;minimumHeight=dp(56)}
-            line.addView(SvgView(ctx,cache).apply{asset=profile.avatar.asset(E.Colour.RED)},LinearLayout.LayoutParams(dp(44),dp(44)))
+            // AUTO belongs to the selected seat only during a match. A
+            // reusable profile has no colour assignment.
+            val picture=if(profile.avatar==PlayerAvatar.AUTO)ImageView(ctx).apply{
+                setImageDrawable(cache.icon("ui/icons/person.svg",dp(32),theme().text))
+                scaleType=ImageView.ScaleType.CENTER_INSIDE
+            }else SvgView(ctx,cache).apply{asset=profile.avatar.asset(E.Colour.RED)}
+            picture.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            line.addView(picture,LinearLayout.LayoutParams(dp(44),dp(44)))
             line.addView(TextView(ctx).apply{text=profile.name+"\n"+countText(profile.record);textSize=16f},LinearLayout.LayoutParams(0,-2,1f))
             content.addView(line)
         }

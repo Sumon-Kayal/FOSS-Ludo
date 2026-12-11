@@ -57,7 +57,14 @@ data class AdvancedStats(val profiles:Map<String,LocalProfile> = emptyMap(),
 
         fun canUse(names:List<String>,existing:Map<String,LocalProfile>,reserved:Set<String> = emptySet()):Boolean{
             val keys=names.filter{it.isNotBlank()}.map(::key)
-            return keys.size==keys.distinct().size&&(existing.keys+reserved+keys).size<=MAX_PROFILES
+            if(keys.size!=keys.distinct().size)return false
+            // Actual profile allocation must always fit. Legacy imports may
+            // already have more promised identities than available capacity;
+            // allow guests and existing/reserved names without adding new
+            // promises. Resuming an overflow slot still requires confirmation.
+            val protected=existing.keys+reserved
+            return (existing.keys+keys).size<=MAX_PROFILES &&
+                (protected+keys).size<=maxOf(MAX_PROFILES,protected.size)
         }
 
         /** Only legacy/previously imported over-capacity matches need this path.

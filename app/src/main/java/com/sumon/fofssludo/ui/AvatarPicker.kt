@@ -10,9 +10,9 @@ import com.sumon.fofssludo.ludo.LudoEngine
 import com.sumon.fofssludo.ludo.PlayerAvatar
 
 /** Local preset picker; preview follows the actual selected seat colour. */
-class AvatarPicker(context:Context,cache:SvgAssetCache,seat:Int,initial:PlayerAvatar):LinearLayout(context){
+class AvatarPicker(context:Context,cache:SvgAssetCache,private val seat:Int,initial:PlayerAvatar):LinearLayout(context){
     private fun dp(n:Int)=(n*resources.displayMetrics.density+.5f).toInt()
-    private val art=SvgView(context,cache)
+    private val art=SvgView(context,cache).apply{importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO}
     private val options=PlayerAvatar.entries
     private val spinner=Spinner(context)
     val selectedAvatar get()=options[spinner.selectedItemPosition.coerceIn(0,options.lastIndex)]
@@ -24,7 +24,6 @@ class AvatarPicker(context:Context,cache:SvgAssetCache,seat:Int,initial:PlayerAv
         val line=LinearLayout(context).apply{orientation=HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
         line.addView(art,LayoutParams(dp(48),dp(48)))
         spinner.adapter=ArrayAdapter(context,android.R.layout.simple_spinner_dropdown_item,options.map{context.getString(label(it))})
-        spinner.contentDescription=context.getString(R.string.player_avatar,seat+1)
         spinner.minimumHeight=dp(48)
         spinner.setSelection(initial.ordinal)
         spinner.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{
@@ -36,7 +35,11 @@ class AvatarPicker(context:Context,cache:SvgAssetCache,seat:Int,initial:PlayerAv
         refresh()
     }
     fun choose(avatar:PlayerAvatar){spinner.setSelection(avatar.ordinal);refresh()}
-    private fun refresh(){art.asset=selectedAvatar.asset(colour)}
+    private fun refresh(){
+        val avatar=selectedAvatar
+        art.asset=avatar.asset(colour)
+        spinner.contentDescription=context.getString(R.string.player_avatar_selection,seat+1,context.getString(label(avatar)))
+    }
     private fun label(avatar:PlayerAvatar)=when(avatar){
         PlayerAvatar.AUTO->R.string.avatar_auto
         PlayerAvatar.STAR->R.string.avatar_star
