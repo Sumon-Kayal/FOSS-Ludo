@@ -1,0 +1,9 @@
+# Advanced offline gameplay
+
+- Classic still ends at the first finisher. Ranked mode continues until all but one seat finish; the last remaining seat receives the final place. Completed seats are skipped. Team mode uses opposite seats (0/2 and 1/3), allies cannot capture or blockade one another, and both team members must finish their own tokens. These are project-defined optional rules.
+- Timer choices: off, 15, 30 or 60 seconds per actionable human roll or move, not per complete turn. Expiration before rolling passes the turn without a fabricated face; after a committed die it moves the first legal token. Animations, AI, dialogs and background time do not consume the countdown. Configuration recreation restores the in-memory countdown via saved instance state; cold starts can reset the current phase.
+- New matches archive the previous unfinished match, up to seven archived plus the active slot. Selecting a saved match swaps it with the unfinished active match in the same atomic record, preserving a pending die. Archived matches can be explicitly deleted. The latest 50 completed matches are retained in history rather than save slots; lifetime aggregate counters are not limited to these 50 entries. Snapshot version 4 reads versions 1–3; old records without an archive remain valid.
+- Hard AI evaluates the next seat's six possible faces, taking allies and bonus actions into account. This is bounded one-response lookahead, not exhaustive minimax.
+- Dice uses fixed-step quaternion integration with cube vertex/plane contacts, angular impulses, restitution and bounded tangential friction. The final orientation and position are blended for readability to the committed result. It is a cosmetic outcome-constrained simulation, not a physical randomizer. Device calibration is pending.
+
+Team wins are counted as human wins if at least one winning teammate is human; existing history stores a representative winning seat. No networking or audio changes.

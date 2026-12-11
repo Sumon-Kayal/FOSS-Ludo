@@ -1,2 +1,150 @@
-# FOSS-Ludo
-A free and open-source Android Ludo game with realistic dice physics and fair gameplay.
+<p align="center">
+  <img src="app/src/main/assets/svg/branding/app_icon.svg" width="112" alt="FOSS Ludo logo">
+</p>
+
+<h1 align="center">FOSS Ludo</h1>
+
+<p align="center">A free, open-source, entirely offline Ludo game for Android, built with native Kotlin.</p>
+
+<p align="center">
+  <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml?query=branch%3AUpdate00"><img alt="Android build" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml/badge.svg?branch=Update00"></a>
+  <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/regression.yml?query=branch%3AUpdate00"><img alt="Regression tests" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/regression.yml/badge.svg?branch=Update00"></a>
+  <a href="LICENSE"><img alt="GPL v3" src="https://img.shields.io/badge/license-GPLv3-blue.svg"></a>
+  <img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-3DDC84">
+  <img alt="Development alpha" src="https://img.shields.io/badge/status-alpha-orange">
+</p>
+
+## About
+
+FOSS Ludo brings the traditional physical-board experience to Android without requiring an internet connection. Play with friends on one device or challenge computer opponents, customize the rules, and resume a saved match at any time.
+
+The application is written in Kotlin with native Android views, editable SVG artwork and a software-rendered 3D die. It does not use a WebView or an embedded browser game.
+
+**Development status:** Alpha (`0.1.0-dev`). Debug builds and automated tests are available; production signing, physical-device verification and further feature development are pending.
+
+## Features
+
+- **Offline gameplay:** 2–4 local players, pass-and-play, computer opponents, optional complete rankings and four-seat 2-vs-2 teams.
+- **Customizable rules:** Chogan, FOSS Classic and FOSS Traditional presets; configurable blockades and bonus-roll rules, two- or four-token games, selectable starting colour and player names.
+- **Computer opponents:** Easy, medium and hard difficulty, configurable per AI seat.
+- **Dice:** Secure random outcomes, 3D presentation with simulated gravity, bounce, tray-wall collisions and friction; tap, swipe, hold-to-throw and optional shake/tilt controls. Motion affects presentation only, not the result.
+- **Board and controls:** Four themes (Light, Dark, Wood and Felt) with setup previews, animated tokens, legal destination and capture previews, optional sole-token auto-move; illustrated setup and victory effects.
+- **Local progress:** Up to eight local match slots (active plus seven archived), optional per-action countdowns, atomic match saves, resume, persistent achievements, dice-frequency statistics, winning streaks and the latest 50 completed matches.
+- **Practice and results:** Seven interactive scripted exercises, corner-aligned player panels, wide-screen layout and optional result sharing through the Android share sheet.
+- **Accessibility:** Colour-independent token symbols, descriptive move buttons, reduced motion and adjustable animation speed.
+- **Languages:** English, Bengali and Hindi, selectable in the app (or through Android 13+ system per-app language settings).
+
+The game intentionally has no online, LAN or Bluetooth multiplayer. All gameplay and progress stay on the device; no account is required, and the application declares no network permissions.
+
+## Download
+
+Development APKs are available from [GitHub Actions](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml?query=branch%3AUpdate00).
+
+1. Open the latest successful **Android debug build** for `Update00`.
+2. Download the **FOSS-Ludo-debug** artifact (GitHub sign-in may be required).
+3. Extract the archive to obtain `FOSS-Ludo.apk` and `SHA256SUMS`.
+4. Install the APK on Android 7.0 or later.
+
+On Linux, verify the downloaded file from the extracted directory:
+
+```sh
+sha256sum -c SHA256SUMS
+```
+
+> These APKs are debug-signed development builds, not stable production releases. Android may require permission to install apps from the selected file manager. CI artifacts expire after seven days.
+
+## Build from source
+
+### Requirements
+
+| Component | Version |
+| --- | --- |
+| Android OS | 7.0+ (API 24) |
+| Compile / target SDK | 35 |
+| Android SDK Build Tools | 35.0.0 |
+| JDK | 17 |
+| Gradle | 8.10.2 (included wrapper) |
+
+Install Android Studio or configure the Android SDK, JDK and `ANDROID_HOME` locally. No separately installed Gradle is required.
+
+```sh
+git clone --branch Update00 https://github.com/Sumon-Kayal/FOSS-Ludo.git
+cd FOSS-Ludo
+./gradlew :app:testDebugUnitTest :app:assembleDebug
+```
+
+On Windows, use:
+
+```bat
+gradlew.bat :app:testDebugUnitTest :app:assembleDebug
+```
+
+The local debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions packages it as `FOSS-Ludo.apk`.
+
+## Testing
+
+The repository includes JVM tests for game rules, AI play, save migration, interrupted writes, statistics, dice motion and gameplay regressions. The regression bot checks 180 simulated matches, 12,000 dice rolls for valid face range, SVG inventory and XML integrity, translation parity and offline permission policy.
+
+```sh
+python3 .github/scripts/regression_bot.py static
+./gradlew :app:testDebugUnitTest
+python3 .github/scripts/regression_bot.py report
+```
+
+Automated tests do not replace physical-device, accessibility or performance testing. Dice range tests are not a statistical proof of uniformity.
+
+## Project structure
+
+```text
+app/src/main/java/com/sumon/fofssludo/
+├── ludo/       # Rules, session, board, persistence and statistics
+├── ui/         # Native UI, SVG rendering and dice presentation
+├── DiceEngine.kt
+└── MainActivity.kt
+app/src/main/assets/  # Artwork, audio and license notices
+app/src/main/res/     # Android resources and translations
+app/src/test/         # JVM regression tests
+.github/workflows/    # Build and regression automation
+docs/                 # Technical documentation
+third-party/          # Attribution and source assets
+```
+
+## Documentation
+
+| Document | Description |
+| --- | --- |
+| [Game design](docs/game-design.md) | Architecture and design goals |
+| [Ludo rules](docs/ludo-rules-research.md) | Rule presets and gameplay research |
+| [Native port](docs/chogan-ludo-port.md) | Chogan-derived implementation and attribution |
+| [Dice engine](docs/realistic-dice-engine.md) | Outcome-constrained 3D dice design |
+| [Feature expansion](docs/offline-feature-expansion.md) | Customization, motion and progression |
+| [Stability](docs/stability-pass.md) | Atomic persistence and lifecycle handling |
+| [Regression bot](docs/regression-bot.md) | Automated verification |
+| [Asset catalog](docs/assets.md) | Runtime SVG integration and inventory |
+| [Third-party assets](THIRD_PARTY_ASSETS.md) | Asset provenance and licensing |
+
+## Roadmap
+
+- Verify the new ranking, team, timer and multi-save modes on physical devices.
+- Improve player profiles, history and data management.
+- Polish accessibility, UI, animation and device performance.
+- Add original recorded sound effects.
+- Prepare signed releases and distribution metadata.
+
+Network multiplayer is outside the project scope.
+
+## Contributing
+
+Bug reports, translations, accessibility improvements and code contributions are welcome through [GitHub Issues](https://github.com/Sumon-Kayal/FOSS-Ludo/issues) and [pull requests](https://github.com/Sumon-Kayal/FOSS-Ludo/pulls).
+
+Use the active development branch, preserve the offline-only design, keep changes focused, add regression tests for behavior changes, and document the provenance and license of any imported assets. When reporting a bug, include the Android version, device model, build or commit, reproduction steps and relevant logs without personal information.
+
+## License and acknowledgements
+
+FOSS Ludo is licensed under the [GNU General Public License, version 3](LICENSE). Third-party components and assets retain their respective licenses.
+
+- Chogan-derived Ludo code: [MIT notice](third-party/chogan-MIT.txt).
+- Kenney artwork and sound assets: CC0 1.0; see [asset provenance](THIRD_PARTY_ASSETS.md).
+- Kotlin coroutines, AndroidSVG and Gradle wrapper: applicable Apache-2.0 licensing; see the [bundled license text](app/src/main/assets/licenses/Apache-2.0.txt) and upstream notices.
+
+Application ID: `com.sumon.fofssludo`.

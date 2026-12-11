@@ -1,0 +1,176 @@
+package com.sumon.fofssludo.ludo
+
+import android.content.Context
+import android.animation.ValueAnimator
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Picture
+import android.graphics.RectF
+import android.view.MotionEvent
+import android.view.View
+import com.caverock.androidsvg.SVG
+import kotlin.math.hypot
+import com.sumon.fofssludo.ui.GameTheme
+import android.graphics.Color
+import com.sumon.fofssludo.R
+import com.sumon.fofssludo.ludo.LudoEngine as E
+
+/** Renders the editable FOSS Ludo SVG artwork, with game state supplied by Kotlin. */
+class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(context) {
+    private val board=SVG.getFromAsset(context.assets,when(theme){
+        GameTheme.LIGHT->"svg/board/ludo_board.svg"
+        else->"svg/board/ludo_board_"+theme.name.lowercase(java.util.Locale.ROOT)+".svg"
+    }).renderToPicture()
+    private val texture=SVG.getFromAsset(context.assets,"svg/backgrounds/"+theme.name.lowercase(java.util.Locale.ROOT)+".svg").renderToPicture()
+    private val overlays=com.sumon.fofssludo.ui.SvgAssetCache(context)
+    private val rings=E.Colour.entries.associateWith{overlays.picture("board/overlays/"+it.name.lowercase(java.util.Locale.ROOT)+"_turn_ring.svg")}
+    private val legalArt=E.Colour.entries.associateWith{overlays.picture("board/overlays/"+it.name.lowercase(java.util.Locale.ROOT)+"_legal_move.svg")}
+    private val blockedArt=overlays.picture("board/overlays/blocked.svg")
+    private val captureArt=overlays.picture("board/overlays/capture.svg")
+    private val finished=E.Colour.entries.associateWith{
+        SVG.getFromAsset(context.assets,"svg/tokens/"+it.name.lowercase(java.util.Locale.ROOT)+"_finished.svg").renderToPicture()
+    }
+    private val tokens=E.Colour.entries.associateWith {
+        SVG.getFromAsset(context.assets,"svg/tokens/"+it.name.lowercase(java.util.Locale.ROOT)+"_flat.svg").renderToPicture()
+    }
+    private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
+    private var state:E.State?=null
+    private var spots=emptyList<BoardGeometry.Spot>()
+    private var area=RectF()
+    private var touch:BoardGeometry.Spot?=null
+    private var touchX=0f
+    private var touchY=0f
+    var showSymbols=false
+    var showPreview=true
+    var animationScale=1f
+    private var pendingFace=0
+    private var destinations:List<Pair<BoardGeometry.Point,Boolean>> = emptyList()
+    private var animator:ValueAnimator?=null
+    private var transient:List<BoardGeometry.Spot>?=null
+    fun cancelMotion(){touch=null;val a=animator;animator=null;a?.cancel();transient=null;invalidate()}
+    fun animateMove(before:E.State,token:Int,move:E.Move,done:()->Unit){
+        cancelMotion()
+        update(before,emptyList())
+        val seat=before.turn
+        val from=BoardGeometry.spots(before,emptyList()).first{it.seat==seat&&it.token==token}
+        val path=listOf(from.centre)+move.steps.map{BoardGeometry.point(before.colours[seat],token,it,before.tokenCount)}
+        val initial=BoardGeometry.spots(before,emptyList())
+        val target=BoardGeometry.spots(move.state,emptyList())
+        val duration=move.steps.size*125L
+        val captureTime=if(move.captured.isEmpty())0L else 280L
+        val a=ValueAnimator.ofFloat(0f,1f).apply{this.duration=((duration+captureTime)*animationScale).toLong();interpolator=android.view.animation.LinearInterpolator()}
+        animator=a
+        a.addUpdateListener{
+            if(animator!==a)return@addUpdateListener
+            val elapsed=it.animatedFraction*(duration+captureTime)
+            val progress=(elapsed/duration).coerceIn(0f,1f)*move.steps.size
+            val index=progress.toInt().coerceAtMost(path.size-2)
+            val fraction=(progress-index).coerceIn(0f,1f)
+            fun mix(p:BoardGeometry.Point,q:BoardGeometry.Point,f:Float)=BoardGeometry.Point(p.x+(q.x-p.x)*f,p.y+(q.y-p.y)*f)
+            val p=mix(path[index],path[index+1],fraction)
+            transient=initial.map{spot->
+                if(spot.seat==seat&&spot.token==token)spot.copy(centre=p,movable=false)
+                else if(captureTime>0&&elapsed>=duration&&move.captured.any{c->c.seat==spot.seat&&c.token==spot.token}){
+                    val end=target.first{t->t.seat==spot.seat&&t.token==spot.token}
+                    spot.copy(centre=mix(spot.centre,end.centre,((elapsed-duration)/captureTime).coerceIn(0f,1f)))
+                }else spot
+            };invalidate()
+        }
+        a.addListener(object:AnimatorListenerAdapter(){override fun onAnimationEnd(animation:Animator){
+            if(animator!==a)return
+            animator=null;transient=null;update(move.state,emptyList());done()
+        }})
+        a.start()
+    }
+    var onToken:((Int)->Unit)?=null
+
+    init { isClickable=true;contentDescription=context.getString(R.string.board_description) }
+    fun update(s:E.State?,legal:List<Int>,face:Int=0){
+        touch=null;state=s;spots=s?.let{BoardGeometry.spots(it,legal)}?:emptyList();pendingFace=face
+        destinations=if(s!=null&&showPreview&&face in 1..6)legal.mapNotNull{k->
+            E.play(s,k,face)?.let{r->BoardGeometry.point(s.colours[s.turn],k,r.state.positions[s.turn][k],s.tokenCount) to r.captured.isNotEmpty()}
+        }.distinct() else emptyList()
+        invalidate()
+    }
+    override fun onDraw(canvas:Canvas){
+        super.onDraw(canvas)
+        val size=minOf(width,height).toFloat()
+        if(size<=0)return
+        val x=(width-size)/2;val y=(height-size)/2
+        area=RectF(x,y,x+size,y+size)
+        canvas.drawPicture(texture,RectF(0f,0f,width.toFloat(),height.toFloat()))
+        canvas.drawPicture(board,area)
+        val s=state?:return
+        val unit=size/15
+        // Blockades use the same coordinate map as move validation.
+        for(seat in s.colours.indices) for(index in E.blockades(s,seat)){
+            val cell=E.track[index]
+            blockedArt?.let{canvas.drawPicture(it,RectF(x+cell.x*unit,y+cell.y*unit,x+(cell.x+1)*unit,y+(cell.y+1)*unit))}
+            paint.color=0xFF172338.toInt()
+            paint.style=Paint.Style.STROKE
+            paint.strokeWidth=unit*.085f
+            canvas.drawRoundRect(x+(cell.x+.07f)*unit,y+(cell.y+.07f)*unit,
+                x+(cell.x+.93f)*unit,y+(cell.y+.93f)*unit,unit*.12f,unit*.12f,paint)
+            paint.style=Paint.Style.FILL
+        }
+        for((point,capture) in destinations){
+            val px=x+point.x*unit;val py=y+point.y*unit
+            (if(capture)captureArt else legalArt[s.colours[s.turn]])?.let{
+                canvas.drawPicture(it,RectF(px-unit*.30f,py-unit*.30f,px+unit*.30f,py+unit*.30f))
+            }
+            paint.style=Paint.Style.STROKE;paint.strokeWidth=unit*.07f
+            paint.color=if(capture)0xFFB91C1C.toInt() else Color.WHITE
+            canvas.drawCircle(px,py,unit*.36f,paint)
+            paint.color=Color.BLACK;canvas.drawCircle(px,py,unit*.43f,paint)
+            if(capture){canvas.drawLine(px-unit*.2f,py-unit*.2f,px+unit*.2f,py+unit*.2f,paint);canvas.drawLine(px+unit*.2f,py-unit*.2f,px-unit*.2f,py+unit*.2f,paint)}
+            paint.style=Paint.Style.FILL
+        }
+        for(t in transient?:spots){
+            val px=x+t.centre.x*unit;val py=y+t.centre.y*unit
+            val r=t.radius*unit
+            if(t.movable){
+                rings[s.colours[t.seat]]?.let{canvas.drawPicture(it,RectF(px-r*1.42f,py-r*1.42f,px+r*1.42f,py+r*1.42f))}
+                paint.color=0xFF172338.toInt();paint.style=Paint.Style.STROKE
+                paint.strokeWidth=unit*.075f;canvas.drawCircle(px,py,r*1.36f,paint)
+                paint.style=Paint.Style.FILL
+            }
+            val art=if(transient==null&&s.positions[t.seat][t.token]==E.HOME)finished else tokens
+            canvas.drawPicture(checkNotNull(art[s.colours[t.seat]]),RectF(px-r,py-r,px+r,py+r))
+            // Label tokens independently of colour and match the selection buttons.
+            if((t.movable||showSymbols)&&r>=5f){
+                paint.style=Paint.Style.FILL;paint.color=Color.WHITE
+                paint.textAlign=Paint.Align.CENTER;paint.textSize=r*.95f
+                paint.typeface=android.graphics.Typeface.DEFAULT_BOLD
+                paint.setShadowLayer(1.5f,0f,0f,Color.BLACK)
+                val marker=if(showSymbols)listOf("●","▲","■","◆")[s.colours[t.seat].ordinal]+(t.token+1) else (t.token+1).toString()
+                canvas.drawText(marker,px,py-(paint.ascent()+paint.descent())/2,paint)
+                paint.clearShadowLayer()
+            }
+        }
+    }
+    private fun hit(x:Float,y:Float):BoardGeometry.Spot?{
+        if(animator!=null||area.width()<=0||!area.contains(x,y))return null
+        return BoardGeometry.hit(spots,(x-area.left)/area.width()*15,(y-area.top)/area.height()*15)
+    }
+    override fun onTouchEvent(event:MotionEvent):Boolean{
+        when(event.actionMasked){
+            MotionEvent.ACTION_DOWN->{touch=hit(event.x,event.y);touchX=event.x;touchY=event.y;return true}
+            MotionEvent.ACTION_POINTER_DOWN,MotionEvent.ACTION_CANCEL->{touch=null;return true}
+            MotionEvent.ACTION_MOVE->{
+                val slop=android.view.ViewConfiguration.get(context).scaledTouchSlop
+                if(hypot(event.x-touchX,event.y-touchY)>slop)touch=null
+                return true
+            }
+            MotionEvent.ACTION_UP->{
+                val initial=touch;touch=null
+                val selected=hit(event.x,event.y)
+                if(initial!=null&&initial==selected){performClick();onToken?.invoke(initial.token)}
+                return true
+            }
+        }
+        return true
+    }
+    override fun performClick():Boolean{super.performClick();return true}
+}

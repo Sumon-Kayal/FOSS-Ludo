@@ -1,0 +1,11 @@
+<resources>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#2859A7</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#FAF8EF</item>
+        <item name="android:navigationBarColor">#FAF8EF</item>
+        <item name="android:windowBackground">#FAF8EF</item>
+        <item name="android:windowSplashScreenBackground">#172338</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+    </style>
+</resources>
