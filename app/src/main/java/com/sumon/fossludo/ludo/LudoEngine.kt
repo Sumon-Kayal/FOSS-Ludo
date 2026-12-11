@@ -106,6 +106,16 @@ object LudoEngine {
         }
     }
 
+    /** Opponents cannot coexist on an ordinary shared square after a legal move.
+     * Safe squares and team allies may share squares. Private lanes are excluded. */
+    fun validImportedBoard(s:State):Boolean{
+        if(!valid(s))return false
+        val occupants=s.positions.flatMapIndexed{seat,row->row.mapNotNull{p->
+            square(s.colours[seat],p).takeIf{it>=0&&it !in safe}?.let{it to seat}
+        }}.groupBy({it.first},{it.second})
+        return occupants.values.all{seats->seats.all{a->seats.all{b->allies(s,a,b)}}}
+    }
+
     /** Same-colour stacks block opponents on ordinary shared-track cells.
      * Star and entry cells always allow sharing in this project variant.
      */

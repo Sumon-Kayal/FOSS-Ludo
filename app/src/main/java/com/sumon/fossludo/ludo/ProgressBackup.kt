@@ -5,7 +5,6 @@ import java.io.InputStream
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import org.json.JSONObject
-import org.json.JSONTokener
 
 /** Versioned local backup. Restore replaces, never merges, the whole match record. */
 object ProgressBackup{
@@ -37,14 +36,11 @@ object ProgressBackup{
     }
     fun read(input:InputStream):MatchTransaction.Record{
         val raw=Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(readBytes(input))).toString()
-        require('\u0000' !in raw)
-        val parser=JSONTokener(raw)
-        val j=parser.nextValue() as? JSONObject ?: throw IllegalArgumentException("Expected backup object")
-        require(parser.nextClean()=='\u0000')
-        require(j.getInt("backupVersion")==1&&j.getString("app")=="com.sumon.fossludo")
+        val j=StrictJson.objectFrom(raw)
+        require(j.exactInt("backupVersion")==1&&j.exactString("app")=="com.sumon.fossludo")
         val payload=j.getJSONObject("record")
-        require((payload.optJSONArray("history")?.length()?:0)<=50)
-        val record=MatchStore.decode(payload.toString())
+        require((payload.optionalArray("history")?.length()?:0)<=50)
+        val record=MatchStore.decode(payload.toString(),complete=true)
         validate(record)
         return record
     }
@@ -55,6 +51,10 @@ object ProgressBackup{
         require(s.humanWins+s.aiWins==s.matches)
         require(s.faces.all{it in 0..RecordCounts.LIMIT}&&s.history.all{it.id.isNotBlank()&&it.id.length<=64&&it.winner.length<=40&&it.rolls>=0&&it.captures>=0&&it.finishedAt>=0&&it.elapsedMillis>=0})
         require(s.history.map{it.id}.distinct().size==s.history.size)
+        require(s.lastMatchId.length<=64)
+        require(s.history.all{it.players in 2..4&&it.tokens in listOf(2,4)&&it.variant in LudoEngine.Variant.entries.map{v->v.name}&&
+            (it.mode!=LudoEngine.Mode.TEAMS||it.players==4)&&it.elapsedMillis<=it.finishedAt})
+        require((listOf(record.snapshot)+record.saved).all{LudoEngine.validImportedBoard(it.state)})
         require(s.unlocked.all{it in setOf("first_roll","first_home","first_capture","match_completed","ten_matches","hundred_captures","human_victory")})
     }
 }

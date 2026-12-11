@@ -94,7 +94,7 @@ internal object AdvancedStatsCodec{
     private fun counts(c:RecordCounts)=JSONObject().apply{
         put("played",c.played);put("wins",c.wins);put("fastestMillis",c.fastestMillis)
     }
-    private fun counts(j:JSONObject)=RecordCounts(j.getLong("played"),j.getLong("wins"),j.getLong("fastestMillis"))
+    private fun counts(j:JSONObject)=RecordCounts(j.exactLong("played"),j.exactLong("wins"),j.exactLong("fastestMillis"))
     fun encode(s:AdvancedStats)=JSONObject().apply{
         put("fastestHumanMillis",s.fastestHumanMillis)
         put("profiles",JSONObject().apply{for((key,p) in s.profiles)put(key,JSONObject().apply{
@@ -109,9 +109,9 @@ internal object AdvancedStatsCodec{
             return objectMap.keys().asSequence().associateWith{read(it,objectMap.getJSONObject(it))}
         }
         return AdvancedStats(
-            map("profiles",AdvancedStats.MAX_PROFILES){_,p->LocalProfile(p.getString("name"),PlayerAvatar.valueOf(p.getString("avatar")),counts(p.getJSONObject("record")))},
+            map("profiles",AdvancedStats.MAX_PROFILES){_,p->LocalProfile(p.exactString("name"),PlayerAvatar.valueOf(p.exactString("avatar")),counts(p.getJSONObject("record")))},
             map("modes",E.Mode.entries.size){_,p->counts(p)}.mapKeys{E.Mode.valueOf(it.key)},
             map("difficulty",AdvancedStats.DIFFICULTIES.size){_,p->counts(p)},
-            j.getLong("fastestHumanMillis"))
+            j.exactLong("fastestHumanMillis"))
     }
 }

@@ -28,22 +28,23 @@ class MatchStore(file:File){
                 put("variant",h.variant);put("rolls",h.rolls);put("captures",h.captures);put("finishedAt",h.finishedAt);put("elapsedMillis",h.elapsedMillis)
             }}))
         }.toString()
-        fun decode(raw:String):MatchTransaction.Record{
-            val j=JSONObject(raw);require(j.getInt("format")==1)
-            val s=checkNotNull(LudoSave.decode(j.getJSONObject("match").toString()))
-            val stats=LifetimeStats(j.getLong("matches"),j.getLong("humanWins"),j.getLong("aiWins"),
-                j.getLong("rolls"),j.getLong("captures"),j.getInt("bestRolls"),j.getString("lastMatchId"),
-                j.optJSONArray("faces")?.let{a->List(a.length()){a.getLong(it)}}?:List(6){0L},
-                j.optJSONArray("history")?.let{a->List(a.length().coerceAtMost(50)){i->a.getJSONObject(i).let{h->
-                    MatchHistory(h.getString("id"),h.getString("winner"),h.getBoolean("ai"),h.getInt("players"),h.getInt("tokens"),
-                        h.getString("variant"),h.getInt("rolls"),h.getLong("captures"),h.getLong("finishedAt"),h.getLong("elapsedMillis"),h.optString("winnerColour").takeIf{it.isNotEmpty()}?.let{LudoEngine.Colour.valueOf(it)},h.optString("mode").takeIf{it.isNotEmpty()}?.let{LudoEngine.Mode.valueOf(it)},h.optString("difficulty").takeIf{it.isNotEmpty()}?.also{require(it in AdvancedStats.DIFFICULTIES)})
+        fun decode(raw:String,complete:Boolean=false):MatchTransaction.Record{
+            val j=StrictJson.objectFrom(raw);require(j.exactInt("format")==1)
+            if(complete)require(listOf("saved","faces","history","unlocked","humanStreak","bestHumanStreak","advanced").all{j.has(it)})
+            val s=checkNotNull(LudoSave.decode(j.getJSONObject("match").toString(),complete))
+            val stats=LifetimeStats(j.exactLong("matches"),j.exactLong("humanWins"),j.exactLong("aiWins"),
+                j.exactLong("rolls"),j.exactLong("captures"),j.exactInt("bestRolls"),j.exactString("lastMatchId"),
+                j.optionalArray("faces")?.let{a->List(a.length()){a.exactLong(it)}}?:List(6){0L},
+                j.optionalArray("history")?.let{a->require(a.length()<=50);List(a.length()){i->a.getJSONObject(i).let{h->
+                    MatchHistory(h.exactString("id"),h.exactString("winner"),h.exactBoolean("ai"),h.exactInt("players"),h.exactInt("tokens"),
+                        h.exactString("variant"),h.exactInt("rolls"),h.exactLong("captures"),h.exactLong("finishedAt"),h.exactLong("elapsedMillis"),h.optionalString("winnerColour").takeIf{it.isNotEmpty()}?.let{LudoEngine.Colour.valueOf(it)},h.optionalString("mode").takeIf{it.isNotEmpty()}?.let{LudoEngine.Mode.valueOf(it)},h.optionalString("difficulty").takeIf{it.isNotEmpty()}?.also{require(it in AdvancedStats.DIFFICULTIES)})
                 }}}?:emptyList(),
-                j.optJSONArray("unlocked")?.let{a->List(a.length()){a.getString(it)}.toSet()}?:emptySet(),
-                j.optInt("humanStreak"),j.optInt("bestHumanStreak"),
-                j.optJSONObject("advanced")?.let{AdvancedStatsCodec.decode(it)}?:AdvancedStats())
+                j.optionalArray("unlocked")?.let{a->List(a.length()){a.exactString(it)}.let{require(it.distinct().size==it.size);it.toSet()}}?:emptySet(),
+                j.optionalInt("humanStreak"),j.optionalInt("bestHumanStreak"),
+                j.optionalObject("advanced")?.let{AdvancedStatsCodec.decode(it)}?:AdvancedStats())
             require(stats.matches>=0&&stats.humanWins>=0&&stats.aiWins>=0&&stats.rolls>=0&&stats.captures>=0&&stats.bestRolls>=0)
             require(stats.faces.size==6&&stats.faces.all{it>=0}&&stats.humanStreak>=0&&stats.bestHumanStreak>=stats.humanStreak)
-            val saved=j.optJSONArray("saved")?.let{a->require(a.length()<=7);List(a.length()){checkNotNull(LudoSave.decode(a.getJSONObject(it).toString()))}}?:emptyList()
+            val saved=j.optionalArray("saved")?.let{a->require(a.length()<=7);List(a.length()){checkNotNull(LudoSave.decode(a.getJSONObject(it).toString(),complete))}}?:emptyList()
             require(saved.all{it.state.winner<0&&it.matchId!=s.matchId}&&saved.map{it.matchId}.distinct().size==saved.size)
             return MatchTransaction.Record(s,stats,saved)
         }
