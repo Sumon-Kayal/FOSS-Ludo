@@ -23,7 +23,12 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
         GameTheme.LIGHT->"svg/board/ludo_board.svg"
         else->"svg/board/ludo_board_"+theme.name.lowercase(java.util.Locale.ROOT)+".svg"
     }).renderToPicture()
-    private val texture=if(theme==GameTheme.WOOD||theme==GameTheme.FELT)SVG.getFromAsset(context.assets,"svg/backgrounds/"+theme.name.lowercase(java.util.Locale.ROOT)+".svg").renderToPicture() else null
+    private val texture=SVG.getFromAsset(context.assets,"svg/backgrounds/"+theme.name.lowercase(java.util.Locale.ROOT)+".svg").renderToPicture()
+    private val overlays=com.sumon.fofssludo.ui.SvgAssetCache(context)
+    private val rings=E.Colour.entries.associateWith{overlays.picture("board/overlays/"+it.name.lowercase(java.util.Locale.ROOT)+"_turn_ring.svg")}
+    private val legalArt=E.Colour.entries.associateWith{overlays.picture("board/overlays/"+it.name.lowercase(java.util.Locale.ROOT)+"_legal_move.svg")}
+    private val blockedArt=overlays.picture("board/overlays/blocked.svg")
+    private val captureArt=overlays.picture("board/overlays/capture.svg")
     private val finished=E.Colour.entries.associateWith{
         SVG.getFromAsset(context.assets,"svg/tokens/"+it.name.lowercase(java.util.Locale.ROOT)+"_finished.svg").renderToPicture()
     }
@@ -95,13 +100,14 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
         if(size<=0)return
         val x=(width-size)/2;val y=(height-size)/2
         area=RectF(x,y,x+size,y+size)
-        texture?.let{canvas.drawPicture(it,RectF(0f,0f,width.toFloat(),height.toFloat()))}
+        canvas.drawPicture(texture,RectF(0f,0f,width.toFloat(),height.toFloat()))
         canvas.drawPicture(board,area)
         val s=state?:return
         val unit=size/15
         // Blockades use the same coordinate map as move validation.
         for(seat in s.colours.indices) for(index in E.blockades(s,seat)){
             val cell=E.track[index]
+            blockedArt?.let{canvas.drawPicture(it,RectF(x+cell.x*unit,y+cell.y*unit,x+(cell.x+1)*unit,y+(cell.y+1)*unit))}
             paint.color=0xFF172338.toInt()
             paint.style=Paint.Style.STROKE
             paint.strokeWidth=unit*.085f
@@ -111,6 +117,9 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
         }
         for((point,capture) in destinations){
             val px=x+point.x*unit;val py=y+point.y*unit
+            (if(capture)captureArt else legalArt[s.colours[s.turn]])?.let{
+                canvas.drawPicture(it,RectF(px-unit*.30f,py-unit*.30f,px+unit*.30f,py+unit*.30f))
+            }
             paint.style=Paint.Style.STROKE;paint.strokeWidth=unit*.07f
             paint.color=if(capture)0xFFB91C1C.toInt() else Color.WHITE
             canvas.drawCircle(px,py,unit*.36f,paint)
@@ -122,6 +131,7 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
             val px=x+t.centre.x*unit;val py=y+t.centre.y*unit
             val r=t.radius*unit
             if(t.movable){
+                rings[s.colours[t.seat]]?.let{canvas.drawPicture(it,RectF(px-r*1.42f,py-r*1.42f,px+r*1.42f,py+r*1.42f))}
                 paint.color=0xFF172338.toInt();paint.style=Paint.Style.STROKE
                 paint.strokeWidth=unit*.075f;canvas.drawCircle(px,py,r*1.36f,paint)
                 paint.style=Paint.Style.FILL

@@ -89,7 +89,8 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
         val ground=height*.60f+motion.y*height
         val cy=ground-motion.z*height
         paint.style=Paint.Style.FILL;paint.color=0x55172338
-        c.drawOval(cx-size,ground+size*.65f,cx+size,ground+size*1.1f,paint)
+        val shadow=RectF(cx-size,ground+size*.55f,cx+size,ground+size*1.15f)
+        cache.picture("dice/shadow.svg")?.let{c.drawPicture(it,shadow)}?:c.drawOval(shadow,paint)
         fun project(v:V):Pair<Float,Float>{
             val q=orient(v);val perspective=5f/(5f-q.z)
             return cx+q.x*size*perspective to cy+q.y*size*perspective

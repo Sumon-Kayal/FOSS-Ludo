@@ -28,7 +28,7 @@ The application is written in Kotlin with native Android views, editable SVG art
 - **Customizable rules:** Chogan, FOSS Classic and FOSS Traditional presets; configurable blockades and bonus-roll rules, two- or four-token games, selectable starting colour and player names.
 - **Computer opponents:** Easy, medium and hard difficulty, configurable per AI seat.
 - **Dice:** Secure random outcomes, 3D presentation with simulated gravity, bounce, tray-wall collisions and friction; tap, swipe, hold-to-throw and optional shake/tilt controls. Motion affects presentation only, not the result.
-- **Board and controls:** Four themes (Light, Dark, Wood and Felt), animated tokens, legal destination and capture previews, optional sole-token auto-move.
+- **Board and controls:** Four themes (Light, Dark, Wood and Felt) with setup previews, animated tokens, legal destination and capture previews, optional sole-token auto-move; illustrated setup and victory effects.
 - **Local progress:** Atomic match saves, resume, persistent achievements, dice-frequency statistics, winning streaks and the latest 50 completed matches.
 - **Accessibility:** Colour-independent token symbols, descriptive move buttons, reduced motion and adjustable animation speed.
 - **Languages:** English, Bengali and Hindi.
@@ -119,7 +119,7 @@ third-party/          # Attribution and source assets
 | [Feature expansion](docs/offline-feature-expansion.md) | Customization, motion and progression |
 | [Stability](docs/stability-pass.md) | Atomic persistence and lifecycle handling |
 | [Regression bot](docs/regression-bot.md) | Automated verification |
-| [Asset catalog](app/src/main/assets/svg/manifest.json) | Runtime SVG inventory |
+| [Asset catalog](docs/assets.md) | Runtime SVG integration and inventory |
 | [Third-party assets](THIRD_PARTY_ASSETS.md) | Asset provenance and licensing |
 
 ## Roadmap

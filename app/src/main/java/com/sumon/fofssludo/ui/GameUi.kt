@@ -22,6 +22,21 @@ enum class GameTheme(val labelRes:Int,val background:Int,val surface:Int,val tex
 }
 class SvgAssetCache(private val context:Context) {
     private val pictures=mutableMapOf<String,Picture?>()
+    private val icons=mutableMapOf<Pair<String,Int>,android.graphics.Bitmap>()
+    fun icon(path:String,size:Int,tint:Int):Drawable?{
+        val p=picture(path)?:return null
+        if(size<=0||p.width<=0||p.height<=0)return null
+        val bitmap=icons.getOrPut(path to size){
+            android.graphics.Bitmap.createBitmap(size,size,android.graphics.Bitmap.Config.ARGB_8888).also{
+                val scale=minOf(size.toFloat()/p.width,size.toFloat()/p.height)
+                val w=p.width*scale;val h=p.height*scale
+                Canvas(it).drawPicture(p,RectF((size-w)/2,(size-h)/2,(size+w)/2,(size+h)/2))
+            }
+        }
+        return android.graphics.drawable.BitmapDrawable(context.resources,bitmap).apply{
+            setTint(tint);setBounds(0,0,size,size)
+        }
+    }
     fun picture(path:String):Picture? {
         if(!pictures.containsKey(path)) pictures[path]=runCatching {
             SVG.getFromAsset(context.assets,"svg/"+path).renderToPicture()
@@ -42,6 +57,9 @@ class SvgView(context:Context,private val cache:SvgAssetCache):View(context) {
         canvas.drawPicture(p,RectF((width-w)/2,(height-h)/2,(width+w)/2,(height+h)/2))
     }
 }
+fun GameTheme.boardAsset():String=if(this==GameTheme.LIGHT)"board/ludo_board.svg"
+    else "board/ludo_board_"+name.lowercase(java.util.Locale.ROOT)+".svg"
+
 fun rounded(fill:Int,radius:Float,stroke:Int?=null):GradientDrawable=GradientDrawable().apply{
     setColor(fill);cornerRadius=radius
     if(stroke!=null)setStroke(2,stroke)

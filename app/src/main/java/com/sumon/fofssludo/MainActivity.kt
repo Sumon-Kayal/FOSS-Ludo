@@ -159,11 +159,11 @@ class MainActivity:Activity(){
     }
     private fun column()=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
     private fun row()=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
-    private fun button(value:String,primary:Boolean=false,action:()->Unit)=Button(this).apply{
+    private fun button(value:String,primary:Boolean=false,art:String?=null,action:()->Unit)=Button(this).apply{
         text=value;isAllCaps=false;minHeight=dp(48);minimumHeight=dp(48);textSize=15f
         setTextColor(if(primary)Color.WHITE else theme.text)
         background=buttonBackground(if(primary)theme.accent else theme.surface,dp(14).toFloat())
-        setPadding(dp(12),dp(4),dp(12),dp(4));setOnClickListener{action()}
+        setPadding(dp(12),dp(4),dp(12),dp(4));art?.let{setCompoundDrawablesRelative(cache.icon("ui/icons/"+it+".svg",dp(22),if(primary)Color.WHITE else theme.text),null,null,null);compoundDrawablePadding=dp(8)};setOnClickListener{action()}
     }
     private fun add(parent:LinearLayout,v:View,h:Int=-2){parent.addView(v,LinearLayout.LayoutParams(-1,h).apply{bottomMargin=dp(6)})}
     private fun icon(path:String,w:Int,h:Int)=SvgView(this,cache).apply{asset=path;layoutParams=LinearLayout.LayoutParams(dp(w),dp(h))}
@@ -198,7 +198,7 @@ class MainActivity:Activity(){
     }
     private fun header(parent:LinearLayout,title:String,back:()->Unit,action:String?=null,onAction:()->Unit={}){
         val bar=row()
-        bar.addView(button(getString(R.string.back),action=back),LinearLayout.LayoutParams(-2,dp(48)))
+        bar.addView(button(getString(R.string.back),art="back",action=back),LinearLayout.LayoutParams(-2,dp(48)))
         bar.addView(label(title,20f).apply{gravity=Gravity.CENTER;setTypeface(null,android.graphics.Typeface.BOLD)},LinearLayout.LayoutParams(0,-2,1f))
         if(action!=null)bar.addView(button(action,action=onAction),LinearLayout.LayoutParams(-2,dp(48)))
         add(parent,bar)
@@ -216,14 +216,16 @@ class MainActivity:Activity(){
             })
             return
         }
-        if(session!=null)add(c,button(if(session!!.state.winner>=0)getString(R.string.last_match) else getString(R.string.continue_game),true){showGame()})
+        session?.let{s->add(c,modeCard(if(s.state.winner>=0)getString(R.string.last_match) else getString(R.string.continue_game),
+            getString(R.string.players)+": "+s.state.colours.size+" • "+getString(if(s.state.tokenCount==2)R.string.quick else R.string.full),
+            "ui/illustrations/saved_match.svg"){showGame()})}
         add(c,modeCard(getString(R.string.local_multi),getString(R.string.pass_play),"ui/illustrations/pass_and_play.svg"){confirmNew(false)})
         add(c,modeCard(getString(R.string.play_ai),getString(R.string.difficulty_summary),"ui/illustrations/computer_match.svg"){confirmNew(true)})
-        add(c,button(getString(R.string.statistics)){showStatistics()})
-        add(c,button(getString(R.string.achievements)){showAchievements()})
-        add(c,button(getString(R.string.settings)){showSettings()})
-        add(c,button(getString(R.string.how_to_play)){showRules()})
-        add(c,button(getString(R.string.about)){showAbout()})
+        add(c,button(getString(R.string.statistics),art="clock"){showStatistics()})
+        add(c,button(getString(R.string.achievements),art="trophy"){showAchievements()})
+        add(c,button(getString(R.string.settings),art="settings"){showSettings()})
+        add(c,button(getString(R.string.how_to_play),art="help"){showRules()})
+        add(c,button(getString(R.string.about),art="info"){showAbout()})
         if(message.isNotBlank())add(c,label(message,13f,true))
     }
     private fun modeCard(title:String,subtitle:String,path:String,action:()->Unit):View=row().apply{
@@ -249,10 +251,10 @@ class MainActivity:Activity(){
         val bar=row()
         die=DiceMotionView(this,cache).apply{dark=theme==GameTheme.DARK;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES;onThrow={if(roll.isEnabled)throwDie(it.force,it.dx,it.dy)};animationScale=this@MainActivity.animationScale}
         bar.addView(die,LinearLayout.LayoutParams(dp(94),dp(76)))
-        roll=button(getString(R.string.roll_dice),true){throwDie()}
+        roll=button(getString(R.string.roll_dice),true,art="dice"){throwDie()}
         bar.addView(roll,LinearLayout.LayoutParams(0,dp(54),1f).apply{leftMargin=dp(8)})
         moves=row()
-        result=button(getString(R.string.view_results),true){showResults()}
+        result=button(getString(R.string.view_results),true,art="trophy"){showResults()}
         if(landscape){
             body.addView(board,LinearLayout.LayoutParams(0,-1,1.2f))
             body.addView(ScrollView(this).apply{addView(controls)},LinearLayout.LayoutParams(0,-1,1f).apply{leftMargin=dp(10)})
@@ -440,6 +442,9 @@ class MainActivity:Activity(){
         fun selected(g:RadioGroup)=g.findViewById<RadioButton>(g.checkedRadioButtonId).tag as Int
         val people=choices(getString(R.string.players),listOf("2","3","4"),2)
         val pieces=choices(getString(R.string.match_length),listOf(getString(R.string.quick),getString(R.string.full)),1)
+        val matchArt=SvgView(ctx,cache).apply{asset="ui/illustrations/full_match.svg"}
+        fields.addView(matchArt,LinearLayout.LayoutParams(-1,dp(96)))
+        pieces.setOnCheckedChangeListener{_,_->matchArt.asset=if(selected(pieces)==0)"ui/illustrations/quick_match.svg" else "ui/illustrations/full_match.svg"}
         val difficulty=choices(getString(R.string.difficulty),listOf(getString(R.string.easy),getString(R.string.medium),getString(R.string.hard)),1)
         // Difficulty also applies to optional AI seats in local matches.
         val rules=choices(getString(R.string.rules),listOf(getString(R.string.chogan),getString(R.string.foss_classic),getString(R.string.traditional)),0)
@@ -494,6 +499,11 @@ class MainActivity:Activity(){
         GameTheme.entries.forEach{t->group.addView(RadioButton(ctx).apply{id=View.generateViewId();text=getString(t.labelRes);tag=t;minHeight=dp(48)})}
         group.check(group.getChildAt(theme.ordinal).id)
         fields.addView(group)
+        val themeArt=SvgView(ctx,cache).apply{asset=theme.boardAsset()}
+        fields.addView(themeArt,LinearLayout.LayoutParams(-1,dp(180)))
+        group.setOnCheckedChangeListener{g,id->
+            (g.findViewById<RadioButton>(id)?.tag as? GameTheme)?.let{themeArt.asset=it.boardAsset()}
+        }
         val s=CheckBox(ctx).apply{text=getString(R.string.sound);isChecked=sound}
         val h=CheckBox(ctx).apply{text=getString(R.string.haptics);isChecked=haptics}
         val m=CheckBox(ctx).apply{text=getString(R.string.reduce_motion);isChecked=reduced}
@@ -519,6 +529,10 @@ class MainActivity:Activity(){
         val ctx=builder.context
         val content=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL}.apply{setPadding(dp(12),0,dp(12),0)}
         val steps=listOf("tutorial_enter" to getString(R.string.tutorial_enter),"tutorial_move" to getString(R.string.tutorial_move),"tutorial_capture" to getString(R.string.tutorial_capture),"tutorial_safe" to getString(R.string.tutorial_safe),"tutorial_home" to getString(R.string.tutorial_home),"extra_turn" to getString(R.string.tutorial_extra),"three_sixes" to getString(R.string.tutorial_three))
+        val gesture=LinearLayout(ctx).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
+        gesture.addView(icon("ui/gesture_hint.svg",92,76))
+        gesture.addView(TextView(ctx).apply{text=getString(R.string.roll_hint);textSize=14f},LinearLayout.LayoutParams(0,-2,1f))
+        content.addView(gesture)
         for((art,copy) in steps){
             val line=LinearLayout(ctx).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL};line.addView(icon("ui/illustrations/"+art+".svg",92,76));line.addView(TextView(ctx).apply{text=copy;textSize=14f},LinearLayout.LayoutParams(0,-2,1f));content.addView(line)
         }
@@ -543,8 +557,18 @@ class MainActivity:Activity(){
     }
     private fun showAchievements(){
         val s=session
-        val text=listOf(getString(R.string.first_roll) to ("first_roll" in lifetime.unlocked||lifetime.rolls>0||(s?.state?.rolls?:0)>0),getString(R.string.first_home) to ("first_home" in lifetime.unlocked||lifetime.matches>0||s?.state?.positions?.any{E.HOME in it}==true),getString(R.string.first_capture) to ("first_capture" in lifetime.unlocked||lifetime.captures>0),getString(R.string.match_completed) to (lifetime.matches>0),getString(R.string.ten_matches) to (lifetime.matches>=10),getString(R.string.hundred_captures) to (lifetime.captures>=100),getString(R.string.human_victory) to (lifetime.humanWins>0)).joinToString("\n"){(name,done)->(if(done)getString(R.string.unlocked) else getString(R.string.locked))+name}
-        showDialog(dialogBuilder().setTitle(getString(R.string.achievements)).setMessage(text).setPositiveButton(getString(R.string.ok),null))
+        val items=listOf(getString(R.string.first_roll) to ("first_roll" in lifetime.unlocked||lifetime.rolls>0||(s?.state?.rolls?:0)>0),getString(R.string.first_home) to ("first_home" in lifetime.unlocked||lifetime.matches>0||s?.state?.positions?.any{E.HOME in it}==true),getString(R.string.first_capture) to ("first_capture" in lifetime.unlocked||lifetime.captures>0),getString(R.string.match_completed) to (lifetime.matches>0),getString(R.string.ten_matches) to (lifetime.matches>=10),getString(R.string.hundred_captures) to (lifetime.captures>=100),getString(R.string.human_victory) to (lifetime.humanWins>0))
+        val builder=dialogBuilder();val ctx=builder.context
+        val list=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(8),dp(16),dp(8))}
+        for((name,done) in items){
+            val line=LinearLayout(ctx).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;minimumHeight=dp(48)}
+            // Tint the monochrome icon for the current dialog palette.
+            val picture=ImageView(ctx).apply{setImageDrawable(cache.icon(if(done)"ui/icons/unlock.svg" else "ui/icons/lock.svg",dp(24),theme.text));importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO}
+            line.addView(picture,LinearLayout.LayoutParams(dp(32),dp(32)))
+            line.addView(TextView(ctx).apply{text=(if(done)getString(R.string.unlocked) else getString(R.string.locked))+name;textSize=16f},LinearLayout.LayoutParams(0,-2,1f))
+            list.addView(line)
+        }
+        showDialog(builder.setTitle(getString(R.string.achievements)).setView(ScrollView(ctx).apply{addView(list)}).setPositiveButton(getString(R.string.ok),null))
     }
     private fun showResults(){
         val builder=dialogBuilder()
@@ -552,7 +576,18 @@ class MainActivity:Activity(){
         val s=session?:return
         if(s.state.winner<0)return
         val c=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL}.apply{gravity=Gravity.CENTER_HORIZONTAL;setPadding(dp(12),dp(8),dp(12),dp(8))}
-        c.addView(icon("results/trophy.svg",112,112));c.addView(TextView(ctx).apply{text=playerName(s,s.state.winner)+getString(R.string.winner_rolls)+s.state.rolls;textSize=20f;gravity=Gravity.CENTER})
+        val celebration=FrameLayout(ctx)
+        val confetti=SvgView(ctx,cache).apply{asset="results/confetti.svg"}
+        celebration.addView(confetti,FrameLayout.LayoutParams(-1,-1))
+        val trophy=SvgView(ctx,cache).apply{asset="results/trophy.svg"}
+        celebration.addView(trophy,FrameLayout.LayoutParams(dp(112),dp(112),Gravity.CENTER))
+        c.addView(celebration,LinearLayout.LayoutParams(-1,dp(150)))
+        c.addView(icon("results/medal_1.svg",52,52))
+        if(!reduced&&(Build.VERSION.SDK_INT<26||android.animation.ValueAnimator.areAnimatorsEnabled())){
+            confetti.alpha=0f;confetti.translationY=-dp(18).toFloat()
+            confetti.animate().alpha(1f).translationY(0f).setDuration((550*animationScale).toLong()).start()
+        }
+        c.addView(TextView(ctx).apply{text=playerName(s,s.state.winner)+getString(R.string.winner_rolls)+s.state.rolls;textSize=20f;gravity=Gravity.CENTER})
         showDialog(builder.setTitle(getString(R.string.match_complete)).setView(c).setPositiveButton(getString(R.string.rematch)){_,_->
             if(ioFailed||loadFailed||transaction.pending!=null||session!==s)return@setPositiveButton
             val old=s.snapshot;val st=old.state
