@@ -40,6 +40,15 @@ object BoardGeometry {
         if(candidates.size>1&&candidates[1].second-first.second<.025f)return null
         return first.first.takeIf{it.movable}
     }
+    /** Resolve keyboard selection using only currently legal pawn indices. */
+    fun keyboardToken(legal:List<Int>,selected:Int?,step:Int=0):Int? {
+        val choices=legal.distinct().sorted()
+        if(choices.isEmpty())return null
+        val index=choices.indexOf(selected)
+        if(index<0)return if(step<0)choices.last() else choices.first()
+        return choices[(index+step).mod(choices.size)]
+    }
+
     /** Count shared-track stacks at their actual cell, not the fanned render positions. */
     fun stackBadges(s:E.State):List<Pair<Point,Int>> =
         s.positions.flatMapIndexed{seat,row->row.mapIndexedNotNull{k,p->

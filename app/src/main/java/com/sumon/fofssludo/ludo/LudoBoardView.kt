@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Picture
 import android.graphics.RectF
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import com.caverock.androidsvg.SVG
@@ -42,6 +43,7 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
     private val drawRect=RectF()
     private var blockadeCells=emptyList<Int>()
     private var lastLegal=emptyList<Int>()
+    private var keyboardSelection:Int?=null
     private var lastPreview=true
     private val symbolLabels=Array(4){seat->Array(4){token->arrayOf("●","▲","■","◆")[seat]+(token+1)}}
     private var touch:BoardGeometry.Spot?=null
@@ -94,7 +96,30 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
     }
     var onToken:((Int)->Unit)?=null
 
-    init { isClickable=true;contentDescription=context.getString(R.string.board_description) }
+    init { isClickable=true;isFocusable=true;contentDescription=context.getString(R.string.board_description) }
+    override fun onFocusChanged(gainFocus:Boolean,direction:Int,previouslyFocusedRect:android.graphics.Rect?){
+        super.onFocusChanged(gainFocus,direction,previouslyFocusedRect)
+        if(gainFocus)keyboardSelection=BoardGeometry.keyboardToken(lastLegal,keyboardSelection)
+        invalidate()
+    }
+    override fun onKeyDown(keyCode:Int,event:KeyEvent):Boolean{
+        if(animator==null&&lastLegal.isNotEmpty()){
+            when(keyCode){
+                KeyEvent.KEYCODE_DPAD_LEFT,KeyEvent.KEYCODE_DPAD_RIGHT->{
+                    keyboardSelection=BoardGeometry.keyboardToken(lastLegal,keyboardSelection,
+                        if(keyCode==KeyEvent.KEYCODE_DPAD_LEFT)-1 else 1)
+                    invalidate()
+                    return true
+                }
+                KeyEvent.KEYCODE_ENTER,KeyEvent.KEYCODE_NUMPAD_ENTER,KeyEvent.KEYCODE_SPACE,KeyEvent.KEYCODE_DPAD_CENTER->{
+                    val select=onToken?:return super.onKeyDown(keyCode,event)
+                    if(event.repeatCount==0)BoardGeometry.keyboardToken(lastLegal,keyboardSelection)?.let(select)
+                    return true
+                }
+            }
+        }
+        return super.onKeyDown(keyCode,event)
+    }
     override fun onInitializeAccessibilityNodeInfo(info:android.view.accessibility.AccessibilityNodeInfo){
         super.onInitializeAccessibilityNodeInfo(info)
         if(animator==null)for(k in lastLegal){
@@ -116,6 +141,8 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
         if(state!=s)blockadeCells=s?.let{st->st.colours.indices.flatMap{E.blockades(st,it)}}?:emptyList()
         val legalChanged=lastLegal!=legal
         if(state!=s)stackBadges=s?.let{BoardGeometry.stackBadges(it)}?:emptyList()
+        if(state!=s||pendingFace!=face)keyboardSelection=null
+        keyboardSelection=BoardGeometry.keyboardToken(legal,keyboardSelection)
         state=s;lastLegal=legal.toList();lastPreview=showPreview
         spots=s?.let{BoardGeometry.spots(it,legal)}?:emptyList();pendingFace=face
         destinations=if(s!=null&&showPreview&&face in 1..6)legal.mapNotNull{k->
@@ -179,6 +206,18 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
                 val marker=symbolLabels[s.colours[t.seat].ordinal][t.token]
                 canvas.drawText(marker,px,py-(paint.ascent()+paint.descent())/2,paint)
                 paint.clearShadowLayer()
+            }
+        }
+        if(isFocused&&transient==null){
+            spots.firstOrNull{it.movable&&it.token==keyboardSelection}?.let{t->
+                val px=x+t.centre.x*unit;val py=y+t.centre.y*unit
+                val radius=t.radius*unit*1.52f
+                paint.style=Paint.Style.STROKE
+                paint.color=Color.BLACK;paint.strokeWidth=unit*.13f
+                canvas.drawCircle(px,py,radius,paint)
+                paint.color=Color.WHITE;paint.strokeWidth=unit*.065f
+                canvas.drawCircle(px,py,radius,paint)
+                paint.style=Paint.Style.FILL
             }
         }
         if(transient==null)for((point,count) in stackBadges){

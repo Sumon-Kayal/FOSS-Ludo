@@ -4,10 +4,23 @@ on:
     branches: [main, 'Update*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      architecture:
+        description: 'Android target ABI (Kotlin-only APKs remain ABI-neutral)'
+        type: choice
+        required: true
+        default: universal
+        options:
+          - universal
+          - arm64-v8a
+          - armeabi-v7a
+          - x86
+          - x86_64
 permissions:
   contents: read
 concurrency:
-  group: android-build-${{ github.workflow }}-${{ github.ref }}
+  # Manual requests are independent, even when they target the same branch.
+  group: android-build-${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: true
 jobs:
   build:
@@ -15,6 +28,9 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
@@ -27,7 +43,9 @@ jobs:
         with:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
       - name: Compile and test
-        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+        env:
+          TARGET_ABI: ${{ inputs.architecture || 'universal' }}
+        run: ./gradlew --no-daemon "-PtargetAbi=$TARGET_ABI" :app:testDebugUnitTest :app:assembleDebug
       - name: Prepare APK
         run: |
           mkdir -p dist
@@ -37,7 +55,7 @@ jobs:
           sha256sum FOSS-Ludo.apk > SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: FOSS-Ludo-debug
+          name: FOSS-Ludo-debug-${{ inputs.architecture || 'universal' }}
           path: dist/
           if-no-files-found: error
           retention-days: 7

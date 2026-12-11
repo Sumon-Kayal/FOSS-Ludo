@@ -47,6 +47,17 @@ class CustomizationTest {
         spots.filter{it.movable}.forEach{assertEquals(it,BoardGeometry.hit(spots,it.centre.x,it.centre.y))}
         spots.filter{!it.movable}.forEach{assertNull(BoardGeometry.hit(spots,it.centre.x,it.centre.y))}
     }
+    @Test fun keyboardSelectionCyclesOnlyThroughLegalPawns(){
+        val legal=listOf(3,1)
+        assertNull(BoardGeometry.keyboardToken(emptyList(),1))
+        assertEquals(1,BoardGeometry.keyboardToken(legal,null))
+        assertEquals(1,BoardGeometry.keyboardToken(legal,2))
+        assertEquals(3,BoardGeometry.keyboardToken(legal,1,1))
+        assertEquals(1,BoardGeometry.keyboardToken(legal,3,1))
+        assertEquals(3,BoardGeometry.keyboardToken(legal,1,-1))
+        assertEquals(2,BoardGeometry.keyboardToken(listOf(2),2,1))
+        assertEquals(3,BoardGeometry.keyboardToken(listOf(3),1))
+    }
     @Test fun permanentMilestonesAndHistoryRoundTrip(){
         val s=LudoSession(LudoSession.Snapshot(E.newGame(2,2)))
         s.commitRoll(6)

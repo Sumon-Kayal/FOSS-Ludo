@@ -9,6 +9,7 @@
 <p align="center">
   <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml?query=branch%3Amain"><img alt="Android build" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/regression.yml?query=branch%3Amain"><img alt="Regression tests" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/regression.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/codeql.yml?query=branch%3Amain"><img alt="CodeQL" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/codeql.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="GPL v3" src="https://img.shields.io/badge/license-GPLv3-blue.svg"></a>
   <img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-3DDC84">
   <img alt="Development (pre-alpha)" src="https://img.shields.io/badge/status-dev-orange">
@@ -33,7 +34,7 @@ The application is written in Kotlin with native Android views, editable SVG art
 - **Board and controls:** Four themes (Light, Dark, Wood and Felt) with setup previews, direct tap-to-move pawns, accessible board actions, animated token hops and legal halos, shared-square stack badges, legal destination and capture previews, optional sole-token auto-move; illustrated setup, skippable animated startup and victory effects.
 - **Local progress:** Up to eight local match slots (active plus seven archived), optional per-action countdowns, atomic match saves, resume, persistent achievements, dice-frequency statistics, winning streaks, the latest 50 completed matches, reusable named local profiles and cumulative personal, game-mode and opponent-difficulty records, fastest human victories, statistics reset and JSON progress export/import.
 - **Practice and results:** Seven interactive scripted exercises, corner-aligned player panels with countdown rings and token progress dots, detailed per-player result cards, wide-screen layout and optional result sharing through the Android share sheet.
-- **Accessibility:** Colour-independent token symbols, descriptive board accessibility actions, reduced motion and adjustable animation speed.
+- **Accessibility:** Colour-independent token symbols, descriptive board accessibility actions, keyboard/D-pad pawn selection (focus the board, use Left/Right to select a legal pawn, then Enter/Space/D-pad Center to move), reduced motion and adjustable animation speed.
 - **Languages:** English, Bengali and Hindi, selectable in the app (or through Android 13+ system per-app language settings).
 
 The game intentionally has no online, LAN or Bluetooth multiplayer. All gameplay and progress stay on the device; no account is required, and the application declares no network permissions.
@@ -43,7 +44,7 @@ The game intentionally has no online, LAN or Bluetooth multiplayer. All gameplay
 Development APKs are available from [GitHub Actions](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml?query=branch%3Amain).
 
 1. Open the latest successful **Android debug build** for `main`.
-2. Download the **FOSS-Ludo-debug** artifact (GitHub sign-in may be required). On builds that support manual ABI selection, the artifact includes an ABI suffix, such as `FOSS-Ludo-debug-universal`.
+2. Download the **FOSS-Ludo-debug-universal** artifact (GitHub sign-in may be required). Manual builds use `FOSS-Ludo-debug-<abi>`; older runs may use `FOSS-Ludo-debug`.
 3. Extract the archive to obtain `FOSS-Ludo.apk` and `SHA256SUMS`.
 4. Install the APK on Android 7.0 or later.
 
@@ -55,9 +56,11 @@ sha256sum -c SHA256SUMS
 
 > These APKs are debug-signed development builds, not stable production releases. Android may require permission to install apps from the selected file manager. CI artifacts expire after seven days.
 
+For a manual debug build, select the source branch and architecture in the Android debug build workflow. Choices are `universal` (default), `arm64-v8a`, `armeabi-v7a`, `x86` and `x86_64`. The filter applies to native libraries if present; Kotlin-only APKs remain ABI-neutral.
+
 ### Test releases
 
-Use the manual [Debug-signed test release workflow](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/test-release.yml) after it exists on the default branch. Select the source branch and enter a unique tag such as `test-0.1.0-01` (1–64 ASCII letters, digits, dots, underscores or hyphens after `test-`, starting with a letter or digit and satisfying Git ref-name rules). The workflow runs the static checks and JVM tests, assembles the debug APK, verifies its signature and publishes a GitHub prerelease containing `FOSS-Ludo.apk`, `SHA256SUMS` and `signing-info.txt`. GitHub supplies the corresponding source archives. No production signing credentials are required.
+Use the manual [Debug-signed test release workflow](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/test-release.yml) from GitHub Actions. Select the source branch and target ABI, then enter a unique tag such as `test-0.1.0-01` (1–64 ASCII letters, digits, dots, underscores or hyphens after `test-`, starting with a letter or digit and satisfying Git ref-name rules). The workflow runs the static checks and JVM tests, assembles the debug APK, verifies its signature and publishes a GitHub prerelease containing `FOSS-Ludo.apk`, `SHA256SUMS` and `signing-info.txt`. GitHub supplies the corresponding source archives. No production signing credentials are required.
 
 Debug keys generated on fresh CI runners may differ. If Android rejects an update because the certificates differ, **do not uninstall until you have a supported and verified progress migration method**. Update00 and older builds without progress export also disable Android backup; uninstalling those builds can permanently erase progress. Keep the installed app and seek a compatible signing key or another supported migration method. For builds with progress export, export and verify the backup before uninstalling, then import it after installation. Do not use these APKs for production distribution. See [test release instructions](docs/test-release.md).
 
@@ -87,7 +90,7 @@ On Windows, use:
 gradlew.bat :app:testDebugUnitTest :app:assembleDebug
 ```
 
-The local debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions packages it as `FOSS-Ludo.apk`.
+The local debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions packages it as `FOSS-Ludo.apk`. To request a specific native-library ABI locally, run `./gradlew -PtargetAbi=arm64-v8a :app:assembleDebug`; omit the property for a universal build.
 
 ## Testing
 
@@ -98,6 +101,8 @@ python3 .github/scripts/regression_bot.py static
 ./gradlew :app:testDebugUnitTest
 python3 .github/scripts/regression_bot.py report
 ```
+
+[CodeQL](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/codeql.yml) scans Java/Kotlin, Python and GitHub Actions on pushes, pull requests and manual runs.
 
 The renderer reuses geometry buffers, and countdown/progress presentation are separated from the activity; see [technical optimization](docs/technical-optimization.md). Automated tests do not replace physical-device, accessibility or performance testing. Dice range tests are not a statistical proof of uniformity.
 
