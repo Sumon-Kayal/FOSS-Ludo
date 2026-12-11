@@ -117,7 +117,7 @@ jobs:
 
           Automated JVM and static regression checks passed. Physical-device testing is still required.
           Android debug signing keys may differ between CI runs. If an update is rejected, do not uninstall until a supported progress migration method is verified. Update00 and older builds without progress export disable Android backup; uninstalling can permanently erase progress. Keep the installed app if no supported migration exists. For builds with progress export, export and verify a backup before uninstalling, then import it after installation.
-          Builds using the corrected application ID (com.sumon.fossludo) install separately from builds using the previous misspelled ID. Export and verify progress from the old app and import it into the new app before removing the old installation. App preferences are not included in progress backups.
+          Builds using the corrected application ID (com.sumon.fossludo) install separately from earlier development builds. Their old backups are intentionally unsupported; start fresh. Backups created by the corrected app include game progress and statistics, not app preferences. Export success requires exact read-back verification.
           Verify FOSS-Ludo.apk using SHA256SUMS; signing-info.txt records the APK certificate.
           EOF
           gh release create "$TAG" dist/FOSS-Ludo.apk dist/SHA256SUMS dist/signing-info.txt \

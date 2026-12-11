@@ -35,6 +35,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -143,6 +144,9 @@ class MainActivity:Activity(){
             ioFailed=transaction.pending!=null
             if(ioFailed)message=getString(R.string.save_error)
         }else loadMatch()
+        if(savedInstanceState?.getBoolean("backupInterrupted")==true){
+            Toast.makeText(this,R.string.progress_file_error,Toast.LENGTH_LONG).show()
+        }
         if((retained?.playing==true||savedInstanceState?.getBoolean("playing")==true)&&session!=null)showGame() else showHome()
         if(savedInstanceState==null&&retained==null&&!playing&&!ioFailed&&!loadFailed&&!reduced&&
             StartupIntro.animationsEnabled(this)){
@@ -171,7 +175,7 @@ class MainActivity:Activity(){
             loadFailed=true;message=getString(R.string.load_error)
         }
     }
-    override fun onSaveInstanceState(outState:Bundle){outState.putBoolean("playing",playing);outState.putString("timerKey",turnClock.key);outState.putLong("timerRemaining",turnClock.remaining());super.onSaveInstanceState(outState)}
+    override fun onSaveInstanceState(outState:Bundle){outState.putBoolean("playing",playing);outState.putBoolean("backupInterrupted",backupBusy);outState.putString("timerKey",turnClock.key);outState.putLong("timerRemaining",turnClock.remaining());super.onSaveInstanceState(outState)}
     override fun onResume(){super.onResume();resumed=true;registerShake();render();schedule()}
     override fun onPause(){intro?.dismiss();intro=null;resumed=false;sensors.unregisterListener(shakeListener);stopPresentation();audio.pause();super.onPause()}
     override fun onDestroy(){destroying=true;backupScope.cancel();intro?.dismiss();intro=null;handler.removeCallbacksAndMessages(null);dialog?.setOnDismissListener(null);dialog?.dismiss();audio.release();super.onDestroy()}
@@ -706,7 +710,10 @@ class MainActivity:Activity(){
                 if(exporting){
                     withContext(Dispatchers.IO){
                         val bytes=ProgressBackup.encode(checkNotNull(exportRecord))
+                        ensureActive()
                         checkNotNull(resolver.openOutputStream(uri,"wt")).use{it.write(bytes)}
+                        ensureActive()
+                        checkNotNull(resolver.openInputStream(uri)).use{ProgressBackup.verifyExport(it,bytes)}
                     }
                 }else{
                     val candidate=withContext(Dispatchers.IO){
@@ -723,11 +730,13 @@ class MainActivity:Activity(){
                     }
                     publish();loadFailed=false;message="";displayFace=session?.pending?:0
                 }
-                Toast.makeText(this@MainActivity,R.string.progress_done,Toast.LENGTH_SHORT).show()
+                if(!destroying&&!isDestroyed&&!isFinishing)
+                    Toast.makeText(this@MainActivity,R.string.progress_done,Toast.LENGTH_SHORT).show()
             }catch(e:CancellationException){
                 throw e
             }catch(_:Exception){
-                Toast.makeText(this@MainActivity,R.string.progress_file_error,Toast.LENGTH_LONG).show()
+                if(!destroying&&!isDestroyed&&!isFinishing)
+                    Toast.makeText(this@MainActivity,R.string.progress_file_error,Toast.LENGTH_LONG).show()
             }finally{
                 backupBusy=false
                 if(!destroying&&!isDestroyed&&!isFinishing)showHome()
@@ -813,5 +822,5 @@ class MainActivity:Activity(){
         showDialog(dialogBuilder().setTitle(file).setMessage(assets.open("licenses/"+file).bufferedReader().use{it.readText()}).setPositiveButton(getString(R.string.ok),null))
     }
     @Deprecated("Legacy back navigation for API 24 compatibility")
-    override fun onBackPressed(){if(backupBusy){super.onBackPressed();return};if(intro?.visible==true){intro?.dismiss();intro=null;return};if(ioFailed&&playing)showHome() else if(playing)pauseMenu() else super.onBackPressed()}
+    override fun onBackPressed(){if(backupBusy)return;if(intro?.visible==true){intro?.dismiss();intro=null;return};if(ioFailed&&playing)showHome() else if(playing)pauseMenu() else super.onBackPressed()}
 }

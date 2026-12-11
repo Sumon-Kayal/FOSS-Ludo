@@ -63,7 +63,7 @@ Use the manual [Debug-signed test release workflow](https://github.com/Sumon-Kay
 
 Debug keys generated on fresh CI runners may differ. If Android rejects an update because the certificates differ, **do not uninstall until you have a supported and verified progress migration method**. Update00 and older builds without progress export also disable Android backup; uninstalling those builds can permanently erase progress. Keep the installed app and seek a compatible signing key or another supported migration method. For builds with progress export, export and verify the backup before uninstalling, then import it after installation. Do not use these APKs for production distribution. See [test release instructions](docs/test-release.md).
 
-> The application ID changed in update05 from the previous misspelled ID to `com.sumon.fossludo`. Android treats these as separate apps; export and verify progress from the old app, then import it into the new app before removing the old installation. App preferences are not included in progress backups.
+> The application ID changed in update05 to `com.sumon.fossludo`. Android treats earlier development builds as separate apps, and their backups are intentionally unsupported. Start fresh in update05. Backups exported by the corrected application ID include game progress and statistics, not app preferences. Export success requires reading back the exact bytes written; if an operation is interrupted or the provider cannot verify the file, export again.
 
 ## Build from source
 

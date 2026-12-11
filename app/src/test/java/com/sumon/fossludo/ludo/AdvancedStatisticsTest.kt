@@ -61,6 +61,40 @@ class AdvancedStatisticsTest{
         assertFalse(tx.replace(record){false});assertNull(tx.committed)
         assertTrue(tx.retry{true});assertEquals(record,tx.committed)
     }
+    @Test fun verifiedBackupPreservesActiveRollAndAllArchiveSlots(){
+        val active=LudoSession(LudoSession.Snapshot(E.newGame(2,2),names=listOf("Alice","Bob"),matchId="active"))
+        active.commitRoll(6)
+        val archives=List(7){i->LudoSession.Snapshot(E.newGame(2,4),matchId="archive-$i")}
+        val record=MatchTransaction.Record(active.snapshot,LifetimeStats().record(completed()),archives)
+        val bytes=ProgressBackup.encode(record)
+        ProgressBackup.verifyExport(bytes.inputStream(),bytes)
+        val restored=ProgressBackup.read(bytes.inputStream())
+        assertEquals(record,restored)
+        assertEquals(6,restored.snapshot.pending)
+        assertEquals(7,restored.saved.size)
+        val tx=MatchTransaction()
+        assertTrue(tx.replace(restored){true})
+        assertEquals(record,tx.committed)
+    }
+    @Test fun exportVerificationRejectsTruncatedAlteredAndAppendedFiles(){
+        val record=MatchTransaction.Record(LudoSession.Snapshot(E.newGame(2,2)),LifetimeStats())
+        val bytes=ProgressBackup.encode(record)
+        val changed=bytes.copyOf().apply{this[0]=0}
+        for(bad in listOf(bytes.copyOf(bytes.size-1),changed,bytes+byteArrayOf(32),ByteArray(ProgressBackup.MAX_BYTES+1))){
+            assertTrue(runCatching{ProgressBackup.verifyExport(bad.inputStream(),bytes)}.isFailure)
+        }
+    }
+    @Test fun backupRejectsWrongApplicationVersionAndTrailingContent(){
+        val record=MatchTransaction.Record(LudoSession.Snapshot(E.newGame(2,2)),LifetimeStats())
+        val bytes=ProgressBackup.encode(record)
+        val text=bytes.toString(Charsets.UTF_8)
+        assertEquals("com.sumon.fossludo",JSONObject(text).getString("app"))
+        for(bad in listOf(JSONObject(text).put("app","com.example.other").toString(),
+            JSONObject(text).put("backupVersion",2).toString(),text+"{}",text+"\u0000")){
+            assertTrue(runCatching{ProgressBackup.read(bad.byteInputStream())}.isFailure)
+        }
+        assertEquals(record,ProgressBackup.read((text+"\n").byteInputStream()))
+    }
     @Test fun importedRollLimitNeverWraps(){
         val active=LudoSession.Snapshot(E.newGame(2,2).copy(rolls=Int.MAX_VALUE))
         val archived=active.copy(matchId="archived-limit")
