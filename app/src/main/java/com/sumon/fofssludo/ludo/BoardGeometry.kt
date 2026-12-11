@@ -30,7 +30,7 @@ object BoardGeometry {
         return Point(cell.x+.5f,cell.y+.5f)
     }
     /** Nearest visible token wins hit testing, even when it is not movable.
-     * Ambiguous exact ties and blank space are rejected. Buttons remain available.
+     * Ambiguous exact ties and blank space are rejected.
      */
     fun hit(spots:List<Spot>,x:Float,y:Float):Spot? {
         if(!x.isFinite()||!y.isFinite())return null
@@ -40,6 +40,21 @@ object BoardGeometry {
         if(candidates.size>1&&candidates[1].second-first.second<.025f)return null
         return first.first.takeIf{it.movable}
     }
+    /** Resolve keyboard selection using only currently legal pawn indices. */
+    fun keyboardToken(legal:List<Int>,selected:Int?,step:Int=0):Int? {
+        val choices=legal.distinct().sorted()
+        if(choices.isEmpty())return null
+        val index=choices.indexOf(selected)
+        if(index<0)return if(step<0)choices.last() else choices.first()
+        return choices[(index+step).mod(choices.size)]
+    }
+
+    /** Count shared-track stacks at their actual cell, not the fanned render positions. */
+    fun stackBadges(s:E.State):List<Pair<Point,Int>> =
+        s.positions.flatMapIndexed{seat,row->row.mapIndexedNotNull{k,p->
+            if(p in 0..E.LAST)point(s.colours[seat],k,p,s.tokenCount) else null
+        }}.groupingBy{it}.eachCount().filterValues{it>1}.map{it.key to it.value}
+
     fun spots(s:E.State,legal:List<Int>):List<Spot>{
         val all=s.positions.flatMapIndexed{seat,row->row.mapIndexed{k,p->
             Spot(seat,k,point(s.colours[seat],k,p,s.tokenCount),if(p==E.HOME).25f else .39f,

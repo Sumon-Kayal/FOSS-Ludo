@@ -19,7 +19,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-build-${{ github.workflow }}-${{ github.ref }}
+  # Manual requests are independent, even when they target the same branch.
+  group: android-build-${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: true
 jobs:
   build:

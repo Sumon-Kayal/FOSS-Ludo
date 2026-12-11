@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Picture
 import android.graphics.RectF
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import com.caverock.androidsvg.SVG
@@ -42,12 +43,14 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
     private val drawRect=RectF()
     private var blockadeCells=emptyList<Int>()
     private var lastLegal=emptyList<Int>()
+    private var keyboardSelection:Int?=null
     private var lastPreview=true
-    private val plainLabels=Array(4){(it+1).toString()}
     private val symbolLabels=Array(4){seat->Array(4){token->arrayOf("●","▲","■","◆")[seat]+(token+1)}}
     private var touch:BoardGeometry.Spot?=null
     private var touchX=0f
     private var touchY=0f
+    var animateHints=true
+    private var stackBadges:List<Pair<BoardGeometry.Point,Int>> = emptyList()
     var showSymbols=false
     var showPreview=true
     var animationScale=1f
@@ -75,7 +78,8 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
             val index=progress.toInt().coerceAtMost(path.size-2)
             val fraction=(progress-index).coerceIn(0f,1f)
             fun mix(p:BoardGeometry.Point,q:BoardGeometry.Point,f:Float)=BoardGeometry.Point(p.x+(q.x-p.x)*f,p.y+(q.y-p.y)*f)
-            val p=mix(path[index],path[index+1],fraction)
+            val flat=mix(path[index],path[index+1],fraction)
+            val p=if(elapsed<duration)flat.copy(y=flat.y-(kotlin.math.sin(Math.PI*fraction)*.14).toFloat()) else flat
             transient=initial.map{spot->
                 if(spot.seat==seat&&spot.token==token)spot.copy(centre=p,movable=false)
                 else if(captureTime>0&&elapsed>=duration&&move.captured.any{c->c.seat==spot.seat&&c.token==spot.token}){
@@ -92,16 +96,67 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
     }
     var onToken:((Int)->Unit)?=null
 
-    init { isClickable=true;contentDescription=context.getString(R.string.board_description) }
+    init { isClickable=true;isFocusable=true;contentDescription=context.getString(R.string.board_description) }
+    override fun onFocusChanged(gainFocus:Boolean,direction:Int,previouslyFocusedRect:android.graphics.Rect?){
+        super.onFocusChanged(gainFocus,direction,previouslyFocusedRect)
+        if(gainFocus)keyboardSelection=BoardGeometry.keyboardToken(lastLegal,keyboardSelection)
+        invalidate()
+    }
+    override fun onKeyDown(keyCode:Int,event:KeyEvent):Boolean{
+        if(animator==null&&lastLegal.isNotEmpty()){
+            when(keyCode){
+                KeyEvent.KEYCODE_DPAD_LEFT,KeyEvent.KEYCODE_DPAD_RIGHT->{
+                    keyboardSelection=BoardGeometry.keyboardToken(lastLegal,keyboardSelection,
+                        if(keyCode==KeyEvent.KEYCODE_DPAD_LEFT)-1 else 1)
+                    invalidate()
+                    return true
+                }
+                KeyEvent.KEYCODE_ENTER,KeyEvent.KEYCODE_NUMPAD_ENTER,KeyEvent.KEYCODE_SPACE,KeyEvent.KEYCODE_DPAD_CENTER->{
+                    val select=onToken?:return super.onKeyDown(keyCode,event)
+                    if(event.repeatCount==0)BoardGeometry.keyboardToken(lastLegal,keyboardSelection)?.let(select)
+                    return true
+                }
+            }
+        }
+        return super.onKeyDown(keyCode,event)
+    }
+    override fun onInitializeAccessibilityNodeInfo(info:android.view.accessibility.AccessibilityNodeInfo){
+        super.onInitializeAccessibilityNodeInfo(info)
+        val s=state
+        if(animator==null&&s!=null&&pendingFace in 1..6)for(k in lastLegal){
+            val move=E.play(s,k,pendingFace)?:continue
+            val outcome=when{
+                move.home->context.getString(R.string.token_home)
+                move.captured.isNotEmpty()->context.getString(R.string.capture_prefix)+move.captured.size+context.getString(R.string.capture_suffix)
+                else->context.getString(R.string.advance_steps,pendingFace)
+            }
+            val label=context.getString(R.string.token_prefix)+(k+1)+" • "+outcome
+            info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(0x01ff0000+k,label))
+        }
+    }
+    override fun performAccessibilityAction(action:Int,arguments:android.os.Bundle?):Boolean{
+        val k=action-0x01ff0000
+        if(k in 0..3){
+            if(animator!=null||k !in lastLegal)return false
+            val select=onToken?:return false
+            select(k);return true
+        }
+        return super.performAccessibilityAction(action,arguments)
+    }
     fun update(s:E.State?,legal:List<Int>,face:Int=0){
         touch=null
         if(state==s&&lastLegal==legal&&pendingFace==face&&lastPreview==showPreview){invalidate();return}
         if(state!=s)blockadeCells=s?.let{st->st.colours.indices.flatMap{E.blockades(st,it)}}?:emptyList()
+        val actionsChanged=lastLegal!=legal||(legal.isNotEmpty()&&(state!=s||pendingFace!=face))
+        if(state!=s)stackBadges=s?.let{BoardGeometry.stackBadges(it)}?:emptyList()
+        if(state!=s||pendingFace!=face)keyboardSelection=null
+        keyboardSelection=BoardGeometry.keyboardToken(legal,keyboardSelection)
         state=s;lastLegal=legal.toList();lastPreview=showPreview
         spots=s?.let{BoardGeometry.spots(it,legal)}?:emptyList();pendingFace=face
         destinations=if(s!=null&&showPreview&&face in 1..6)legal.mapNotNull{k->
             E.play(s,k,face)?.let{r->BoardGeometry.point(s.colours[s.turn],k,r.state.positions[s.turn][k],s.tokenCount) to r.captured.isNotEmpty()}
         }.distinct() else emptyList()
+        if(actionsChanged)sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
         invalidate()
     }
     override fun onDraw(canvas:Canvas){
@@ -137,29 +192,52 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
             if(capture){canvas.drawLine(px-unit*.2f,py-unit*.2f,px+unit*.2f,py+unit*.2f,paint);canvas.drawLine(px+unit*.2f,py-unit*.2f,px-unit*.2f,py+unit*.2f,paint)}
             paint.style=Paint.Style.FILL
         }
+        val pulse=animateHints&&animationScale>0f&&(android.os.Build.VERSION.SDK_INT<26||ValueAnimator.areAnimatorsEnabled())&&lastLegal.isNotEmpty()&&transient==null&&hasWindowFocus()
+        val halo=if(pulse)1.42f+(.14*kotlin.math.sin(android.os.SystemClock.uptimeMillis()/220.0)).toFloat() else 1.42f
         for(t in transient?:spots){
             val px=x+t.centre.x*unit;val py=y+t.centre.y*unit
             val r=t.radius*unit
             if(t.movable){
-                rings[s.colours[t.seat]]?.let{drawRect.set(px-r*1.42f,py-r*1.42f,px+r*1.42f,py+r*1.42f);canvas.drawPicture(it,drawRect)}
+                rings[s.colours[t.seat]]?.let{drawRect.set(px-r*halo,py-r*halo,px+r*halo,py+r*halo);canvas.drawPicture(it,drawRect)}
                 paint.color=0xFF172338.toInt();paint.style=Paint.Style.STROKE
                 paint.strokeWidth=unit*.075f;canvas.drawCircle(px,py,r*1.36f,paint)
                 paint.style=Paint.Style.FILL
             }
             val art=if(transient==null&&s.positions[t.seat][t.token]==E.HOME)finished else tokens
             drawRect.set(px-r,py-r,px+r,py+r);canvas.drawPicture(checkNotNull(art[s.colours[t.seat]]),drawRect)
-            // Label tokens independently of colour and match the selection buttons.
-            if((t.movable||showSymbols)&&r>=5f){
+            // Optional colour-independent markings; ordinary play uses direct touch.
+            if(showSymbols&&r>=5f){
                 paint.style=Paint.Style.FILL;paint.color=Color.WHITE
                 paint.textAlign=Paint.Align.CENTER;paint.textSize=r*.95f
                 paint.typeface=android.graphics.Typeface.DEFAULT_BOLD
                 paint.setShadowLayer(1.5f,0f,0f,Color.BLACK)
-                val marker=if(showSymbols)symbolLabels[s.colours[t.seat].ordinal][t.token] else plainLabels[t.token]
+                val marker=symbolLabels[s.colours[t.seat].ordinal][t.token]
                 canvas.drawText(marker,px,py-(paint.ascent()+paint.descent())/2,paint)
                 paint.clearShadowLayer()
             }
         }
+        if(isFocused&&transient==null){
+            spots.firstOrNull{it.movable&&it.token==keyboardSelection}?.let{t->
+                val px=x+t.centre.x*unit;val py=y+t.centre.y*unit
+                val radius=t.radius*unit*1.52f
+                paint.style=Paint.Style.STROKE
+                paint.color=Color.BLACK;paint.strokeWidth=unit*.13f
+                canvas.drawCircle(px,py,radius,paint)
+                paint.color=Color.WHITE;paint.strokeWidth=unit*.065f
+                canvas.drawCircle(px,py,radius,paint)
+                paint.style=Paint.Style.FILL
+            }
+        }
+        if(transient==null)for((point,count) in stackBadges){
+            val px=x+(point.x+.30f)*unit;val py=y+(point.y-.36f)*unit
+            paint.style=Paint.Style.FILL;paint.color=0xFF172338.toInt()
+            canvas.drawRoundRect(px-unit*.29f,py-unit*.19f,px+unit*.29f,py+unit*.19f,unit*.10f,unit*.10f,paint)
+            paint.color=Color.WHITE;paint.textSize=unit*.28f;paint.textAlign=Paint.Align.CENTER;paint.typeface=android.graphics.Typeface.DEFAULT_BOLD
+            canvas.drawText("×$count",px,py-(paint.ascent()+paint.descent())/2,paint)
+        }
+        if(pulse&&isShown)postInvalidateOnAnimation()
     }
+    override fun onWindowFocusChanged(hasWindowFocus:Boolean){super.onWindowFocusChanged(hasWindowFocus);invalidate()}
     private fun hit(x:Float,y:Float):BoardGeometry.Spot?{
         if(animator!=null||area.width()<=0||!area.contains(x,y))return null
         return BoardGeometry.hit(spots,(x-area.left)/area.width()*15,(y-area.top)/area.height()*15)
