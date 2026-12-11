@@ -6,6 +6,17 @@ on:
         description: 'New test tag (example: test-0.1.0-01)'
         required: true
         type: string
+      architecture:
+        description: 'Android target ABI (Kotlin-only APKs remain ABI-neutral)'
+        type: choice
+        required: true
+        default: universal
+        options:
+          - universal
+          - arm64-v8a
+          - armeabi-v7a
+          - x86
+          - x86_64
 permissions:
   contents: read
 defaults:
@@ -41,7 +52,9 @@ jobs:
         with:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
       - name: Build debug APK and run JVM tests
-        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+        env:
+          TARGET_ABI: ${{ inputs.architecture || 'universal' }}
+        run: ./gradlew --no-daemon "-PtargetAbi=$TARGET_ABI" :app:testDebugUnitTest :app:assembleDebug
       - name: Report regression results
         if: always()
         run: python3 .github/scripts/regression_bot.py report
@@ -54,7 +67,7 @@ jobs:
           sha256sum FOSS-Ludo.apk > SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: FOSS-Ludo-test-release
+          name: FOSS-Ludo-test-release-${{ inputs.architecture || 'universal' }}
           path: dist/
           if-no-files-found: error
           retention-days: 7
@@ -87,6 +100,7 @@ jobs:
       - name: Publish a new test prerelease
         env:
           GH_TOKEN: ${{ github.token }}
+          TARGET_ABI: ${{ inputs.architecture || 'universal' }}
           TAG: ${{ inputs.tag }}
         run: |
           [[ "$TAG" =~ ^test-[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]]
@@ -99,6 +113,7 @@ jobs:
           Debug-signed test build only. Not a stable or production release.
 
           Source commit: $GITHUB_SHA
+          Requested Android ABI: $TARGET_ABI (Kotlin-only APKs remain ABI-neutral).
 
           Automated JVM and static regression checks passed. Physical-device testing is still required.
           Android debug signing keys may differ between CI runs. If an update is rejected, do not uninstall until a supported progress migration method is verified. Update00 and older builds without progress export disable Android backup; uninstalling can permanently erase progress. Keep the installed app if no supported migration exists. For builds with progress export, export and verify a backup before uninstalling, then import it after installation.
