@@ -16,6 +16,37 @@ class CustomizationTest {
         val snap=LudoSession.Snapshot(st,seatLevels=listOf(E.Level.EASY,E.Level.HARD),autoMove=true)
         assertEquals(snap,LudoSave.decode(LudoSave.encode(snap)))
     }
+    @Test fun everyDistinctTwoPlayerColourPairWorksForLocalAndAI(){
+        for(first in E.Colour.entries)for(second in E.Colour.entries.filter{it!=first}){
+            for(variant in E.Variant.entries)for(tokens in listOf(2,4)){
+                val st=E.newGame(2,tokens,variant,colour=first,secondColour=second)
+                assertEquals(listOf(first,second),st.colours)
+                assertTrue(E.valid(st))
+                assertFalse(E.valid(st.copy(colours=listOf(first,first))))
+                for(bots in listOf(false,true)){
+                    val session=LudoSession(LudoSession.Snapshot(st,versusBots=bots))
+                    session.commitRoll(6)
+                    assertEquals((0 until tokens).toList(),session.legalMoves())
+                    session.move(tokens-1)
+                    assertTrue(E.valid(session.state))
+                    val next=LudoSession(LudoSession.Snapshot(st.copy(turn=1),versusBots=bots))
+                    next.commitRoll(6)
+                    if(bots)assertTrue(next.botMove() in next.legalMoves())
+                    val snapshot=next.snapshot
+                    assertEquals(snapshot,LudoSave.decode(LudoSave.encode(snapshot)))
+                }
+            }
+        }
+    }
+    @Test fun stackBadgesCountActualSharedCellsAndLeaveEveryPawnTouchable(){
+        val st=E.newGame(2,4,colour=E.Colour.RED,secondColour=E.Colour.GREEN)
+            .copy(positions=listOf(listOf(13,13,-1,-1),listOf(0,-1,-1,-1)))
+        val badges=BoardGeometry.stackBadges(st)
+        assertEquals(listOf(BoardGeometry.point(E.Colour.RED,0,13,4) to 3),badges)
+        val spots=BoardGeometry.spots(st,listOf(0,1))
+        spots.filter{it.movable}.forEach{assertEquals(it,BoardGeometry.hit(spots,it.centre.x,it.centre.y))}
+        spots.filter{!it.movable}.forEach{assertNull(BoardGeometry.hit(spots,it.centre.x,it.centre.y))}
+    }
     @Test fun permanentMilestonesAndHistoryRoundTrip(){
         val s=LudoSession(LudoSession.Snapshot(E.newGame(2,2)))
         s.commitRoll(6)
