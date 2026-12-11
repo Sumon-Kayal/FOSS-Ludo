@@ -95,7 +95,7 @@ The local debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Testing
 
-The Android debug build workflow runs static checks and JVM tests together with APK assembly, and uploads regression evidence. The repository includes JVM tests for game rules, AI play, save migration, interrupted writes, statistics, dice motion and gameplay regressions. The regression bot checks 180 simulated matches, 12,000 dice rolls for valid face range, SVG inventory and XML integrity, translation parity and offline permission policy.
+The Android debug build workflow runs static checks, JVM tests, Android Lint, Detekt reporting, focused Semgrep checks and Android 10 emulator instrumentation alongside APK assembly. It uploads regression and analysis evidence. Open pull requests normally take precedence over duplicate branch-push builds. The repository includes JVM tests for game rules, AI play, save migration, interrupted writes, statistics, dice motion and gameplay regressions. The regression bot checks 180 simulated matches, 12,000 dice rolls for valid face range, SVG inventory and XML integrity, translation parity and offline permission policy.
 
 ```sh
 python3 .github/scripts/regression_bot.py static
@@ -103,7 +103,7 @@ python3 .github/scripts/regression_bot.py static
 python3 .github/scripts/regression_bot.py report
 ```
 
-[CodeQL](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/codeql.yml) scans Java/Kotlin, Python and GitHub Actions on pushes to `main`, `Update*` and `update*` branches, pull requests targeting those branches, and manual runs. For other branches, run the workflow manually.
+[CodeQL](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/codeql.yml) scans Java/Kotlin, Python and GitHub Actions on pushes to `main`, `Update*` and `update*` branches, pull requests, and manual runs. For other branches, run the workflow manually.
 
 The renderer reuses geometry buffers, and countdown/progress presentation are separated from the activity; see [technical optimization](docs/technical-optimization.md). Automated tests do not replace physical-device, accessibility or performance testing. Dice range tests are not a statistical proof of uniformity.
 
@@ -118,6 +118,7 @@ app/src/main/java/com/sumon/fossludo/
 app/src/main/assets/  # Artwork, audio and license notices
 app/src/main/res/     # Android resources and translations
 app/src/test/         # JVM regression tests
+app/src/androidTest/  # Android runtime smoke and backup tests
 .github/workflows/    # Build and regression automation
 docs/                 # Technical documentation
 third-party/          # Attribution and source assets

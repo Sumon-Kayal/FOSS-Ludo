@@ -3,7 +3,6 @@ on:
   push:
     branches: [main, 'Update*', 'update*']
   pull_request:
-    branches: [main, 'Update*', 'update*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,7 +10,34 @@ concurrency:
   group: codeql-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run_checks: ${{ steps.plan.outputs.run_checks }}
+    steps:
+      - name: Avoid duplicate push builds when an open PR covers the branch
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          run_checks=true
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_NAME" != main ]]; then
+            if count=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+              -f state=open -f "head=$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" --jq length); then
+              if [[ "$count" =~ ^[0-9]+$ ]] && (( count > 0 )); then
+                run_checks=false
+              fi
+            fi
+          fi
+          echo "run_checks=$run_checks" >> "$GITHUB_OUTPUT"
   analyze:
+    needs: plan
+    if: needs.plan.outputs.run_checks == 'true'
     name: CodeQL (${{ matrix.language }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
