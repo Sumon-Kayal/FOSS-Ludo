@@ -24,12 +24,12 @@ The application is written in Kotlin with native Android views, editable SVG art
 
 ## Features
 
-- **Offline gameplay:** 2–4 local players, pass-and-play, computer opponents and mixed human/AI matches.
+- **Offline gameplay:** 2–4 local players, pass-and-play, computer opponents, optional complete rankings and four-seat 2-vs-2 teams.
 - **Customizable rules:** Chogan, FOSS Classic and FOSS Traditional presets; configurable blockades and bonus-roll rules, two- or four-token games, selectable starting colour and player names.
 - **Computer opponents:** Easy, medium and hard difficulty, configurable per AI seat.
 - **Dice:** Secure random outcomes, 3D presentation with simulated gravity, bounce, tray-wall collisions and friction; tap, swipe, hold-to-throw and optional shake/tilt controls. Motion affects presentation only, not the result.
 - **Board and controls:** Four themes (Light, Dark, Wood and Felt) with setup previews, animated tokens, legal destination and capture previews, optional sole-token auto-move; illustrated setup and victory effects.
-- **Local progress:** Atomic match saves, resume, persistent achievements, dice-frequency statistics, winning streaks and the latest 50 completed matches.
+- **Local progress:** Up to eight local match slots (active plus seven archived), optional per-action countdowns, atomic match saves, resume, persistent achievements, dice-frequency statistics, winning streaks and the latest 50 completed matches.
 - **Accessibility:** Colour-independent token symbols, descriptive move buttons, reduced motion and adjustable animation speed.
 - **Languages:** English, Bengali and Hindi.
 
@@ -124,7 +124,7 @@ third-party/          # Attribution and source assets
 
 ## Roadmap
 
-- Complete remaining offline modes, rankings, timers and multiple save slots.
+- Verify the new ranking, team, timer and multi-save modes on physical devices.
 - Improve player profiles, history and data management.
 - Polish accessibility, UI, animation and device performance.
 - Add original recorded sound effects.

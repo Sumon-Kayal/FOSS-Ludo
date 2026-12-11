@@ -135,4 +135,18 @@
     <string name="minutes">"minutes"</string>
     <string name="first_capture">"First capture"</string>
     <string name="licenses">Licenses</string>
+    <string name="game_mode">Game mode</string>
+    <string name="mode_classic">First winner</string>
+    <string name="mode_ranked">Full rankings</string>
+    <string name="mode_teams">2 vs 2 teams</string>
+    <string name="turn_timer">Action timer</string>
+    <string name="timer_off">Off</string>
+    <string name="time_left">Time left: %1$d s</string>
+    <string name="time_expired">Time expired — turn passed</string>
+    <string name="saved_games">Saved matches</string>
+    <string name="slots_full">Eight match slots are occupied. Delete an archived match first.</string>
+    <string name="delete_game">Delete match</string>
+    <string name="delete_game_confirm">Permanently delete this saved match?</string>
+    <string name="team_number">Team %1$d</string>
+    <string name="rank_number">%1$d. %2$s</string>
 </resources>

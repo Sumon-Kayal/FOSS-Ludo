@@ -12,8 +12,8 @@ data class LifetimeStats(val matches:Long=0,val humanWins:Long=0,val aiWins:Long
         if(s.pending!=0||s.state.rolls>0||rolls>0)milestones.add("first_roll")
         if(s.state.positions.any{LudoEngine.HOME in it}||matches>0)milestones.add("first_home")
         if(s.captures.any{it>0}||captures>0)milestones.add("first_capture")
-        if(s.state.winner<0||s.matchId==lastMatchId)return copy(unlocked=milestones)
-        val human=s.state.winner !in s.botSeats
+        if(s.state.winner<0||s.matchId==lastMatchId||history.any{it.id==s.matchId})return copy(unlocked=milestones)
+        val human=LudoEngine.winners(s.state).any{it !in s.botSeats}
         val r=s.state.rolls
         val captured=s.captures.sumOf{it.toLong()}
         val winner=s.names[s.state.winner]

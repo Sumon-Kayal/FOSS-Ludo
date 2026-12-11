@@ -16,7 +16,7 @@ class MatchStore(file:File){
         atomic.write(encode(record).toByteArray(Charsets.UTF_8))
     companion object {
         fun encode(r:MatchTransaction.Record):String=JSONObject().apply{
-            put("format",1);put("match",JSONObject(LudoSave.encode(r.snapshot)))
+            put("format",1);put("match",JSONObject(LudoSave.encode(r.snapshot)));put("saved",JSONArray(r.saved.map{JSONObject(LudoSave.encode(it))}))
             val s=r.stats
             put("matches",s.matches);put("humanWins",s.humanWins);put("aiWins",s.aiWins)
             put("rolls",s.rolls);put("captures",s.captures);put("bestRolls",s.bestRolls);put("lastMatchId",s.lastMatchId)
@@ -41,7 +41,9 @@ class MatchStore(file:File){
                 j.optInt("humanStreak"),j.optInt("bestHumanStreak"))
             require(stats.matches>=0&&stats.humanWins>=0&&stats.aiWins>=0&&stats.rolls>=0&&stats.captures>=0&&stats.bestRolls>=0)
             require(stats.faces.size==6&&stats.faces.all{it>=0}&&stats.humanStreak>=0&&stats.bestHumanStreak>=stats.humanStreak)
-            return MatchTransaction.Record(s,stats)
+            val saved=j.optJSONArray("saved")?.let{a->require(a.length()<=7);List(a.length()){checkNotNull(LudoSave.decode(a.getJSONObject(it).toString()))}}?:emptyList()
+            require(saved.all{it.state.winner<0&&it.matchId!=s.matchId}&&saved.map{it.matchId}.distinct().size==saved.size)
+            return MatchTransaction.Record(s,stats,saved)
         }
     }
 }

@@ -15,7 +15,8 @@ class LudoSession(initial: Snapshot) {
                         val faces:List<Int> = List(6){0},
                         val startedAt:Long=System.currentTimeMillis(),
                         val finishedAt:Long=0L,
-                        val autoMove:Boolean=false)
+                        val autoMove:Boolean=false,
+                        val timerSeconds:Int=0)
     var snapshot = initial
         private set
     init {
@@ -28,6 +29,7 @@ class LudoSession(initial: Snapshot) {
         require(initial.captures.size==n && initial.captures.all{it>=0})
         require(initial.seatLevels.size==n)
         require(initial.faces.size==6 && initial.faces.all{it>=0})
+        require(initial.timerSeconds in listOf(0,15,30,60))
         require(initial.startedAt>=0 && initial.finishedAt>=0)
         require(initial.matchId.isNotBlank() && initial.matchId.length<=64)
     }
@@ -44,6 +46,10 @@ class LudoSession(initial: Snapshot) {
     }
     fun dead(): E.Dead? = if(pending==0)null else E.dead(state,pending)
     fun legalMoves(): List<Int> = if(pending==0||dead()!=null)emptyList() else E.legalTokens(state,pending)
+    fun skipUnrolled(){
+        check(pending==0&&state.winner<0)
+        snapshot=snapshot.copy(state=E.skipUnrolled(state))
+    }
     fun pass() {
         check(pending!=0 && dead()!=null)
         snapshot=snapshot.copy(state=E.pass(state,pending),pending=0)

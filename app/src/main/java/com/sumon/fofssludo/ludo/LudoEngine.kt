@@ -26,6 +26,7 @@ object LudoEngine {
             }
         }
     }
+    enum class Mode { CLASSIC, RANKED, TEAMS }
     enum class Level { EASY, MEDIUM, HARD }
     enum class Dead { THREE_SIXES, NO_MOVE }
 
@@ -61,7 +62,9 @@ object LudoEngine {
         val winner: Int = -1,
         val rolls: Int = 0,
         val variant: Variant = Variant.CHOGAN,
-        val rules: HouseRules = HouseRules.preset(variant)
+        val rules: HouseRules = HouseRules.preset(variant),
+        val mode:Mode=Mode.CLASSIC,
+        val order:List<Int> = emptyList()
     )
     data class Captured(val seat: Int, val token: Int)
     data class Move(val state: State, val steps: List<Int>, val captured: List<Captured>,
@@ -69,11 +72,12 @@ object LudoEngine {
 
     fun newGame(players: Int, tokens: Int, variant: Variant = Variant.CHOGAN,
                 first: Int = 0, colour:Colour=Colour.RED,
-                rules:HouseRules=HouseRules.preset(variant)): State {
+                rules:HouseRules=HouseRules.preset(variant),mode:Mode=Mode.CLASSIC): State {
         require(players in 2..4 && tokens in listOf(2,4) && first in 0 until players)
+        require(mode!=Mode.TEAMS||players==4)
         val seats = if(players==2) listOf(colour,Colour.entries[(colour.ordinal+2)%4])
                     else List(players){Colour.entries[(colour.ordinal+it)%4]}
-        return State(seats,tokens,List(players){List(tokens){YARD}},first,variant=variant,rules=rules)
+        return State(seats,tokens,List(players){List(tokens){YARD}},first,variant=variant,rules=rules,mode=mode)
     }
 
     fun valid(s: State): Boolean {
@@ -83,7 +87,15 @@ object LudoEngine {
             s.sixes !in 0..2 || s.rolls < 0 || s.winner !in -1 until s.colours.size ||
             s.positions.any { row -> row.size != s.tokenCount || row.any { it !in YARD..HOME } }) return false
         val finished = s.positions.indices.filter { i -> s.positions[i].all { it == HOME } }
-        return if(s.winner == -1) finished.isEmpty() else finished == listOf(s.winner) && s.turn == s.winner
+        if(s.order.distinct()!=s.order||s.order.any{it !in s.colours.indices})return false
+        return when(s.mode){
+            Mode.CLASSIC->s.order.isEmpty()&&(if(s.winner<0)finished.isEmpty() else finished==listOf(s.winner)&&s.turn==s.winner)
+            Mode.RANKED->if(s.winner<0)s.order.toSet()==finished.toSet()&&finished.size<s.colours.size-1&&s.turn !in finished
+                else s.order.size==s.colours.size&&s.order.first()==s.winner&&s.order.dropLast(1).toSet()==finished.toSet()&&s.turn in finished
+            Mode.TEAMS->s.colours.size==4&&s.order.toSet()==finished.toSet()&&
+                if(s.winner<0)s.turn !in finished&&(0..1).none{team->listOf(team,team+2).all{it in finished}}
+                else s.winner in finished&&(s.winner+2)%4 in finished&&s.turn==s.winner
+        }
     }
 
     /** Same-colour stacks block opponents on ordinary shared-track cells.
@@ -96,9 +108,11 @@ object LudoEngine {
             .groupingBy { it }.eachCount().filterValues { it >= 2 }.keys
     }
 
+    fun allies(s:State,a:Int,b:Int)=a==b||(s.mode==Mode.TEAMS&&a%2==b%2)
+    fun winners(s:State):List<Int> = if(s.winner<0)emptyList() else if(s.mode==Mode.TEAMS)listOf(s.winner,(s.winner+2)%4).sorted() else listOf(s.winner)
     private fun blocked(s: State, seat: Int, from: Int, to: Int): Boolean {
         if(!s.rules.blockades) return false
-        val walls = s.positions.indices.filter { it != seat }
+        val walls = s.positions.indices.filter { !allies(s,seat,it) }
             .flatMap { blockades(s,it) }.toSet()
         val start = if(from == YARD) 0 else from + 1
         return (start..minOf(to,LAST)).any { square(s.colours[seat],it) in walls }
@@ -123,7 +137,13 @@ object LudoEngine {
         moves(s,roll).isEmpty() -> Dead.NO_MOVE
         else -> null
     }
-    private fun nextSeat(s: State) = (s.turn+1)%s.colours.size
+    private fun nextSeat(s: State,positions:List<List<Int>> = s.positions):Int =
+        (1..s.colours.size).map{(s.turn+it)%s.colours.size}.first{positions[it].any{p->p!=HOME}}
+    /** Timer forfeits an unrolled phase, never fabricating a dice result. */
+    fun skipUnrolled(s:State):State{
+        require(s.winner<0)
+        return s.copy(turn=nextSeat(s),sixes=0)
+    }
 
     fun pass(s: State,roll: Int): State {
         require(s.winner<0 && roll in 1..6 && dead(s,roll)!=null)
@@ -145,7 +165,7 @@ object LudoEngine {
         val captured=mutableListOf<Captured>()
         val sq=square(s.colours[me],to)
         if(sq>=0 && sq !in safe) {
-            for(seat in pos.indices) if(seat!=me) {
+            for(seat in pos.indices) if(!allies(s,me,seat)) {
                 for(t in 0 until s.tokenCount) if(square(s.colours[seat],pos[seat][t])==sq) {
                     pos[seat][t]=YARD
                     captured.add(Captured(seat,t))
@@ -153,17 +173,23 @@ object LudoEngine {
             }
         }
         val home=to==HOME
-        val winner=if(pos[me].all{it==HOME}) me else -1
-        val again=winner<0 && (roll==6 || (s.rules.captureBonus && captured.isNotEmpty()) || (s.rules.homeBonus && home))
-        val next=s.copy(positions=pos.map{it.toList()}, winner=winner,
-            turn=if(again||winner>=0) me else nextSeat(s),
+        val finished=pos[me].all{it==HOME}
+        var order=if(finished&&s.mode!=Mode.CLASSIC)s.order+me else s.order
+        val winner=when(s.mode){
+            Mode.CLASSIC->if(finished)me else -1
+            Mode.RANKED->if(order.size==pos.size-1){order=order+pos.indices.first{it !in order};order.first()}else -1
+            Mode.TEAMS->if(finished&&pos[(me+2)%4].all{it==HOME})me else -1
+        }
+        val again=winner<0&&!finished && (roll==6 || (s.rules.captureBonus && captured.isNotEmpty()) || (s.rules.homeBonus && home))
+        val next=s.copy(positions=pos.map{it.toList()}, winner=winner,order=order,
+            turn=if(again||winner>=0) me else nextSeat(s,pos),
             sixes=if(again&&roll==6) s.sixes+1 else 0,rolls=s.rolls+1)
         return Move(next,steps,captured.toList(),home,again)
     }
 
     fun threats(s: State,me: Int,sq: Int): Int {
         if(sq<0||sq in safe) return 0
-        return s.positions.indices.filter{it!=me}.sumOf{seat->
+        return s.positions.indices.filter{!allies(s,me,it)}.sumOf{seat->
             s.positions[seat].count{p->
                 val e=square(s.colours[seat],p)
                 val d=(sq-e+52)%52
@@ -188,14 +214,18 @@ object LudoEngine {
             if(r.again) v+=6
             // Expected loss on the next opposing turn, across all six hypothetical faces.
             // No future RNG is sampled or consulted.
-            if(r.state.winner<0 && r.state.turn!=me){
+            if(r.state.winner<0){
                 val next=r.state
-                val risk=(1..6).sumOf{face->
+                val friendly=allies(next,me,next.turn)
+                val expected=(1..6).sumOf{face->
                     moves(next,face).maxOfOrNull{token->
-                        play(next,token,face)?.captured?.count{it.seat==me}?:0
-                    }?:0
+                        val reply=checkNotNull(play(next,token,face))
+                        val victory=if(reply.state.winner>=0)100.0 else 0.0
+                        val captureValue=reply.captured.sumOf{if(allies(next,me,it.seat))50.0 else 18.0}
+                        victory+captureValue+(if(reply.home)20.0 else 0.0)+(if(reply.again)4.0 else 0.0)
+                    }?:0.0
                 }/6.0
-                v-=risk*50.0
+                v+=if(friendly)expected*.65 else -expected
             }
         } else if(sq in safe) v+=8
         return v

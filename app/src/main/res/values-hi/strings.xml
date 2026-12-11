@@ -135,4 +135,18 @@
     <string name="minutes">"मिनट"</string>
     <string name="first_capture">"पहली गोटी काटना"</string>
     <string name="licenses">लाइसेंस</string>
+    <string name="game_mode">खेल का प्रकार</string>
+    <string name="mode_classic">पहला विजेता</string>
+    <string name="mode_ranked">पूरी रैंकिंग</string>
+    <string name="mode_teams">2 बनाम 2 टीमें</string>
+    <string name="turn_timer">चाल का टाइमर</string>
+    <string name="timer_off">बंद</string>
+    <string name="time_left">शेष समय: %1$d सेकंड</string>
+    <string name="time_expired">समय समाप्त — बारी बदली</string>
+    <string name="saved_games">सहेजे गए मैच</string>
+    <string name="slots_full">आठ मैच स्लॉट भरे हैं। पहले एक संग्रहीत मैच हटाएँ।</string>
+    <string name="delete_game">मैच हटाएँ</string>
+    <string name="delete_game_confirm">यह सहेजा गया मैच स्थायी रूप से हटाएँ?</string>
+    <string name="team_number">टीम %1$d</string>
+    <string name="rank_number">%1$d. %2$s</string>
 </resources>

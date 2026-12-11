@@ -73,8 +73,8 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
     private fun orient(p:V):V {
         val half=(PI/2).toFloat()
         val base=when(target){2->ry(p,-half);5->ry(p,half);3->rx(p,half);4->rx(p,-half);6->ry(p,2*half);else->p}
-        val spin=motion.spin
-        return rz(ry(rx(base,spin-.18f),spin*1.42f+.22f),spin*.75f)
+        val q=motion.rotation.rotate(TrayPhysics.Vec(base.x,base.y,base.z))
+        return ry(rx(V(q.x,q.y,q.z),-.18f),.22f)
     }
     private fun pips(n:Int):List<Pair<Float,Float>>{
         val corners=listOf(-.48f to -.48f,.48f to -.48f,-.48f to .48f,.48f to .48f)
@@ -84,7 +84,7 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
         super.onDraw(c)
         if(width==0||height==0)return
         cache.picture("dice/tray.svg")?.let{c.drawPicture(it,RectF(0f,0f,width.toFloat(),height.toFloat()))}
-        val size=min(width,height)*.17f
+        val size=min(width,height)*.105f
         val cx=width/2f+motion.x*width
         val ground=height*.60f+motion.y*height
         val cy=ground-motion.z*height

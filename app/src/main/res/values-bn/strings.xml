@@ -135,4 +135,18 @@
     <string name="minutes">"মিনিট"</string>
     <string name="first_capture">"প্রথম গুটি কাটা"</string>
     <string name="licenses">লাইসেন্স</string>
+    <string name="game_mode">খেলার ধরন</string>
+    <string name="mode_classic">প্রথম বিজয়ী</string>
+    <string name="mode_ranked">সম্পূর্ণ স্থানক্রম</string>
+    <string name="mode_teams">২ বনাম ২ দল</string>
+    <string name="turn_timer">চালের সময়সীমা</string>
+    <string name="timer_off">বন্ধ</string>
+    <string name="time_left">বাকি সময়: %1$d সেকেন্ড</string>
+    <string name="time_expired">সময় শেষ — পালা বদলেছে</string>
+    <string name="saved_games">সংরক্ষিত খেলা</string>
+    <string name="slots_full">আটটি স্লট পূর্ণ। আগে একটি সংরক্ষিত খেলা মুছুন।</string>
+    <string name="delete_game">খেলা মুছুন</string>
+    <string name="delete_game_confirm">এই সংরক্ষিত খেলা স্থায়ীভাবে মুছবেন?</string>
+    <string name="team_number">দল %1$d</string>
+    <string name="rank_number">%1$d. %2$s</string>
 </resources>
