@@ -42,6 +42,7 @@ class MainActivity:Activity(){
     // Independent of gameplay Handler cancellation; closed when this activity is destroyed.
     private val backupScope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private var backupBusy=false
+    private var destroying=false
     private val dice=DiceEngine()
     private val random=SecureRandom()
     private val prefs by lazy{getSharedPreferences("ludo",MODE_PRIVATE)}
@@ -171,7 +172,7 @@ class MainActivity:Activity(){
     override fun onSaveInstanceState(outState:Bundle){outState.putBoolean("playing",playing);outState.putString("timerKey",turnClock.key);outState.putLong("timerRemaining",turnClock.remaining());super.onSaveInstanceState(outState)}
     override fun onResume(){super.onResume();resumed=true;registerShake();render();schedule()}
     override fun onPause(){intro?.dismiss();intro=null;resumed=false;sensors.unregisterListener(shakeListener);stopPresentation();audio.pause();super.onPause()}
-    override fun onDestroy(){backupScope.cancel();intro?.dismiss();intro=null;handler.removeCallbacksAndMessages(null);dialog?.setOnDismissListener(null);dialog?.dismiss();audio.release();super.onDestroy()}
+    override fun onDestroy(){destroying=true;backupScope.cancel();intro?.dismiss();intro=null;handler.removeCallbacksAndMessages(null);dialog?.setOnDismissListener(null);dialog?.dismiss();audio.release();super.onDestroy()}
     private fun stopPresentation(){
         freezeTimer();generation++;handler.removeCallbacksAndMessages(null);rolling=false;moving=false
         displayFace=session?.pending?.takeIf{it!=0}?:displayFace
@@ -692,7 +693,7 @@ class MainActivity:Activity(){
                 Toast.makeText(this@MainActivity,R.string.progress_file_error,Toast.LENGTH_LONG).show()
             }finally{
                 backupBusy=false
-                if(!isDestroyed&&!isFinishing)showHome()
+                if(!destroying&&!isDestroyed&&!isFinishing)showHome()
             }
         }
     }
