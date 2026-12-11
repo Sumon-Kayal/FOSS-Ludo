@@ -30,7 +30,7 @@ object LudoSave {
             j.getInt("winner"),j.getInt("rolls"),E.Variant.valueOf(j.getString("variant")))
         val basic=Snapshot(s,j.getInt("pending"),j.getBoolean("bots"),E.Level.valueOf(j.getString("level")))
         fun ints(key:String):List<Int>{val a=j.getJSONArray(key);return List(a.length()){a.getInt(it)}}
-        val result=if(version==1)basic else basic.copy(
+        val result=if(version==1)basic.copy(matchId=java.util.UUID.nameUUIDFromBytes(raw.toByteArray(Charsets.UTF_8)).toString()) else basic.copy(
             names=j.getJSONArray("names").let{a->List(a.length()){a.getString(it)}},
             botSeats=ints("botSeats").toSet(),seatRolls=ints("seatRolls"),
             captures=ints("captures"),matchId=j.getString("matchId"))

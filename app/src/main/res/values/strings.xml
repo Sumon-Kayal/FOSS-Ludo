@@ -113,4 +113,5 @@
     <string name="colour_green">"Green"</string>
     <string name="colour_yellow">"Yellow"</string>
     <string name="colour_blue">"Blue"</string>
+    <string name="load_error">Saved match could not be read. It has not been overwritten. Retry to recover it.</string>
 </resources>

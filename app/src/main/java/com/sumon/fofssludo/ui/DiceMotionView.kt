@@ -38,9 +38,10 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
         set(value){field=value;invalidate()}
     var onThrow:((Float)->Unit)?=null
     private var startX=0f;private var startY=0f
+    private var touchActive=false
     init{isClickable=true;isFocusable=true}
     fun showFace(face:Int){target=face.coerceIn(1,6);invalidate()}
-    fun stop(){val a=animator;animator=null;a?.cancel();fraction=1f;invalidate()}
+    fun stop(){touchActive=false;val a=animator;animator=null;a?.cancel();fraction=1f;invalidate()}
     fun rollTo(face:Int,force:Float,done:()->Unit){
         stop();target=face;strength=force.coerceIn(.6f,1.5f);fraction=0f
         val a=ValueAnimator.ofFloat(0f,1f).apply{
@@ -111,17 +112,19 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
         }
     }
     override fun onTouchEvent(e:MotionEvent):Boolean{
-        if(!isEnabled)return false
+        if(!isEnabled){touchActive=false;return false}
         when(e.actionMasked){
-            MotionEvent.ACTION_DOWN->{startX=e.x;startY=e.y;return true}
+            MotionEvent.ACTION_DOWN->{touchActive=true;startX=e.x;startY=e.y;return true}
+            MotionEvent.ACTION_POINTER_DOWN,MotionEvent.ACTION_CANCEL->{touchActive=false;return true}
             MotionEvent.ACTION_UP->{
+                if(!touchActive)return true
+                touchActive=false
                 val distance=hypot(e.x-startX,e.y-startY)
                 if(distance<12*resources.displayMetrics.density)performClick()
                 else onThrow?.invoke((.65f+distance/max(1,width)).coerceIn(.6f,1.5f))
                 return true
             }
-            MotionEvent.ACTION_CANCEL->return true
         };return true
     }
-    override fun performClick():Boolean{super.performClick();onThrow?.invoke(1f);return true}
+    override fun performClick():Boolean{if(!isEnabled)return false;super.performClick();onThrow?.invoke(1f);return true}
 }

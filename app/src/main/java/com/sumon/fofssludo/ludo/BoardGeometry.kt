@@ -4,6 +4,7 @@ import com.sumon.fofssludo.ludo.LudoEngine as E
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.PI
+import kotlin.math.hypot
 
 /** Adapted from Chogan's token placement; SVG board uses 15 logical cells. */
 object BoardGeometry {
@@ -27,6 +28,17 @@ object BoardGeometry {
         }
         val cell=checkNotNull(E.cell(c,p))
         return Point(cell.x+.5f,cell.y+.5f)
+    }
+    /** Nearest visible token wins hit testing, even when it is not movable.
+     * Ambiguous exact ties and blank space are rejected. Buttons remain available.
+     */
+    fun hit(spots:List<Spot>,x:Float,y:Float):Spot? {
+        if(!x.isFinite()||!y.isFinite())return null
+        val candidates=spots.map{it to hypot(it.centre.x-x,it.centre.y-y)}
+            .filter{(spot,d)->d<=spot.radius+.06f}.sortedBy{it.second}
+        val first=candidates.firstOrNull()?:return null
+        if(candidates.size>1&&candidates[1].second-first.second<.025f)return null
+        return first.first.takeIf{it.movable}
     }
     fun spots(s:E.State,legal:List<Int>):List<Spot>{
         val all=s.positions.flatMapIndexed{seat,row->row.mapIndexed{k,p->

@@ -113,4 +113,5 @@
     <string name="colour_green">"हरा"</string>
     <string name="colour_yellow">"पीला"</string>
     <string name="colour_blue">"नीला"</string>
+    <string name="load_error">सहेजा गया खेल पढ़ा नहीं जा सका। इसे बदला नहीं गया है। पुनर्प्राप्ति के लिए फिर प्रयास करें।</string>
 </resources>

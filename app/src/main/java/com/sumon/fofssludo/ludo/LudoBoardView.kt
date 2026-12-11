@@ -34,9 +34,12 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
     private var state:E.State?=null
     private var spots=emptyList<BoardGeometry.Spot>()
     private var area=RectF()
+    private var touch:BoardGeometry.Spot?=null
+    private var touchX=0f
+    private var touchY=0f
     private var animator:ValueAnimator?=null
     private var transient:List<BoardGeometry.Spot>?=null
-    fun cancelMotion(){val a=animator;animator=null;a?.cancel();transient=null;invalidate()}
+    fun cancelMotion(){touch=null;val a=animator;animator=null;a?.cancel();transient=null;invalidate()}
     fun animateMove(before:E.State,token:Int,move:E.Move,done:()->Unit){
         cancelMotion()
         update(before,emptyList())
@@ -75,7 +78,7 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
 
     init { isClickable=true;contentDescription=context.getString(R.string.board_description) }
     fun update(s:E.State?,legal:List<Int>){
-        state=s;spots=s?.let{BoardGeometry.spots(it,legal)}?:emptyList();invalidate()
+        touch=null;state=s;spots=s?.let{BoardGeometry.spots(it,legal)}?:emptyList();invalidate()
     }
     override fun onDraw(canvas:Canvas){
         super.onDraw(canvas)
@@ -118,18 +121,25 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
             }
         }
     }
+    private fun hit(x:Float,y:Float):BoardGeometry.Spot?{
+        if(animator!=null||area.width()<=0||!area.contains(x,y))return null
+        return BoardGeometry.hit(spots,(x-area.left)/area.width()*15,(y-area.top)/area.height()*15)
+    }
     override fun onTouchEvent(event:MotionEvent):Boolean{
-        if(animator!=null)return true
-        if(event.action==MotionEvent.ACTION_UP){
-            if(area.width()>0&&area.contains(event.x,event.y)){
-                val x=(event.x-area.left)/area.width()*15
-                val y=(event.y-area.top)/area.height()*15
-                val chosen=spots.filter{it.movable}.minByOrNull{hypot(it.centre.x-x,it.centre.y-y)}
-                if(chosen!=null && hypot(chosen.centre.x-x,chosen.centre.y-y)<=.8f){
-                    performClick();onToken?.invoke(chosen.token)
-                }
+        when(event.actionMasked){
+            MotionEvent.ACTION_DOWN->{touch=hit(event.x,event.y);touchX=event.x;touchY=event.y;return true}
+            MotionEvent.ACTION_POINTER_DOWN,MotionEvent.ACTION_CANCEL->{touch=null;return true}
+            MotionEvent.ACTION_MOVE->{
+                val slop=android.view.ViewConfiguration.get(context).scaledTouchSlop
+                if(hypot(event.x-touchX,event.y-touchY)>slop)touch=null
+                return true
             }
-            return true
+            MotionEvent.ACTION_UP->{
+                val initial=touch;touch=null
+                val selected=hit(event.x,event.y)
+                if(initial!=null&&initial==selected){performClick();onToken?.invoke(initial.token)}
+                return true
+            }
         }
         return true
     }

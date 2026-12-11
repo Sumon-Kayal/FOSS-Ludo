@@ -18,6 +18,8 @@ import com.sumon.fofssludo.ludo.LudoEngine as E
 import com.sumon.fofssludo.ludo.LudoSession
 import com.sumon.fofssludo.ludo.LudoSave
 import com.sumon.fofssludo.ludo.LifetimeStats
+import com.sumon.fofssludo.ludo.MatchStore
+import com.sumon.fofssludo.ludo.MatchTransaction
 import com.sumon.fofssludo.ui.*
 import java.security.SecureRandom
 import android.hardware.Sensor
@@ -36,6 +38,14 @@ class MainActivity:Activity(){
     private lateinit var audio:GameAudio
     private var session:LudoSession?=null
     private var lifetime=LifetimeStats()
+    private val store by lazy{MatchStore(java.io.File(filesDir,"match-state.json"))}
+    private var transaction=MatchTransaction()
+    private var loadFailed=false
+    private data class Retained(val transaction:MatchTransaction,val playing:Boolean)
+    @Suppress("DEPRECATION")
+    override fun onRetainNonConfigurationInstance():Any? =
+        if(transaction.pending!=null)Retained(transaction,playing) else null
+    private var generation=0L
     private var resumed=false
     private var rolling=false
     private var moving=false
@@ -87,20 +97,44 @@ class MainActivity:Activity(){
         theme=runCatching{GameTheme.valueOf(prefs.getString("theme","LIGHT")!!)}.getOrDefault(GameTheme.LIGHT)
         sound=prefs.getBoolean("sound",true);haptics=prefs.getBoolean("haptics",true);reduced=prefs.getBoolean("reduced",false);shake=prefs.getBoolean("shake",false)
         audio=GameAudio(this)
-        lifetime=LifetimeStats(prefs.getLong("stats_matches",0),prefs.getLong("stats_human",0),
-            prefs.getLong("stats_ai",0),prefs.getLong("stats_rolls",0),prefs.getLong("stats_captures",0),
-            prefs.getInt("stats_best",0),prefs.getString("stats_last","")?:"")
-        val raw=prefs.getString("match",null)
-        session=raw?.let{LudoSave.decode(it)}?.let{LudoSession(it)}
-        if(raw!=null&&session==null)message=getString(R.string.invalid_save)
-        if(savedInstanceState?.getBoolean("playing")==true&&session!=null)showGame() else showHome()
+        @Suppress("DEPRECATION")
+        val retained=lastNonConfigurationInstance as? Retained
+        if(retained!=null){
+            transaction=retained.transaction
+            transaction.committed?.let{session=LudoSession(it.snapshot);lifetime=it.stats}
+            ioFailed=transaction.pending!=null
+            if(ioFailed)message=getString(R.string.save_error)
+        }else loadMatch()
+        if((retained?.playing==true||savedInstanceState?.getBoolean("playing")==true)&&session!=null)showGame() else showHome()
+    }
+    private fun loadMatch(){
+        try{
+            val existing=store.read()
+            val initial=existing?:run{
+                val raw=prefs.getString("match",null)
+                if(raw==null)null else {
+                    val snapshot=checkNotNull(LudoSave.decode(raw))
+                    val stats=LifetimeStats(prefs.getLong("stats_matches",0),prefs.getLong("stats_human",0),
+                        prefs.getLong("stats_ai",0),prefs.getLong("stats_rolls",0),prefs.getLong("stats_captures",0),
+                        prefs.getInt("stats_best",0),prefs.getString("stats_last","")?:"")
+                    MatchTransaction.Record(snapshot,stats)
+                }
+            }
+            transaction=MatchTransaction(initial)
+            session=initial?.let{LudoSession(it.snapshot)}
+            lifetime=initial?.stats?:LifetimeStats()
+            loadFailed=false;ioFailed=false;message=""
+        }catch(e:Exception){
+            // Do not overwrite an unreadable save with a new match.
+            loadFailed=true;message=getString(R.string.load_error)
+        }
     }
     override fun onSaveInstanceState(outState:Bundle){outState.putBoolean("playing",playing);super.onSaveInstanceState(outState)}
     override fun onResume(){super.onResume();resumed=true;registerShake();render();schedule()}
     override fun onPause(){resumed=false;sensors.unregisterListener(shakeListener);stopPresentation();audio.pause();super.onPause()}
     override fun onDestroy(){handler.removeCallbacksAndMessages(null);dialog?.setOnDismissListener(null);dialog?.dismiss();audio.release();super.onDestroy()}
     private fun stopPresentation(){
-        handler.removeCallbacksAndMessages(null);rolling=false;moving=false
+        generation++;handler.removeCallbacksAndMessages(null);rolling=false;moving=false
         displayFace=session?.pending?.takeIf{it!=0}?:displayFace
         if(::board.isInitialized)board.cancelMotion()
         if(::die.isInitialized)die.stop()
@@ -163,6 +197,13 @@ class MainActivity:Activity(){
         c.addView(icon("branding/app_icon.svg",92,92))
         add(c,label(getString(R.string.app_name),32f).apply{gravity=Gravity.CENTER;setTypeface(null,android.graphics.Typeface.BOLD)})
         add(c,label(getString(R.string.tagline),14f,true).apply{gravity=Gravity.CENTER})
+        if(loadFailed||ioFailed){
+            add(c,label(message,15f,true))
+            add(c,button(getString(R.string.retry_save),true){
+                if(loadFailed){loadMatch();showHome()}else retryWrite()
+            })
+            return
+        }
         if(session!=null)add(c,button(if(session!!.state.winner>=0)getString(R.string.last_match) else getString(R.string.continue_game),true){showGame()})
         add(c,modeCard(getString(R.string.local_multi),getString(R.string.pass_play),"ui/illustrations/pass_and_play.svg"){confirmNew(false)})
         add(c,modeCard(getString(R.string.play_ai),getString(R.string.difficulty_summary),"ui/illustrations/computer_match.svg"){confirmNew(true)})
@@ -249,6 +290,7 @@ class MainActivity:Activity(){
         val line=title+"\n"+hint
         if(status.text.toString()!=line)status.text=line
         if(!moving)board.update(st,legal)
+        if(!rolling&&s.pending!=0)displayFace=s.pending
         roll.isEnabled=active&&!s.isBot&&s.pending==0
         roll.alpha=if(roll.isEnabled)1f else .55f
         roll.text=if(rolling)getString(R.string.rolling) else getString(R.string.roll_dice)
@@ -261,44 +303,58 @@ class MainActivity:Activity(){
         if(lastMoves!=moveKey){
             lastMoves=moveKey;moves.removeAllViews()
             for(k in legal)moves.addView(button(getString(R.string.token_prefix)+(k+1)){choose(k)},LinearLayout.LayoutParams(0,dp(48),1f).apply{setMargins(dp(2),0,dp(2),0)})
-            if(ioFailed)moves.addView(button(getString(R.string.retry_save),true){ioFailed=false;if(save())message="";render();schedule()},LinearLayout.LayoutParams(-1,dp(48)))
+            if(ioFailed)moves.addView(button(getString(R.string.retry_save),true){retryWrite()},LinearLayout.LayoutParams(-1,dp(48)))
         }
         moves.visibility=if(legal.isEmpty()&&!ioFailed)View.GONE else View.VISIBLE
     }
-    private fun save():Boolean{
-        val s=session?:return false
-        val next=lifetime.record(s.snapshot)
-        val ok=prefs.edit().putString("match",LudoSave.encode(s.snapshot))
-            .putLong("stats_matches",next.matches).putLong("stats_human",next.humanWins)
-            .putLong("stats_ai",next.aiWins).putLong("stats_rolls",next.rolls)
-            .putLong("stats_captures",next.captures).putInt("stats_best",next.bestRolls)
-            .putString("stats_last",next.lastMatchId).commit()
-        if(ok)lifetime=next
-        if(!ok){ioFailed=true;message=getString(R.string.save_error)}
+    private fun publish(){
+        val record=checkNotNull(transaction.committed)
+        session=LudoSession(record.snapshot)
+        lifetime=record.stats
+        ioFailed=false
+    }
+    private fun writeCandidate(candidate:LudoSession):Boolean{
+        val ok=transaction.submit(candidate.snapshot,lifetime){store.write(it)}
+        if(ok)publish() else {ioFailed=true;message=getString(R.string.save_error)}
         return ok
+    }
+    private fun retryWrite(){
+        if(!ioFailed)return
+        if(transaction.retry{store.write(it)}){
+            publish();message="";displayFace=session?.pending?:0
+            if(playing)showGame() else showHome()
+        }else{message=getString(R.string.save_error);if(playing)render() else showHome()}
     }
     private fun canAdvance()=playing&&resumed&&!modal&&!rolling&&!moving&&!ioFailed
     private fun schedule(){
         handler.removeCallbacksAndMessages(null)
         val s=session?:return
         if(!canAdvance()||s.state.winner>=0)return
+        val ticket=generation
         if(s.pending!=0){
             val dead=s.dead()
             if(dead!=null){
                 message=if(dead==E.Dead.THREE_SIXES)getString(R.string.three_sixes_lost) else getString(R.string.no_move)
-                render();handler.postDelayed({if(canAdvance()&&session===s){s.pass();if(save())message="";render();schedule()}},650)
-            }else if(s.isBot)handler.postDelayed({if(canAdvance()&&session===s)s.botMove()?.let{applyMove(it)}},420)
-        }else if(s.isBot)handler.postDelayed({if(canAdvance()&&session===s)throwDie()},650)
+                render();handler.postDelayed({if(canAdvance()&&session===s&&ticket==generation){
+                    val candidate=LudoSession(s.snapshot);candidate.pass()
+                    if(writeCandidate(candidate))message=""
+                    render();schedule()
+                }},650)
+            }else if(s.isBot)handler.postDelayed({if(canAdvance()&&session===s&&ticket==generation)s.botMove()?.let{applyMove(it)}},420)
+        }else if(s.isBot)handler.postDelayed({if(canAdvance()&&session===s&&ticket==generation)throwDie()},650)
     }
     private fun throwDie(force:Float=1f){
         val s=session?:return
         if(!canAdvance()||s.pending!=0||s.state.winner>=0)return
-        val value=dice.roll();s.commitRoll(value)
-        if(!save()){render();return}
+        val value=dice.roll()
+        val candidate=LudoSession(s.snapshot);candidate.commitRoll(value)
+        if(!writeCandidate(candidate)){render();return}
+        val committed=session
+        val ticket=generation
         rolling=true;message="";feedback("roll",true);render()
         fun finish(){displayFace=value;rolling=false;die.showFace(value);feedback("land",true);render();schedule()}
         if(reduced||(Build.VERSION.SDK_INT>=26&&!android.animation.ValueAnimator.areAnimatorsEnabled())){finish();return}
-        die.rollTo(value,force){if(playing&&resumed&&!modal&&session===s)finish()}
+        die.rollTo(value,force){if(playing&&resumed&&!modal&&session===committed&&ticket==generation)finish()}
     }
     private fun choose(k:Int){
         val s=session?:return
@@ -309,9 +365,12 @@ class MainActivity:Activity(){
         val s=session?:return
         if(!canAdvance()||s.pending==0||!E.canMove(s.state,k,s.pending))return
         val before=s.state
-        val r=s.move(k)
+        val candidate=LudoSession(s.snapshot)
+        val r=candidate.move(k)
         message=when{r.state.winner>=0->getString(R.string.all_home);r.captured.isNotEmpty()->getString(R.string.capture_prefix)+r.captured.size+getString(R.string.capture_suffix);r.home->getString(R.string.token_home);r.again->getString(R.string.roll_again);else->""}
-        if(!save()){render();return}
+        if(!writeCandidate(candidate)){render();return}
+        val committed=session
+        val ticket=generation
         fun done(){
             moving=false
             feedback(if(r.state.winner>=0)"win" else if(r.captured.isNotEmpty())"capture" else "step",true)
@@ -319,20 +378,23 @@ class MainActivity:Activity(){
         }
         if(reduced||(Build.VERSION.SDK_INT>=26&&!android.animation.ValueAnimator.areAnimatorsEnabled())){done();return}
         moving=true;render()
-        board.animateMove(before,k,r){if(playing&&resumed&&!modal&&session===s)done()}
+        board.animateMove(before,k,r){if(playing&&resumed&&!modal&&session===committed&&ticket==generation)done()}
     }
     private fun showDialog(builder:AlertDialog.Builder){
         stopPresentation();modal=true;render()
+        dialog?.setOnDismissListener(null);dialog?.dismiss()
         val d=builder.create();dialog=d
         d.setOnDismissListener{if(dialog===d){dialog=null;modal=false;render();schedule()}}
         d.show()
     }
     private fun pauseMenu(){
+        if(ioFailed)return
         showDialog(AlertDialog.Builder(this).setTitle(getString(R.string.paused)).setItems(arrayOf(getString(R.string.resume),getString(R.string.settings),getString(R.string.how_to_play),getString(R.string.restart),getString(R.string.home_keep))){_,which->
             when(which){1->showSettings();2->showRules();3->confirmNew(session?.snapshot?.versusBots==true);4->showHome()}
         }.setNegativeButton(getString(R.string.resume),null))
     }
     private fun confirmNew(bots:Boolean){
+        if(ioFailed||loadFailed)return
         if(session?.state?.winner==-1)showDialog(AlertDialog.Builder(this).setTitle(getString(R.string.replace_match)).setMessage(getString(R.string.replace_message)).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.continue_label)){_,_->setup(bots)})
         else setup(bots)
     }
@@ -368,9 +430,10 @@ class MainActivity:Activity(){
                 val n=selected(people)+2;val count=if(selected(pieces)==0)2 else 4
                 val v=E.Variant.entries[selected(rules)]
                 val ai=(1 until n).filter{botsBySeat[it-1].isChecked}.toSet()
-                session=LudoSession(LudoSession.Snapshot(E.newGame(n,count,v,if(v==E.Variant.CHOGAN)0 else random.nextInt(n)),versusBots=ai.isNotEmpty(),level=E.Level.entries[selected(difficulty)],
+                val candidate=LudoSession(LudoSession.Snapshot(E.newGame(n,count,v,if(v==E.Variant.CHOGAN)0 else random.nextInt(n)),versusBots=ai.isNotEmpty(),level=E.Level.entries[selected(difficulty)],
                     names=names.take(n).map{it.text.toString().trim()},botSeats=ai))
-                ioFailed=false;displayFace=0;message="";save();showGame()
+                if(writeCandidate(candidate)){displayFace=0;message="";showGame()}
+                else if(playing)render() else showHome()
             })
     }
     private fun showSettings(){
@@ -417,8 +480,8 @@ class MainActivity:Activity(){
         c.addView(icon("results/trophy.svg",112,112));c.addView(TextView(this).apply{text=playerName(s,s.state.winner)+getString(R.string.winner_rolls)+s.state.rolls;textSize=20f;gravity=Gravity.CENTER})
         showDialog(AlertDialog.Builder(this).setTitle(getString(R.string.match_complete)).setView(c).setPositiveButton(getString(R.string.rematch)){_,_->
             val old=s.snapshot;val st=old.state
-            session=LudoSession(LudoSession.Snapshot(E.newGame(st.colours.size,st.tokenCount,st.variant,if(st.variant==E.Variant.CHOGAN)0 else random.nextInt(st.colours.size)),versusBots=old.versusBots,level=old.level,names=old.names,botSeats=old.botSeats))
-            ioFailed=false;displayFace=0;message="";save();showGame()
+            val candidate=LudoSession(LudoSession.Snapshot(E.newGame(st.colours.size,st.tokenCount,st.variant,if(st.variant==E.Variant.CHOGAN)0 else random.nextInt(st.colours.size)),versusBots=old.versusBots,level=old.level,names=old.names,botSeats=old.botSeats))
+            if(writeCandidate(candidate)){displayFace=0;message="";showGame()}else render()
         }.setNegativeButton(getString(R.string.home)){_,_->showHome()}.setNeutralButton(getString(R.string.close),null))
     }
     private fun showAbout(){
@@ -428,5 +491,5 @@ class MainActivity:Activity(){
         showDialog(AlertDialog.Builder(this).setTitle(file).setMessage(assets.open("licenses/"+file).bufferedReader().use{it.readText()}).setPositiveButton(getString(R.string.ok),null))
     }
     @Deprecated("Legacy back navigation for API 24 compatibility")
-    override fun onBackPressed(){if(playing)pauseMenu() else super.onBackPressed()}
+    override fun onBackPressed(){if(ioFailed&&playing)showHome() else if(playing)pauseMenu() else super.onBackPressed()}
 }

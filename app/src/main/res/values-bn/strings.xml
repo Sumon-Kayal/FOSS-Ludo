@@ -113,4 +113,5 @@
     <string name="colour_green">"সবুজ"</string>
     <string name="colour_yellow">"হলুদ"</string>
     <string name="colour_blue">"নীল"</string>
+    <string name="load_error">সংরক্ষিত খেলা পড়া যায়নি। এটি বদলানো হয়নি। পুনরুদ্ধারের জন্য আবার চেষ্টা করুন।</string>
 </resources>
