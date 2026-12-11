@@ -7,7 +7,7 @@
 - The game renders the four boards, theme backgrounds, flat and finished tokens, player avatars, legal-move and capture previews, turn rings, blockade indicators, dice tray and shadow.
 - The home screen uses the app icon, local/AI match illustrations and saved-match artwork. The setup dialog displays the selected quick/full match illustration. Settings show the selected board artwork before saving.
 - Existing monochrome SVG icons are cached and tinted for native buttons and achievement rows, retaining native labels and touch targets.
-- The rules guide includes the gesture illustration and seven rule illustrations. The result dialog uses the trophy, winner medal and confetti; the brief confetti entrance respects reduced motion and system animation settings.
+- The rules guide includes the gesture illustration and seven rule illustrations; a separate interactive practice view uses real board artwork and rules. The result dialog uses the trophy, winner medal and confetti; the brief confetti entrance respects reduced motion and system animation settings.
 - Adaptive foreground/background and monochrome source artwork have native launcher resource equivalents (API 26+ and API 33+ respectively). Android 12+ uses the system splash screen with the launcher artwork. The legacy icon remains available on API 24–25.
 - All movement and hit coordinates remain controlled by the Kotlin rules and geometry, not by artwork.
 

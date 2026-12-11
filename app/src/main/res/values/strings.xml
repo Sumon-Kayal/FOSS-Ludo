@@ -149,4 +149,21 @@
     <string name="delete_game_confirm">Permanently delete this saved match?</string>
     <string name="team_number">Team %1$d</string>
     <string name="rank_number">%1$d. %2$s</string>
+    <string name="practice">Practice tutorial</string>
+    <string name="practice_notice">Guided exercises use scripted dice. They never change saved games or statistics.</string>
+    <string name="lesson_progress">Lesson %1$d of %2$d</string>
+    <string name="practice_roll">Reveal the practice roll.</string>
+    <string name="practice_correct">Correct! Continue to the next lesson.</string>
+    <string name="practice_complete">All practice lessons complete!</string>
+    <string name="practice_no_move">No move is legal. Pass the turn.</string>
+    <string name="practice_blockade">Two opposing tokens on an ordinary square block your path in Traditional rules.</string>
+    <string name="next_lesson">Next lesson</string>
+    <string name="retry_lesson">Retry lesson</string>
+    <string name="pass_turn">Pass turn</string>
+    <string name="app_language">App language</string>
+    <string name="system_language">System default</string>
+    <string name="share_result">Share result</string>
+    <string name="result_copied">Result copied</string>
+    <string name="match_duration">Duration: %1$d s</string>
+    <string name="place_number">Place %1$d</string>
 </resources>

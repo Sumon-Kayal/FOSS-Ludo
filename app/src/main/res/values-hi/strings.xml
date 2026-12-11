@@ -149,4 +149,21 @@
     <string name="delete_game_confirm">यह सहेजा गया मैच स्थायी रूप से हटाएँ?</string>
     <string name="team_number">टीम %1$d</string>
     <string name="rank_number">%1$d. %2$s</string>
+    <string name="practice">अभ्यास</string>
+    <string name="practice_notice">निर्देशित अभ्यास में तय पासे हैं। सहेजे गए मैच या आँकड़े नहीं बदलते।</string>
+    <string name="lesson_progress">पाठ %1$d / %2$d</string>
+    <string name="practice_roll">अभ्यास का पासा खोलें।</string>
+    <string name="practice_correct">सही! अगले पाठ पर जाएँ।</string>
+    <string name="practice_complete">सभी अभ्यास पूरे!</string>
+    <string name="practice_no_move">कोई वैध चाल नहीं है। बारी छोड़ें।</string>
+    <string name="practice_blockade">सामान्य खाने पर विरोधी की दो गोटियाँ पारंपरिक नियम में रास्ता रोकती हैं।</string>
+    <string name="next_lesson">अगला पाठ</string>
+    <string name="retry_lesson">फिर अभ्यास करें</string>
+    <string name="pass_turn">बारी छोड़ें</string>
+    <string name="app_language">ऐप की भाषा</string>
+    <string name="system_language">सिस्टम की भाषा</string>
+    <string name="share_result">परिणाम साझा करें</string>
+    <string name="result_copied">परिणाम कॉपी हुआ</string>
+    <string name="match_duration">अवधि: %1$d सेकंड</string>
+    <string name="place_number">स्थान %1$d</string>
 </resources>

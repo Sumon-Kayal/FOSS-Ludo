@@ -149,4 +149,21 @@
     <string name="delete_game_confirm">এই সংরক্ষিত খেলা স্থায়ীভাবে মুছবেন?</string>
     <string name="team_number">দল %1$d</string>
     <string name="rank_number">%1$d. %2$s</string>
+    <string name="practice">অনুশীলন</string>
+    <string name="practice_notice">নির্দেশিত অনুশীলনে নির্ধারিত পাশা ব্যবহার হয়। সংরক্ষিত খেলা বা পরিসংখ্যান বদলায় না।</string>
+    <string name="lesson_progress">পাঠ %1$d / %2$d</string>
+    <string name="practice_roll">অনুশীলনের পাশা ফেলুন।</string>
+    <string name="practice_correct">সঠিক! পরের পাঠে যান।</string>
+    <string name="practice_complete">সব অনুশীলন সম্পূর্ণ!</string>
+    <string name="practice_no_move">কোনো বৈধ চাল নেই। পালা ছেড়ে দিন।</string>
+    <string name="practice_blockade">সাধারণ ঘরে বিপক্ষের দুটি গুটি থাকলে ঐতিহ্যবাহী নিয়মে পথ আটকে যায়।</string>
+    <string name="next_lesson">পরের পাঠ</string>
+    <string name="retry_lesson">আবার অনুশীলন</string>
+    <string name="pass_turn">পালা ছাড়ুন</string>
+    <string name="app_language">অ্যাপের ভাষা</string>
+    <string name="system_language">সিস্টেমের ভাষা</string>
+    <string name="share_result">ফলাফল শেয়ার করুন</string>
+    <string name="result_copied">ফলাফল কপি হয়েছে</string>
+    <string name="match_duration">সময়কাল: %1$d সেকেন্ড</string>
+    <string name="place_number">স্থান %1$d</string>
 </resources>

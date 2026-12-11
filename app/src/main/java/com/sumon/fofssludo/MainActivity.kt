@@ -101,11 +101,15 @@ class MainActivity:Activity(){
     private lateinit var die:DiceMotionView
     private lateinit var moves:LinearLayout
     private lateinit var cards:LinearLayout
+    private lateinit var bottomCards:LinearLayout
     private lateinit var result:Button
     private var lastCards=""
     private var lastMoves=""
     private val colours=intArrayOf(0xFFDC393E.toInt(),0xFF24985B.toInt(),0xFFE8B523.toInt(),0xFF2876CB.toInt())
     private fun dp(n:Int)=(n*resources.displayMetrics.density+.5f).toInt()
+    override fun attachBaseContext(base:android.content.Context){
+        super.attachBaseContext(AppLanguage.wrap(base))
+    }
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         theme=runCatching{GameTheme.valueOf(prefs.getString("theme","LIGHT")!!)}.getOrDefault(GameTheme.LIGHT)
@@ -232,6 +236,7 @@ class MainActivity:Activity(){
         add(c,button(getString(R.string.achievements),art="trophy"){showAchievements()})
         add(c,button(getString(R.string.settings),art="settings"){showSettings()})
         add(c,button(getString(R.string.how_to_play),art="help"){showRules()})
+        add(c,button(getString(R.string.practice),art="dice"){showPractice()})
         add(c,button(getString(R.string.about),art="info"){showAbout()})
         if(message.isNotBlank())add(c,label(message,13f,true))
     }
@@ -246,34 +251,43 @@ class MainActivity:Activity(){
         if(session==null){showHome();return}
         stopPresentation();playing=true;registerShake();lastCards="";lastMoves=""
         val compact=resources.configuration.screenHeightDp<480 || resources.configuration.fontScale>1.3f||symbols
-        val landscape=resources.configuration.orientation==Configuration.ORIENTATION_LANDSCAPE
-        val c=screen(compact&&!landscape)
+        val config=resources.configuration
+        val landscape=config.orientation==Configuration.ORIENTATION_LANDSCAPE
+        val wide=config.screenWidthDp>=720&&config.screenHeightDp>=480
+        val split=landscape||wide
+        val c=screen(compact&&!split)
         header(c,getString(R.string.app_name),{pauseMenu()},getString(R.string.pause)){pauseMenu()}
-        val body=if(landscape)row() else column()
-        c.addView(body,if(compact&&!landscape)LinearLayout.LayoutParams(-1,-2) else LinearLayout.LayoutParams(-1,0,1f))
+        val body=if(split)row() else column()
+        c.addView(body,if(compact&&!split)LinearLayout.LayoutParams(-1,-2) else LinearLayout.LayoutParams(-1,0,1f))
         val controls=column()
-        cards=column()
+        cards=row();bottomCards=row()
         status=label("",15f).apply{gravity=Gravity.CENTER;accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE;setPadding(0,dp(3),0,dp(3))}
         timerLabel=label("",14f).apply{gravity=Gravity.CENTER;visibility=View.GONE;setCompoundDrawablesRelative(cache.icon("ui/icons/timer.svg",dp(18),theme.text),null,null,null);compoundDrawablePadding=dp(6)}
         board=LudoBoardView(this,theme).apply{onToken={choose(it)};showSymbols=symbols;showPreview=preview;animationScale=this@MainActivity.animationScale}
         val bar=row()
         die=DiceMotionView(this,cache).apply{dark=theme==GameTheme.DARK;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES;onThrow={if(roll.isEnabled)throwDie(it.force,it.dx,it.dy)};animationScale=this@MainActivity.animationScale}
-        bar.addView(die,LinearLayout.LayoutParams(dp(94),dp(76)))
+        bar.addView(die,LinearLayout.LayoutParams(dp(if(wide)140 else 94),dp(if(wide)112 else 76)))
         roll=button(getString(R.string.roll_dice),true,art="dice"){throwDie()}
         bar.addView(roll,LinearLayout.LayoutParams(0,dp(54),1f).apply{leftMargin=dp(8)})
         moves=row()
         result=button(getString(R.string.view_results),true,art="trophy"){showResults()}
-        if(landscape){
-            body.addView(board,LinearLayout.LayoutParams(0,-1,1.2f))
+        // Keep the actual red/green homes above the board and blue/yellow below.
+        // On wide windows the controls get their own scrollable column.
+        val table=column().apply{gravity=Gravity.CENTER_HORIZONTAL}
+        add(table,cards)
+        val fixedBoard=if(split&&compact)(config.screenWidthDp*.55f-24).toInt().coerceIn(160,620)
+            else if(!split&&compact)(config.screenWidthDp-24).coerceIn(160,680) else null
+        table.addView(board,if(fixedBoard!=null)LinearLayout.LayoutParams(-1,dp(fixedBoard)) else LinearLayout.LayoutParams(-1,0,1f))
+        add(table,bottomCards)
+        if(split){
+            val pane=if(compact)ScrollView(this).apply{isFillViewport=true;addView(table)} else table
+            body.addView(pane,LinearLayout.LayoutParams(0,-1,if(wide)1.65f else 1.2f))
             body.addView(ScrollView(this).apply{addView(controls)},LinearLayout.LayoutParams(0,-1,1f).apply{leftMargin=dp(10)})
-            add(controls,cards);add(controls,status);add(controls,timerLabel);add(controls,bar);add(controls,moves);add(controls,result)
         }else{
-            add(body,cards)
-            body.addView(board,if(compact)LinearLayout.LayoutParams(-1,dp((resources.configuration.screenWidthDp-24).coerceIn(160,560))) else LinearLayout.LayoutParams(-1,0,1f))
-            // Board remains fixed; only controls may scroll on unusually short displays.
-            add(controls,status);add(controls,timerLabel);add(controls,bar);add(controls,moves);add(controls,result)
+            body.addView(table,if(compact)LinearLayout.LayoutParams(-1,-2) else LinearLayout.LayoutParams(-1,0,1f))
             body.addView(controls,LinearLayout.LayoutParams(-1,-2))
         }
+        add(controls,status);add(controls,timerLabel);add(controls,bar);add(controls,moves);add(controls,result)
         displayFace=session?.pending?.takeIf{it!=0}?:displayFace
         render();schedule()
     }
@@ -291,22 +305,27 @@ class MainActivity:Activity(){
         val legal=if(active&&!s.isBot)s.legalMoves() else emptyList()
         val cardKey=st.turn.toString()+":"+st.winner+":"+st.positions+":"+theme
         if(lastCards!=cardKey){
-            lastCards=cardKey;cards.removeAllViews()
-            for(group in st.colours.indices.chunked(2)){
-                val line=row()
-                for(i in group){
-                    val col=colours[st.colours[i].ordinal]
-                    val card=row().apply{background=rounded(theme.surface,dp(12).toFloat(),if(i==st.turn)col else null);setPadding(dp(6),dp(4),dp(6),dp(4))}
-                    card.addView(icon("players/"+st.colours[i].name.lowercase(java.util.Locale.ROOT)+"_avatar.svg",32,32))
-                    val t=column()
-                    t.addView(label(playerName(s,i),14f).apply{setTypeface(null,android.graphics.Typeface.BOLD)})
-                    t.addView(label(st.positions[i].count{it==E.HOME}.toString()+"/"+st.tokenCount+getString(R.string.home_suffix)+if(i==st.turn&&st.winner<0)getString(R.string.turn_suffix) else "",12f,true))
-                    card.addView(t,LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(4)})
-                    line.addView(card,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(2),dp(2),dp(2),dp(2))})
+            lastCards=cardKey;cards.removeAllViews();bottomCards.removeAllViews()
+            fun corner(line:LinearLayout,colour:E.Colour){
+                val i=st.colours.indexOf(colour)
+                val params=LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(2),dp(2),dp(2),dp(2))}
+                if(i<0){line.addView(View(this),LinearLayout.LayoutParams(0,1,1f));return}
+                val col=colours[colour.ordinal]
+                val card=row().apply{
+                    background=rounded(theme.surface,dp(12).toFloat(),if(i==st.turn&&st.winner<0)col else null)
+                    setPadding(dp(6),dp(4),dp(6),dp(4))
                 }
-                if(group.size==1)line.addView(View(this),LinearLayout.LayoutParams(0,1,1f))
-                cards.addView(line)
+                val avatarSize=if(resources.configuration.fontScale>1.3f||resources.configuration.screenWidthDp<360)24 else 32
+                card.addView(icon("players/"+colour.name.lowercase(java.util.Locale.ROOT)+"_avatar.svg",avatarSize,avatarSize))
+                val t=column()
+                t.addView(label(playerName(s,i),14f).apply{setTypeface(null,android.graphics.Typeface.BOLD);maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;contentDescription=playerName(s,i)})
+                val place=if(st.mode==E.Mode.RANKED&&i in st.order)" • "+getString(R.string.place_number,st.order.indexOf(i)+1) else ""
+                t.addView(label(st.positions[i].count{it==E.HOME}.toString()+"/"+st.tokenCount+getString(R.string.home_suffix)+if(i==st.turn&&st.winner<0)getString(R.string.turn_suffix)+place else place,12f,true))
+                card.addView(t,LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(4)})
+                line.addView(card,params)
             }
+            corner(cards,E.Colour.RED);corner(cards,E.Colour.GREEN)
+            corner(bottomCards,E.Colour.BLUE);corner(bottomCards,E.Colour.YELLOW)
         }
         val title=if(st.winner>=0)E.winners(st).joinToString(" & "){playerName(s,it)}+getString(R.string.wins_suffix) else playerName(s,st.turn)+getString(R.string.turn_name_suffix)
         val hint=when{ioFailed->message;rolling->getString(R.string.rolling);moving->getString(R.string.moving);s.pending!=0&&s.dead()==null&&!s.isBot->getString(R.string.choose_token);message.isNotBlank()->message;s.isBot->getString(R.string.thinking);else->getString(R.string.roll_hint)}
@@ -461,6 +480,7 @@ class MainActivity:Activity(){
         val d=builder.create();dialog=d
         d.setOnDismissListener{if(dialog===d){dialog=null;modal=false;render();schedule()}}
         d.show()
+        d.window?.setBackgroundDrawable(android.graphics.drawable.InsetDrawable(rounded(theme.surface,dp(18).toFloat()),dp(12)))
     }
     private fun pauseMenu(){
         if(ioFailed)return
@@ -580,6 +600,13 @@ class MainActivity:Activity(){
         group.setOnCheckedChangeListener{g,id->
             (g.findViewById<RadioButton>(id)?.tag as? GameTheme)?.let{themeArt.asset=it.boardAsset()}
         }
+        fields.addView(TextView(ctx).apply{text=getString(R.string.app_language);textSize=16f})
+        val language=Spinner(ctx).apply{
+            adapter=ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,listOf(getString(R.string.system_language),"English","বাংলা","हिन्दी"))
+            setSelection(AppLanguage.tags.indexOf(AppLanguage.current(this@MainActivity)).coerceAtLeast(0))
+            contentDescription=getString(R.string.app_language)
+        }
+        fields.addView(language)
         val s=CheckBox(ctx).apply{text=getString(R.string.sound);isChecked=sound}
         val h=CheckBox(ctx).apply{text=getString(R.string.haptics);isChecked=haptics}
         val m=CheckBox(ctx).apply{text=getString(R.string.reduce_motion);isChecked=reduced}
@@ -597,7 +624,11 @@ class MainActivity:Activity(){
             theme=group.findViewById<RadioButton>(group.checkedRadioButtonId)?.tag as? GameTheme?:theme
             sound=s.isChecked;haptics=h.isChecked;reduced=m.isChecked;shake=sh.isChecked&&sh.isEnabled;tilt=ti.isChecked&&ti.isEnabled;symbols=sy.isChecked;preview=pr.isChecked;animationScale=listOf(.65f,1f,1.5f)[speed.selectedItemPosition]
             prefs.edit().putString("theme",theme.name).putBoolean("sound",sound).putBoolean("haptics",haptics).putBoolean("reduced",reduced).putBoolean("shake",shake).putBoolean("tilt",tilt).putBoolean("symbols",symbols).putBoolean("preview",preview).putFloat("animationScale",animationScale).apply()
-            if(playing)showGame() else showHome()
+            val chosen=AppLanguage.tags[language.selectedItemPosition]
+            if(chosen!=AppLanguage.current(this)){
+                stopPresentation()
+                AppLanguage.select(this,chosen)
+            }else if(playing)showGame() else showHome()
         })
     }
     private fun showRules(){
@@ -612,7 +643,15 @@ class MainActivity:Activity(){
         for((art,copy) in steps){
             val line=LinearLayout(ctx).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL};line.addView(icon("ui/illustrations/"+art+".svg",92,76));line.addView(TextView(ctx).apply{text=copy;textSize=14f},LinearLayout.LayoutParams(0,-2,1f));content.addView(line)
         }
-        showDialog(builder.setTitle(getString(R.string.how_to_play)).setView(ScrollView(ctx).apply{addView(content)}).setPositiveButton(getString(R.string.done),null))
+        showDialog(builder.setTitle(getString(R.string.how_to_play)).setView(ScrollView(ctx).apply{addView(content)}).setNeutralButton(R.string.practice){_,_->showPractice()}.setPositiveButton(getString(R.string.done),null))
+    }
+    private fun showPractice(){
+        if(ioFailed||loadFailed)return
+        // The practice controller owns a separate, ephemeral engine state.
+        // No MatchTransaction, DiceEngine, achievements or lifetime counters are used.
+        val builder=dialogBuilder()
+        val practice=PracticeView(builder.context,theme,symbols,preview)
+        showDialog(builder.setTitle(R.string.practice).setView(ScrollView(builder.context).apply{addView(practice)}).setPositiveButton(R.string.done,null))
     }
     private fun showStatistics(){
         val s=session
@@ -646,6 +685,26 @@ class MainActivity:Activity(){
         }
         showDialog(builder.setTitle(getString(R.string.achievements)).setView(ScrollView(ctx).apply{addView(list)}).setPositiveButton(getString(R.string.ok),null))
     }
+    private fun shareResult(s:LudoSession){
+        if(s.state.winner<0)return
+        val text=buildString{
+            appendLine(getString(R.string.app_name))
+            appendLine(getString(when(s.state.mode){E.Mode.CLASSIC->R.string.mode_classic;E.Mode.RANKED->R.string.mode_ranked;E.Mode.TEAMS->R.string.mode_teams}))
+            appendLine(E.winners(s.state).joinToString(" & "){playerName(s,it)}+getString(R.string.winner_rolls)+s.state.rolls)
+            if(s.state.mode==E.Mode.RANKED)s.state.order.forEachIndexed{i,seat->appendLine(getString(R.string.rank_number,i+1,playerName(s,seat)))}
+            if(s.snapshot.startedAt>0&&s.snapshot.finishedAt>=s.snapshot.startedAt)appendLine(getString(R.string.match_duration,(s.snapshot.finishedAt-s.snapshot.startedAt)/1000))
+            appendLine(getString(R.string.players)+": "+s.state.colours.size)
+        }.trim()
+        val intent=android.content.Intent(android.content.Intent.ACTION_SEND).apply{
+            type="text/plain";putExtra(android.content.Intent.EXTRA_TEXT,text)
+        }
+        try{startActivity(android.content.Intent.createChooser(intent,getString(R.string.share_result)))}
+        catch(_:android.content.ActivityNotFoundException){
+            val clipboard=getSystemService(android.content.ClipboardManager::class.java)
+            clipboard?.setPrimaryClip(android.content.ClipData.newPlainText(getString(R.string.share_result),text))
+            Toast.makeText(this,R.string.result_copied,Toast.LENGTH_SHORT).show()
+        }
+    }
     private fun showResults(){
         val builder=dialogBuilder()
         val ctx=builder.context
@@ -670,6 +729,7 @@ class MainActivity:Activity(){
             line.addView(TextView(ctx).apply{text=getString(R.string.rank_number,i+1,playerName(s,seat));textSize=16f},LinearLayout.LayoutParams(0,-2,1f))
             c.addView(line)
         }
+        c.addView(Button(ctx).apply{setText(R.string.share_result);isAllCaps=false;minHeight=dp(48);setOnClickListener{shareResult(s)}},LinearLayout.LayoutParams(-1,-2))
         showDialog(builder.setTitle(getString(R.string.match_complete)).setView(ScrollView(ctx).apply{addView(c)}).setPositiveButton(getString(R.string.rematch)){_,_->
             if(ioFailed||loadFailed||transaction.pending!=null||session!==s)return@setPositiveButton
             val old=s.snapshot;val st=old.state

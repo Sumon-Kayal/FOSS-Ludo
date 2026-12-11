@@ -12,6 +12,10 @@
     <style name="GameDialogDark" parent="android:style/Theme.Material.Dialog.Alert">
         <item name="android:colorAccent">#9AC4FF</item>
         <item name="android:colorBackground">#29384F</item>
+        <item name="android:colorForeground">#F8FAFF</item>
+        <item name="android:textColorPrimary">#F8FAFF</item>
+        <item name="android:textColorSecondary">#BDC9DB</item>
+        <item name="android:textColorHint">#BDC9DB</item>
     </style>
     <style name="GameDialogWood" parent="android:style/Theme.Material.Light.Dialog.Alert">
         <item name="android:colorAccent">#704625</item>

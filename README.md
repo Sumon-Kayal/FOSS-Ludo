@@ -30,8 +30,9 @@ The application is written in Kotlin with native Android views, editable SVG art
 - **Dice:** Secure random outcomes, 3D presentation with simulated gravity, bounce, tray-wall collisions and friction; tap, swipe, hold-to-throw and optional shake/tilt controls. Motion affects presentation only, not the result.
 - **Board and controls:** Four themes (Light, Dark, Wood and Felt) with setup previews, animated tokens, legal destination and capture previews, optional sole-token auto-move; illustrated setup and victory effects.
 - **Local progress:** Up to eight local match slots (active plus seven archived), optional per-action countdowns, atomic match saves, resume, persistent achievements, dice-frequency statistics, winning streaks and the latest 50 completed matches.
+- **Practice and results:** Seven interactive scripted exercises, corner-aligned player panels, wide-screen layout and optional result sharing through the Android share sheet.
 - **Accessibility:** Colour-independent token symbols, descriptive move buttons, reduced motion and adjustable animation speed.
-- **Languages:** English, Bengali and Hindi.
+- **Languages:** English, Bengali and Hindi, selectable in the app (or through Android 13+ system per-app language settings).
 
 The game intentionally has no online, LAN or Bluetooth multiplayer. All gameplay and progress stay on the device; no account is required, and the application declares no network permissions.
 
