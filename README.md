@@ -7,8 +7,8 @@
 <p align="center">A free, open-source, entirely offline Ludo game for Android, built with native Kotlin.</p>
 
 <p align="center">
-  <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml?query=branch%3AUpdate00"><img alt="Android build" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml/badge.svg?branch=Update00"></a>
-  <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/regression.yml?query=branch%3AUpdate00"><img alt="Regression tests" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/regression.yml/badge.svg?branch=Update00"></a>
+  <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml?query=branch%3Amain"><img alt="Android build" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/regression.yml?query=branch%3Amain"><img alt="Regression tests" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/regression.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="GPL v3" src="https://img.shields.io/badge/license-GPLv3-blue.svg"></a>
   <img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-3DDC84">
   <img alt="Development alpha" src="https://img.shields.io/badge/status-alpha-orange">
@@ -20,16 +20,16 @@ FOSS Ludo brings the traditional physical-board experience to Android without re
 
 The application is written in Kotlin with native Android views, editable SVG artwork and a software-rendered 3D die. It does not use a WebView or an embedded browser game.
 
-**Development status:** Alpha (`0.1.0-dev`). Debug builds and automated tests are available; production signing, physical-device verification and further feature development are pending.
+**Development status:** Alpha (`0.1.0-dev`). Debug builds and automated tests are available. The current distribution scope is debug-signed test prereleases only; production signing and F-Droid distribution are deferred. Physical-device verification is pending.
 
 ## Features
 
 - **Offline gameplay:** 2–4 local players, pass-and-play, computer opponents, optional complete rankings and four-seat 2-vs-2 teams.
-- **Customizable rules:** Chogan, FOSS Classic and FOSS Traditional presets; configurable blockades and bonus-roll rules, two- or four-token games, selectable starting colour and player names.
+- **Customizable rules:** Chogan, FOSS Classic and FOSS Traditional presets; configurable blockades and bonus-roll rules, two- or four-token games, selectable starting colour, player names and 12 built-in avatar choices with live previews.
 - **Computer opponents:** Easy, medium and hard difficulty, configurable per AI seat.
-- **Dice:** Secure random outcomes, 3D presentation with simulated gravity, bounce, tray-wall collisions and friction; tap, swipe, hold-to-throw and optional shake/tilt controls. Motion affects presentation only, not the result.
-- **Board and controls:** Four themes (Light, Dark, Wood and Felt) with setup previews, animated tokens, legal destination and capture previews, optional sole-token auto-move; illustrated setup and victory effects.
-- **Local progress:** Up to eight local match slots (active plus seven archived), optional per-action countdowns, atomic match saves, resume, persistent achievements, dice-frequency statistics, winning streaks and the latest 50 completed matches.
+- **Dice:** Secure random outcomes, 3D presentation with simulated gravity, bounce, tray-wall collisions and friction; tap, velocity-sensitive flick, hold-to-throw and optional directional shake/tilt controls; continuous previous-face startup, damped settling and floor-aligned shadows. Motion affects presentation only, not the result.
+- **Board and controls:** Four themes (Light, Dark, Wood and Felt) with setup previews, animated tokens, legal destination and capture previews, optional sole-token auto-move; illustrated setup, skippable animated startup and victory effects.
+- **Local progress:** Up to eight local match slots (active plus seven archived), optional per-action countdowns, atomic match saves, resume, persistent achievements, dice-frequency statistics, winning streaks, the latest 50 completed matches, reusable named local profiles and cumulative personal, game-mode and opponent-difficulty records, fastest human victories, statistics reset and JSON progress export/import.
 - **Practice and results:** Seven interactive scripted exercises, corner-aligned player panels, wide-screen layout and optional result sharing through the Android share sheet.
 - **Accessibility:** Colour-independent token symbols, descriptive move buttons, reduced motion and adjustable animation speed.
 - **Languages:** English, Bengali and Hindi, selectable in the app (or through Android 13+ system per-app language settings).
@@ -38,9 +38,9 @@ The game intentionally has no online, LAN or Bluetooth multiplayer. All gameplay
 
 ## Download
 
-Development APKs are available from [GitHub Actions](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml?query=branch%3AUpdate00).
+Development APKs are available from [GitHub Actions](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml?query=branch%3Amain).
 
-1. Open the latest successful **Android debug build** for `Update00`.
+1. Open the latest successful **Android debug build** for `main`.
 2. Download the **FOSS-Ludo-debug** artifact (GitHub sign-in may be required).
 3. Extract the archive to obtain `FOSS-Ludo.apk` and `SHA256SUMS`.
 4. Install the APK on Android 7.0 or later.
@@ -52,6 +52,12 @@ sha256sum -c SHA256SUMS
 ```
 
 > These APKs are debug-signed development builds, not stable production releases. Android may require permission to install apps from the selected file manager. CI artifacts expire after seven days.
+
+## Test releases
+
+Use the manual [Debug-signed test release workflow](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/test-release.yml) after it exists on the default branch. Select the source branch and enter a unique tag such as `test-0.1.0-01` (1–64 ASCII letters, digits, dots, underscores or hyphens after `test-`, starting with a letter or digit and satisfying Git ref-name rules). The workflow runs the static checks and JVM tests, assembles the debug APK, verifies its signature and publishes a GitHub prerelease containing `FOSS-Ludo.apk`, `SHA256SUMS` and `signing-info.txt`. GitHub supplies the corresponding source archives. No production signing credentials are required.
+
+Debug keys generated on fresh CI runners may differ. If Android rejects an update because the certificates differ, **do not uninstall until you have a supported and verified progress migration method**. Update00 and older builds without progress export also disable Android backup; uninstalling those builds can permanently erase progress. Keep the installed app and seek a compatible signing key or another supported migration method. For builds with progress export, export and verify the backup before uninstalling, then import it after installation. Do not use these APKs for production distribution. See [test release instructions](docs/test-release.md).
 
 ## Build from source
 
@@ -68,7 +74,7 @@ sha256sum -c SHA256SUMS
 Install Android Studio or configure the Android SDK, JDK and `ANDROID_HOME` locally. No separately installed Gradle is required.
 
 ```sh
-git clone --branch Update00 https://github.com/Sumon-Kayal/FOSS-Ludo.git
+git clone --branch main https://github.com/Sumon-Kayal/FOSS-Ludo.git
 cd FOSS-Ludo
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
@@ -91,7 +97,7 @@ python3 .github/scripts/regression_bot.py static
 python3 .github/scripts/regression_bot.py report
 ```
 
-Automated tests do not replace physical-device, accessibility or performance testing. Dice range tests are not a statistical proof of uniformity.
+The renderer reuses geometry buffers, and countdown/progress presentation are separated from the activity; see [technical optimization](docs/technical-optimization.md). Automated tests do not replace physical-device, accessibility or performance testing. Dice range tests are not a statistical proof of uniformity.
 
 ## Project structure
 
@@ -126,10 +132,10 @@ third-party/          # Attribution and source assets
 ## Roadmap
 
 - Verify the new ranking, team, timer and multi-save modes on physical devices.
-- Improve player profiles, history and data management.
+- Verify player profiles, history, reset and backup/restore on physical devices.
 - Polish accessibility, UI, animation and device performance.
 - Add original recorded sound effects.
-- Prepare signed releases and distribution metadata.
+- Validate debug-signed test prereleases, instrumentation coverage, lint, dependency notices and device compatibility. Production signing and F-Droid packaging are out of scope for this phase.
 
 Network multiplayer is outside the project scope.
 

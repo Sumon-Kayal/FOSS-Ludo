@@ -16,13 +16,15 @@ class LudoSession(initial: Snapshot) {
                         val startedAt:Long=System.currentTimeMillis(),
                         val finishedAt:Long=0L,
                         val autoMove:Boolean=false,
-                        val timerSeconds:Int=0)
+                        val timerSeconds:Int=0,
+                        val avatars:List<PlayerAvatar> = state.colours.map{PlayerAvatar.AUTO})
     var snapshot = initial
         private set
     init {
         require(E.valid(initial.state) && initial.pending in 0..6)
         require(initial.state.winner<0 || initial.pending==0)
         val n=initial.state.colours.size
+        require(initial.avatars.size==n)
         require(initial.names.size==n && initial.names.all{it.length<=40})
         require(initial.botSeats.all{it in 1 until n})
         require(initial.seatRolls.size==n && initial.seatRolls.all{it>=0})

@@ -1,0 +1,109 @@
+name: Debug-signed test release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'New test tag (example: test-0.1.0-01)'
+        required: true
+        type: string
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+concurrency:
+  group: test-release-${{ inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  build:
+    name: Build and verify debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Validate test tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^test-[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]]
+          git check-ref-format "refs/tags/$TAG"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check offline policy, SVGs and translations
+        run: python3 .github/scripts/regression_bot.py static
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - name: Build debug APK and run JVM tests
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - name: Report regression results
+        if: always()
+        run: python3 .github/scripts/regression_bot.py report
+      - name: Verify APK signature and prepare release assets
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/FOSS-Ludo.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/FOSS-Ludo.apk | tee dist/signing-info.txt
+          cd dist
+          sha256sum FOSS-Ludo.apk > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: FOSS-Ludo-test-release
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: test-release-reports
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 14
+  publish:
+    name: Publish verified test prerelease
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # Create the new test tag and publish its verified release assets only.
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: FOSS-Ludo-test-release
+          path: dist
+      - name: Verify checksum
+        working-directory: dist
+        run: sha256sum -c SHA256SUMS
+      - name: Publish a new test prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^test-[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]]
+          git check-ref-format "refs/tags/$TAG"
+          # Creating the ref atomically refuses an existing tag, so an
+          # existing release cannot be overwritten or point at a different build.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA"
+          cat > notes.md <<EOF
+          Debug-signed test build only. Not a stable or production release.
+
+          Source commit: $GITHUB_SHA
+
+          Automated JVM and static regression checks passed. Physical-device testing is still required.
+          Android debug signing keys may differ between CI runs. If an update is rejected, do not uninstall until a supported progress migration method is verified. Update00 and older builds without progress export disable Android backup; uninstalling can permanently erase progress. Keep the installed app if no supported migration exists. For builds with progress export, export and verify a backup before uninstalling, then import it after installation.
+          Verify FOSS-Ludo.apk using SHA256SUMS; signing-info.txt records the APK certificate.
+          EOF
+          gh release create "$TAG" dist/FOSS-Ludo.apk dist/SHA256SUMS dist/signing-info.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \
+            --title "FOSS Ludo $TAG (debug test)" --notes-file notes.md

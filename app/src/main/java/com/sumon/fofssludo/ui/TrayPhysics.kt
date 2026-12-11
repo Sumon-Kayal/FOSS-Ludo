@@ -14,6 +14,7 @@ object TrayPhysics {
         fun length()=sqrt(dot(this))
     }
     data class Rotation(val w:Float=1f,val x:Float=0f,val y:Float=0f,val z:Float=0f){
+        fun inverse()=Rotation(w,-x,-y,-z) // unit quaternions
         fun norm():Rotation{val n=sqrt(w*w+x*x+y*y+z*z).coerceAtLeast(.000001f);return Rotation(w/n,x/n,y/n,z/n)}
         operator fun times(b:Rotation)=Rotation(w*b.w-x*b.x-y*b.y-z*b.z,w*b.x+x*b.w+y*b.z-z*b.y,w*b.y-x*b.z+y*b.w+z*b.x,w*b.z+x*b.y-y*b.x+z*b.w)
         fun rotate(v:Vec):Vec{val u=Vec(x,y,z);val t=u.cross(v)*2f;return v+t*w+u.cross(t)}
@@ -30,29 +31,55 @@ object TrayPhysics {
     }
     data class Sample(val x:Float,val y:Float,val z:Float,val spin:Float,val rotation:Rotation=Rotation())
     data class Throw(val force:Float=1f,val dx:Float=.7f,val dy:Float=-.35f)
-    private const val H=.10f
+    const val HALF_EDGE=.10f
+    private const val H=HALF_EDGE
     private const val INV_I=150f // unit mass, cube inertia = 2/3 * half-edge squared
     private val corners=buildList{for(x in listOf(-H,H))for(y in listOf(-H,H))for(z in listOf(-H,H))add(Vec(x,y,z))}
     private data class Plane(val normal:Vec,val offset:Float)
     private val planes=listOf(Plane(Vec(0f,0f,1f),0f),Plane(Vec(1f,0f,0f),-.38f),Plane(Vec(-1f,0f,0f),-.38f),Plane(Vec(0f,1f,0f),-.22f),Plane(Vec(0f,-1f,0f),-.22f))
-    fun trajectory(input:Throw,tiltX:Float=0f,tiltY:Float=0f):List<Sample>{
-        val force=input.force.coerceIn(.6f,1.5f)
-        val len=hypot(input.dx,input.dy).coerceAtLeast(.001f)
-        val dx=input.dx/len;val dy=input.dy/len
-        var pos=Vec(0f,0f,H);var vel=Vec(dx*force*1.9f,dy*force*1.3f,force*1.25f)
+    /** Same canonical target orientation used by DiceProjection. */
+    fun faceOrientation(face:Int):Rotation{
+        val h=sqrt(.5f)
+        return when(face){
+            2->Rotation(h,0f,-h,0f);5->Rotation(h,0f,h,0f)
+            3->Rotation(h,h,0f,0f);4->Rotation(h,-h,0f,0f)
+            6->Rotation(0f,0f,1f,0f);else->Rotation()
+        }
+    }
+    fun relativeStart(previous:Int,target:Int):Rotation=
+        (faceOrientation(previous)*faceOrientation(target).inverse()).norm()
+
+    /** Distance from cube centre to lowest vertex along world vertical. */
+    private fun support(q:Rotation):Float{
+        val vertical=q.inverse().rotate(Vec(0f,0f,1f))
+        return H*(abs(vertical.x)+abs(vertical.y)+abs(vertical.z))
+    }
+    private fun finite(v:Float,fallback:Float=0f)=if(v.isFinite())v else fallback
+    fun trajectory(input:Throw,tiltX:Float=0f,tiltY:Float=0f,
+                   initial:Rotation=Rotation()):List<Sample>{
+        val force=finite(input.force,1f).coerceIn(.6f,1.5f)
+        val rawX=finite(input.dx,.7f).coerceIn(-1e6f,1e6f)
+        val rawY=finite(input.dy,-.35f).coerceIn(-1e6f,1e6f)
+        val len=hypot(rawX,rawY)
+        val dx=if(len<.001f).8944272f else rawX/len
+        val dy=if(len<.001f)-.4472136f else rawY/len
+        var q=initial.norm()
+        var pos=Vec(0f,0f,support(q));var vel=Vec(dx*force*1.9f,dy*force*1.3f,force*1.25f)
         var omega=Vec(-dy*force*13f,dx*force*15f,force*7f)
-        var q=Rotation()
         val dt=1f/120f
         val frames=ArrayList<Sample>(181)
-        repeat(181){
-            frames.add(Sample(pos.x.coerceIn(-.28f,.28f),pos.y.coerceIn(-.12f,.12f),(pos.z-H).coerceIn(0f,.25f),omega.length(),q))
-            vel+=Vec(tiltX.coerceIn(-1f,1f)*.28f,tiltY.coerceIn(-1f,1f)*.28f,-8f)*dt
+        val gravity=Vec(finite(tiltX).coerceIn(-1f,1f)*.28f,finite(tiltY).coerceIn(-1f,1f)*.28f,-8f)
+        repeat(133){
+            // z is clearance above the floor, not height of a fixed cube centre.
+            frames.add(Sample(pos.x.coerceIn(-.28f,.28f),pos.y.coerceIn(-.12f,.12f),(pos.z-support(q)).coerceIn(0f,.25f),omega.length(),q))
+            vel+=gravity*dt
             pos+=vel*dt;q=q.step(omega,dt)
             // Resolve vertex/plane penetration and contact impulses with angular
             // response. Tangential friction is bounded by the normal impulse.
             repeat(4){for(plane in planes){
                 val n=plane.normal
-                val r=corners.map{q.rotate(it)}.minBy{it.dot(n)}
+                var r=q.rotate(corners[0]);var lowest=r.dot(n)
+                for(i in 1 until corners.size){val candidate=q.rotate(corners[i]);val depth=candidate.dot(n);if(depth<lowest){r=candidate;lowest=depth}}
                 val depth=plane.offset-(pos+r).dot(n)
                 if(depth>0f){
                     pos+=n*depth
@@ -75,13 +102,15 @@ object TrayPhysics {
             }}
             vel=vel*.996f;omega=omega*.991f
         }
-        // The final quarter is deliberately outcome-constrained. The caller
-        // orients the committed face separately; this relative quaternion
-        // approaches identity without a discontinuous Euler-angle snap.
-        return frames.mapIndexed{i,f->
-            val t=((i-132)/48f).coerceIn(0f,1f);val smooth=t*t*(3f-2f*t);val remain=1f-smooth
-            Sample(f.x*remain,f.y*remain,f.z*remain,f.spin*remain,f.rotation.blend(Rotation(),smooth))
+        // One continuous, damped settle from the last simulated pose. Do not
+        // blend a still-spinning sequence of poses toward the committed result.
+        val start=frames.last()
+        for(i in 1..48){
+            val t=i/48f;val smooth=t*t*(3f-2f*t);val remain=1f-smooth
+            frames.add(Sample(start.x*remain,start.y*remain,start.z*remain,start.spin*remain,
+                start.rotation.blend(Rotation(),smooth)))
         }
+        return frames
     }
     fun sample(path:List<Sample>,fraction:Float):Sample{
         val t=fraction.coerceIn(0f,1f)*(path.size-1);val i=t.toInt();val a=path[i];val b=path[(i+1).coerceAtMost(path.lastIndex)]
