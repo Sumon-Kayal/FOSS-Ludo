@@ -108,7 +108,7 @@
     <string name="theme_dark">"Midnight dark"</string>
     <string name="theme_wood">"Wood"</string>
     <string name="theme_felt">"Green felt"</string>
-    <string name="board_description">"Ludo board. Use the token buttons to select a legal move."</string>
+    <string name="board_description">"Ludo board. Tap a highlighted pawn or use the accessibility actions to choose a legal move. With a keyboard, use Left or Right to select a pawn and Enter or Space to move."</string>
     <string name="colour_red">"Red"</string>
     <string name="colour_green">"Green"</string>
     <string name="colour_yellow">"Yellow"</string>

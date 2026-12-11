@@ -122,8 +122,16 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
     }
     override fun onInitializeAccessibilityNodeInfo(info:android.view.accessibility.AccessibilityNodeInfo){
         super.onInitializeAccessibilityNodeInfo(info)
-        if(animator==null)for(k in lastLegal){
-            info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(0x01ff0000+k,context.getString(R.string.token_prefix)+(k+1)))
+        val s=state
+        if(animator==null&&s!=null&&pendingFace in 1..6)for(k in lastLegal){
+            val move=E.play(s,k,pendingFace)?:continue
+            val outcome=when{
+                move.home->context.getString(R.string.token_home)
+                move.captured.isNotEmpty()->context.getString(R.string.capture_prefix)+move.captured.size+context.getString(R.string.capture_suffix)
+                else->context.getString(R.string.advance_steps,pendingFace)
+            }
+            val label=context.getString(R.string.token_prefix)+(k+1)+" • "+outcome
+            info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(0x01ff0000+k,label))
         }
     }
     override fun performAccessibilityAction(action:Int,arguments:android.os.Bundle?):Boolean{
@@ -139,7 +147,7 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
         touch=null
         if(state==s&&lastLegal==legal&&pendingFace==face&&lastPreview==showPreview){invalidate();return}
         if(state!=s)blockadeCells=s?.let{st->st.colours.indices.flatMap{E.blockades(st,it)}}?:emptyList()
-        val legalChanged=lastLegal!=legal
+        val actionsChanged=lastLegal!=legal||(legal.isNotEmpty()&&(state!=s||pendingFace!=face))
         if(state!=s)stackBadges=s?.let{BoardGeometry.stackBadges(it)}?:emptyList()
         if(state!=s||pendingFace!=face)keyboardSelection=null
         keyboardSelection=BoardGeometry.keyboardToken(legal,keyboardSelection)
@@ -148,7 +156,7 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
         destinations=if(s!=null&&showPreview&&face in 1..6)legal.mapNotNull{k->
             E.play(s,k,face)?.let{r->BoardGeometry.point(s.colours[s.turn],k,r.state.positions[s.turn][k],s.tokenCount) to r.captured.isNotEmpty()}
         }.distinct() else emptyList()
-        if(legalChanged)sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+        if(actionsChanged)sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
         invalidate()
     }
     override fun onDraw(canvas:Canvas){

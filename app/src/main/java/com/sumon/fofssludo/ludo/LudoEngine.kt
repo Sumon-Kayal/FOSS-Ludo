@@ -70,6 +70,11 @@ object LudoEngine {
     data class Move(val state: State, val steps: List<Int>, val captured: List<Captured>,
                     val home: Boolean, val again: Boolean)
 
+    /** Reuse a previous pair only for two-player setup; larger matches use the opposite colour. */
+    fun setupSecondColour(first:Colour,previous:State?):Colour =
+        previous?.colours?.takeIf{it.size==2}?.get(1)?.takeIf{it!=first}
+            ?:Colour.entries[(first.ordinal+2)%4]
+
     fun newGame(players: Int, tokens: Int, variant: Variant = Variant.CHOGAN,
                 first: Int = 0, colour:Colour=Colour.RED,
                 rules:HouseRules=HouseRules.preset(variant),mode:Mode=Mode.CLASSIC,

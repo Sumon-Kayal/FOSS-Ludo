@@ -43,7 +43,7 @@ The game intentionally has no online, LAN or Bluetooth multiplayer. All gameplay
 
 Development APKs are available from [GitHub Actions](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml?query=branch%3Amain).
 
-1. Open the latest successful **Android debug build** for `main`.
+1. Open a successful **Android debug build** for `main` that contains the universal artifact (an automatic run or a manual run with the `universal` ABI).
 2. Download the **FOSS-Ludo-debug-universal** artifact (GitHub sign-in may be required). Manual builds use `FOSS-Ludo-debug-<abi>`; older runs may use `FOSS-Ludo-debug`.
 3. Extract the archive to obtain `FOSS-Ludo.apk` and `SHA256SUMS`.
 4. Install the APK on Android 7.0 or later.
@@ -102,7 +102,7 @@ python3 .github/scripts/regression_bot.py static
 python3 .github/scripts/regression_bot.py report
 ```
 
-[CodeQL](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/codeql.yml) scans Java/Kotlin, Python and GitHub Actions on pushes, pull requests and manual runs.
+[CodeQL](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/codeql.yml) scans Java/Kotlin, Python and GitHub Actions on pushes to `main` and `Update*` branches, pull requests targeting those branches, and manual runs. For other branches, run the workflow manually.
 
 The renderer reuses geometry buffers, and countdown/progress presentation are separated from the activity; see [technical optimization](docs/technical-optimization.md). Automated tests do not replace physical-device, accessibility or performance testing. Dice range tests are not a statistical proof of uniformity.
 

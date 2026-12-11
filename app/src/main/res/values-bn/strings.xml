@@ -108,7 +108,7 @@
     <string name="theme_dark">"গাঢ় রাত"</string>
     <string name="theme_wood">"কাঠ"</string>
     <string name="theme_felt">"সবুজ ফেল্ট"</string>
-    <string name="board_description">"লুডোর বোর্ড। বৈধ চাল বাছতে গুটির বোতাম ব্যবহার করুন।"</string>
+    <string name="board_description">"লুডোর বোর্ড। বৈধ চাল দিতে চিহ্নিত গুটিতে ট্যাপ করুন অথবা অ্যাক্সেসিবিলিটি অ্যাকশন ব্যবহার করুন। কিবোর্ডে বাম বা ডান তির দিয়ে গুটি বাছুন এবং এন্টার বা স্পেস চেপে চাল দিন।"</string>
     <string name="colour_red">"লাল"</string>
     <string name="colour_green">"সবুজ"</string>
     <string name="colour_yellow">"হলুদ"</string>

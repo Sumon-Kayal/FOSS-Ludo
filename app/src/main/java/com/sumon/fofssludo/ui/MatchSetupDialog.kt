@@ -46,7 +46,7 @@ internal class MatchSetupDialog(private val context:Context,private val cache:Sv
         fields.addView(secondTitle)
         val second=RadioGroup(ctx).apply{orientation=RadioGroup.VERTICAL}
         E.Colour.entries.forEachIndexed{i,c->second.addView(RadioButton(ctx).apply{id=View.generateViewId();text=colourName(c);tag=i;minHeight=dp(48)})}
-        val initialSecond=session?.state?.colours?.getOrNull(1)?.ordinal?:((selected(colour)+2)%4)
+        val initialSecond=E.setupSecondColour(E.Colour.entries[selected(colour)],session?.state).ordinal
         second.check(second.getChildAt(initialSecond).id);fields.addView(second)
         fun selectedSecond(n:Int)=if(n==2)E.Colour.entries[selected(second)] else null
         fun check(text:Int)=CheckBox(ctx).apply{setText(text);fields.addView(this)}

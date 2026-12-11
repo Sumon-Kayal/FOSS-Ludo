@@ -16,6 +16,20 @@ class CustomizationTest {
         val snap=LudoSession.Snapshot(st,seatLevels=listOf(E.Level.EASY,E.Level.HARD),autoMove=true)
         assertEquals(snap,LudoSave.decode(LudoSave.encode(snap)))
     }
+    @Test fun setupRetainsOnlyPreviousTwoPlayerColourPair(){
+        for(first in E.Colour.entries){
+            val opposite=E.Colour.entries[(first.ordinal+2)%4]
+            assertEquals(opposite,E.setupSecondColour(first,null))
+            for(players in 3..4){
+                assertEquals(opposite,E.setupSecondColour(first,E.newGame(players,4,colour=first)))
+            }
+            for(second in E.Colour.entries.filter{it!=first}){
+                val previous=E.newGame(2,4,colour=first,secondColour=second)
+                assertEquals(second,E.setupSecondColour(first,previous))
+                assertEquals(E.Colour.entries[(second.ordinal+2)%4],E.setupSecondColour(second,previous))
+            }
+        }
+    }
     @Test fun everyDistinctTwoPlayerColourPairWorksForLocalAndAI(){
         for(first in E.Colour.entries)for(second in E.Colour.entries.filter{it!=first}){
             for(variant in E.Variant.entries)for(tokens in listOf(2,4)){

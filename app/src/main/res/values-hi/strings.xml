@@ -108,7 +108,7 @@
     <string name="theme_dark">"मध्यरात्रि गहरा"</string>
     <string name="theme_wood">"लकड़ी"</string>
     <string name="theme_felt">"हरा फ़ेल्ट"</string>
-    <string name="board_description">"लूडो बोर्ड। वैध चाल चुनने के लिए गोटी के बटन इस्तेमाल करें।"</string>
+    <string name="board_description">"लूडो बोर्ड। वैध चाल चुनने के लिए चिह्नित गोटी पर टैप करें या सुलभता क्रियाओं का उपयोग करें। कीबोर्ड पर बायाँ या दायाँ तीर दबाकर गोटी चुनें और एंटर या स्पेस दबाकर चाल चलें।"</string>
     <string name="colour_red">"लाल"</string>
     <string name="colour_green">"हरा"</string>
     <string name="colour_yellow">"पीला"</string>
