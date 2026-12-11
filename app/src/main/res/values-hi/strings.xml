@@ -152,7 +152,7 @@
     <string name="practice">अभ्यास</string>
     <string name="practice_notice">निर्देशित अभ्यास में तय पासे हैं। सहेजे गए मैच या आँकड़े नहीं बदलते।</string>
     <string name="lesson_progress">पाठ %1$d / %2$d</string>
-    <string name="practice_roll">अभ्यास का पासा खोलें।</string>
+    <string name="practice_roll">अभ्यास का पासा फेंकें।</string>
     <string name="practice_correct">सही! अगले पाठ पर जाएँ।</string>
     <string name="practice_complete">सभी अभ्यास पूरे!</string>
     <string name="practice_no_move">कोई वैध चाल नहीं है। बारी छोड़ें।</string>
