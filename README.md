@@ -11,7 +11,7 @@
   <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/regression.yml?query=branch%3Amain"><img alt="Regression tests" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/regression.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="GPL v3" src="https://img.shields.io/badge/license-GPLv3-blue.svg"></a>
   <img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-3DDC84">
-  <img alt="Development alpha" src="https://img.shields.io/badge/status-alpha-orange">
+  <img alt="Development (pre-alpha)" src="https://img.shields.io/badge/status-dev-orange">
 </p>
 
 ## About
@@ -20,7 +20,7 @@ FOSS Ludo brings the traditional physical-board experience to Android without re
 
 The application is written in Kotlin with native Android views, editable SVG artwork and a software-rendered 3D die. It does not use a WebView or an embedded browser game.
 
-**Development status:** Alpha (`0.1.0-dev`). Debug builds and automated tests are available. The current distribution scope is debug-signed test prereleases only; production signing and F-Droid distribution are deferred. Physical-device verification is pending.
+**Development status:** Dev / pre-alpha (`0.1.0-dev`). Debug builds and automated tests are available. The current distribution scope is debug-signed test prereleases only; production signing and F-Droid distribution are deferred. Physical-device verification is pending.
 
 ## Features
 
