@@ -182,7 +182,7 @@
     <string name="avatar_shield">ঢাল</string>
     <string name="skip_intro">ভূমিকা এড়িয়ে যান</string>
     <string name="progress_profile_hint">নাম দেওয়া মানব খেলোয়াড়দের স্থানীয় প্রোফাইল পুনরায় ব্যবহার করা যায়। অতিথির জন্য নাম খালি রাখুন। আগের নাম বেছে নিলে তার অবতার ব্যবহার হবে।</string>
-    <string name="progress_profile_limit">মানব খেলোয়াড়দের আলাদা নাম দিন। সর্বোচ্চ ১২৮টি স্থানীয় প্রোফাইল রাখা যায়।</string>
+    <string name="progress_profile_limit">সেভ করা ম্যাচের জন্য প্রোফাইলের স্থান সংরক্ষিত। আলাদা মানব খেলোয়াড়ের নাম, বিদ্যমান প্রোফাইল বা অতিথি ব্যবহার করুন (সর্বোচ্চ ১২৮টি প্রোফাইল)।</string>
     <string name="progress_duration">%1$d মিনিট %2$d সেকেন্ড</string>
     <string name="progress_fastest">দ্রুততম মানব জয়: %1$s</string>
     <string name="progress_modes">খেলার মোড অনুযায়ী রেকর্ড</string>
@@ -201,4 +201,6 @@
     <string name="progress_file_error">বৈধ অগ্রগতি ব্যাকআপ পড়া বা লেখা যায়নি।</string>
     <string name="progress_history_captures">ধরা গুটি: %1$d</string>
     <string name="progress_working">অগ্রগতির ব্যাকআপ প্রক্রিয়া চলছে…</string>
+    <string name="progress_profile_overflow">প্রোফাইলের সীমা পূর্ণ হয়েছে। এই খেলোয়াড়দের প্রোফাইলের স্থান নেই: %1$s। ব্যক্তিগত রেকর্ড ছাড়া অতিথি হিসেবে চালিয়ে যান, অথবা সেভ করা ম্যাচ অপরিবর্তিত রাখতে বাতিল করুন।</string>
+    <string name="progress_continue_guests">অতিথি হিসেবে চালিয়ে যান</string>
 </resources>

@@ -18,6 +18,7 @@ import com.sumon.fofssludo.ludo.LudoEngine as E
 import com.sumon.fofssludo.ludo.LudoSession
 import com.sumon.fofssludo.ludo.LudoSave
 import com.sumon.fofssludo.ludo.ProgressBackup
+import com.sumon.fofssludo.ludo.AdvancedStats
 import com.sumon.fofssludo.ludo.LifetimeStats
 import com.sumon.fofssludo.ludo.MatchStore
 import com.sumon.fofssludo.ludo.MatchTransaction
@@ -274,7 +275,14 @@ class MainActivity:Activity(){
         contentDescription=title+". "+subtitle;setOnClickListener{feedback("click");action()}
     }
     private fun showGame(){
-        if(session==null){showHome();return}
+        val current=session?:run{showHome();return}
+        if(!ioFailed&&current.state.winner<0&&AdvancedStats.overflowSeats(current.snapshot,lifetime.advanced.profiles).isNotEmpty()){
+            showHome()
+            confirmProfileCapacity(current.snapshot){candidate->
+                if(session?.snapshot==current.snapshot&&writeCandidate(LudoSession(candidate)))showGame() else showHome()
+            }
+            return
+        }
         stopPresentation();playing=true;registerShake();lastCards="";lastMoves=""
         val compact=resources.configuration.screenHeightDp<480 || resources.configuration.fontScale>1.3f||symbols
         val config=resources.configuration
@@ -382,6 +390,7 @@ class MainActivity:Activity(){
     }
     private fun publish(){
         val record=checkNotNull(transaction.committed)
+        turnClock.afterCommit(session?.snapshot,record.snapshot)
         session=LudoSession(record.snapshot)
         lifetime=record.stats
         ioFailed=false
@@ -511,6 +520,21 @@ class MainActivity:Activity(){
             when(which){1->showSettings();2->showRules();3->confirmNew(session?.snapshot?.versusBots==true);4->showHome()}
         }.setNegativeButton(getString(R.string.resume),null))
     }
+    /** Legacy saves may already exceed the profile cap. Never discard a named
+     * player's record silently: cancellation leaves the entire slot unchanged.
+     */
+    private fun confirmProfileCapacity(target:LudoSession.Snapshot,onContinue:(LudoSession.Snapshot)->Unit){
+        val overflow=AdvancedStats.overflowSeats(target,lifetime.advanced.profiles)
+        if(overflow.isEmpty()){onContinue(target);return}
+        val names=overflow.map{target.names[it]}.distinct().joinToString(", ")
+        showDialog(dialogBuilder().setTitle(R.string.progress_profiles)
+            .setMessage(getString(R.string.progress_profile_overflow,names))
+            .setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.progress_continue_guests){_,_->
+                if(!backupBusy&&!ioFailed&&!loadFailed&&transaction.pending==null){
+                    onContinue(AdvancedStats.withOverflowGuests(target,lifetime.advanced.profiles))
+                }
+            })
+    }
     private fun showSavedGames(){
         if(ioFailed||loadFailed)return
         val saved=transaction.committed?.saved.orEmpty()
@@ -524,7 +548,9 @@ class MainActivity:Activity(){
             showDialog(dialogBuilder().setTitle(labels[index])
                 .setPositiveButton(R.string.continue_game){_,_->
                     if(!ioFailed&&!loadFailed&&transaction.committed?.saved?.any{it.matchId==target.matchId}==true){
-                        if(writeCandidate(LudoSession(target))){displayFace=target.pending;message="";showGame()}else showHome()
+                        confirmProfileCapacity(target){candidate->
+                            if(transaction.committed?.saved?.any{it==target}==true&&writeCandidate(LudoSession(candidate))){displayFace=candidate.pending;message="";showGame()}else showHome()
+                        }
                     }
                 }.setNegativeButton(R.string.cancel,null).setNeutralButton(R.string.delete_game){_,_->
                     showDialog(dialogBuilder().setTitle(R.string.delete_game).setMessage(R.string.delete_game_confirm)
@@ -548,7 +574,7 @@ class MainActivity:Activity(){
     private val matchSetup by lazy{MatchSetupDialog(this,cache,random,::dialogBuilder,
         {builder->showDialog(builder);checkNotNull(dialog)},::colourName)}
     private fun setup(bots:Boolean){
-        matchSetup.show(bots,session,lifetime,{!ioFailed&&!loadFailed&&transaction.pending==null}){candidate->
+        matchSetup.show(bots,session,lifetime,transaction.committed?.reservedProfileKeys().orEmpty(),{!ioFailed&&!loadFailed&&transaction.pending==null}){candidate->
             if(writeCandidate(candidate)){displayFace=0;message="";showGame()}
             else if(playing)render() else showHome()
         }
@@ -747,7 +773,10 @@ class MainActivity:Activity(){
             if(ioFailed||loadFailed||transaction.pending!=null||session!==s)return@setPositiveButton
             val old=s.snapshot;val st=old.state
             val candidate=LudoSession(LudoSession.Snapshot(E.newGame(st.colours.size,st.tokenCount,st.variant,if(st.variant==E.Variant.CHOGAN)0 else random.nextInt(st.colours.size),st.colours.first(),st.rules,st.mode),versusBots=old.versusBots,level=old.level,names=old.names,botSeats=old.botSeats,seatLevels=old.seatLevels,autoMove=old.autoMove,timerSeconds=old.timerSeconds,avatars=old.avatars))
-            if(writeCandidate(candidate)){displayFace=0;message="";showGame()}else render()
+            if(!AdvancedStats.canUse(candidate.snapshot.names.filterIndexed{i,_->i !in candidate.snapshot.botSeats},lifetime.advanced.profiles,transaction.committed?.reservedProfileKeys().orEmpty())){
+                Toast.makeText(this,R.string.progress_profile_limit,Toast.LENGTH_LONG).show()
+                setup(old.versusBots)
+            }else if(writeCandidate(candidate)){displayFace=0;message="";showGame()}else render()
         }.setNegativeButton(getString(R.string.home)){_,_->showHome()}.setNeutralButton(getString(R.string.close),null))
     }
     private fun showAbout(){

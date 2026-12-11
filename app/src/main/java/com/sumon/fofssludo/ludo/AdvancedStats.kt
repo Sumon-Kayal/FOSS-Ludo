@@ -10,7 +10,7 @@ import com.sumon.fofssludo.ludo.LudoEngine as E
 data class RecordCounts(val played:Long=0,val wins:Long=0,val fastestMillis:Long=0){
     init{require(played in 0..LIMIT&&wins in 0..played&&fastestMillis>=0)}
     fun add(won:Boolean,duration:Long)=RecordCounts(
-        (played+1).coerceAtMost(LIMIT),(wins+if(won)1 else 0).coerceAtMost(LIMIT),
+        (played+1).coerceAtMost(LIMIT),wins+if(won&&played<LIMIT)1 else 0,
         if(won&&duration>0&&(fastestMillis==0L||duration<fastestMillis))duration else fastestMillis)
     companion object{const val LIMIT=1_000_000_000_000L}
 }
@@ -25,13 +25,14 @@ data class AdvancedStats(val profiles:Map<String,LocalProfile> = emptyMap(),
         require(difficulty.keys.all{it in DIFFICULTIES}&&fastestHumanMillis>=0)
     }
     fun observe(s:LudoSession.Snapshot,completed:Boolean):AdvancedStats{
+        require((profiles.keys+profileKeys(s)).size<=MAX_PROFILES){"Profile capacity must be checked before play"}
         val names=profiles.toMutableMap()
         val winners=if(completed)E.winners(s.state).toSet() else emptySet()
         val duration=if(s.startedAt>0&&s.finishedAt>s.startedAt)s.finishedAt-s.startedAt else 0L
         val named=s.names.indices.filter{it !in s.botSeats&&s.names[it].isNotBlank()}
             .groupBy{key(s.names[it])}
         for((id,seats) in named){
-            val old=names[id]?:if(names.size<MAX_PROFILES)LocalProfile(s.names[seats.first()].trim(),s.avatars[seats.first()]) else continue
+            val old=names[id]?:LocalProfile(s.names[seats.first()].trim(),s.avatars[seats.first()])
             names[id]=if(completed)old.copy(record=old.record.add(seats.any{it in winners},duration)) else old
         }
         if(!completed)return copy(profiles=names.toMap())
@@ -51,9 +52,32 @@ data class AdvancedStats(val profiles:Map<String,LocalProfile> = emptyMap(),
             val levels=s.botSeats.map{s.seatLevels[it]}.distinct()
             return when(levels.size){0->"LOCAL";1->levels.single().name;else->"MIXED"}
         }
-        fun canUse(names:List<String>,existing:Map<String,LocalProfile>):Boolean{
+        fun profileKeys(s:LudoSession.Snapshot):Set<String> =
+            s.names.indices.filter{it !in s.botSeats&&s.names[it].isNotBlank()}.map{key(s.names[it])}.toSet()
+
+        fun canUse(names:List<String>,existing:Map<String,LocalProfile>,reserved:Set<String> = emptySet()):Boolean{
             val keys=names.filter{it.isNotBlank()}.map(::key)
-            return keys.size==keys.distinct().size&&(existing.keys+keys).size<=MAX_PROFILES
+            return keys.size==keys.distinct().size&&(existing.keys+reserved+keys).size<=MAX_PROFILES
+        }
+
+        /** Only legacy/previously imported over-capacity matches need this path.
+         * Do not change a saved snapshot unless the player explicitly accepts.
+         */
+        fun overflowSeats(s:LudoSession.Snapshot,existing:Map<String,LocalProfile>):List<Int>{
+            val accepted=existing.keys.toMutableSet()
+            return s.names.indices.filter{i->
+                if(i in s.botSeats||s.names[i].isBlank())false
+                else{
+                    val id=key(s.names[i])
+                    if(id in accepted)false
+                    else if(accepted.size<MAX_PROFILES){accepted.add(id);false}
+                    else true
+                }
+            }
+        }
+        fun withOverflowGuests(s:LudoSession.Snapshot,existing:Map<String,LocalProfile>):LudoSession.Snapshot{
+            val seats=overflowSeats(s,existing).toSet()
+            return s.copy(names=s.names.mapIndexed{i,name->if(i in seats)"" else name})
         }
     }
 }

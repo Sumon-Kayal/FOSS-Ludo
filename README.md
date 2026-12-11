@@ -57,7 +57,7 @@ sha256sum -c SHA256SUMS
 
 Use the manual [Debug-signed test release workflow](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/test-release.yml) after it exists on the default branch. Select the source branch and enter a unique tag such as `test-0.1.0-01` (1–64 ASCII letters, digits, dots, underscores or hyphens after `test-`, starting with a letter or digit and satisfying Git ref-name rules). The workflow runs the static checks and JVM tests, assembles the debug APK, verifies its signature and publishes a GitHub prerelease containing `FOSS-Ludo.apk`, `SHA256SUMS` and `signing-info.txt`. GitHub supplies the corresponding source archives. No production signing credentials are required.
 
-Debug keys generated on fresh CI runners may differ. If Android rejects an update because the certificates differ, export progress before uninstalling the previous build. Restore the backup after installation. Do not use these APKs for production distribution. See [test release instructions](docs/test-release.md).
+Debug keys generated on fresh CI runners may differ. If Android rejects an update because the certificates differ, **do not uninstall until you have a supported and verified progress migration method**. Update00 and older builds without progress export also disable Android backup; uninstalling those builds can permanently erase progress. Keep the installed app and seek a compatible signing key or another supported migration method. For builds with progress export, export and verify the backup before uninstalling, then import it after installation. Do not use these APKs for production distribution. See [test release instructions](docs/test-release.md).
 
 ## Build from source
 

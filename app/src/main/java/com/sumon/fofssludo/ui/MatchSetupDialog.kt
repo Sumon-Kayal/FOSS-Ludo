@@ -19,7 +19,7 @@ internal class MatchSetupDialog(private val context:Context,private val cache:Sv
     private val showDialog:(AlertDialog.Builder)->AlertDialog,private val colourName:(E.Colour)->String){
     private fun dp(n:Int)=(n*context.resources.displayMetrics.density+.5f).toInt()
     private fun getString(id:Int)=context.getString(id)
-    fun show(bots:Boolean,session:LudoSession?,lifetime:LifetimeStats,canStart:()->Boolean,onStart:(LudoSession)->Unit){
+    fun show(bots:Boolean,session:LudoSession?,lifetime:LifetimeStats,reservedProfiles:Set<String>,canStart:()->Boolean,onStart:(LudoSession)->Unit){
         val builder=dialogBuilder()
         val ctx=builder.context
         val fields=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL}.apply{setPadding(dp(16),dp(8),dp(16),dp(8))}
@@ -88,7 +88,7 @@ internal class MatchSetupDialog(private val context:Context,private val cache:Sv
                 val v=E.Variant.entries[selected(rules)]
                 val ai=(1 until n).filter{botsBySeat[it-1].isChecked}.toSet()
                 val chosenNames=names.take(n).map{it.text.toString().trim()}
-                if(!AdvancedStats.canUse(chosenNames.filterIndexed{i,_->i !in ai},lifetime.advanced.profiles)){
+                if(!AdvancedStats.canUse(chosenNames.filterIndexed{i,_->i !in ai},lifetime.advanced.profiles,reservedProfiles)){
                     Toast.makeText(context,R.string.progress_profile_limit,Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }

@@ -3,7 +3,11 @@ package com.sumon.fofssludo.ludo
 
 /** A candidate is never published before storage acknowledges its exact snapshot. */
 class MatchTransaction(initial:Record?=null) {
-    data class Record(val snapshot:LudoSession.Snapshot,val stats:LifetimeStats,val saved:List<LudoSession.Snapshot> = emptyList())
+    data class Record(val snapshot:LudoSession.Snapshot,val stats:LifetimeStats,val saved:List<LudoSession.Snapshot> = emptyList()){
+        /** Protect names in unfinished legacy slots even before their first write. */
+        fun reservedProfileKeys():Set<String> = (listOf(snapshot)+saved)
+            .filter{it.state.winner<0}.flatMap{AdvancedStats.profileKeys(it)}.toSet()
+    }
     var committed=initial
         private set
     var pending:Record?=null

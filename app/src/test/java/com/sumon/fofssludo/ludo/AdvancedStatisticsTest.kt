@@ -77,6 +77,62 @@ class AdvancedStatisticsTest{
         assertNull(LudoSave.decode(raw.put("rolls",Int.MAX_VALUE.toLong()+1).toString()))
         assertNull(LudoSave.decode(raw.put("rolls",-1).toString()))
     }
+    @Test fun legacyArchiveReservesProfilesAndOverflowIsExplicit(){
+        val existing=(1..127).associate{n->"player$n" to LocalProfile("Player$n",PlayerAvatar.AUTO)}
+        val active=LudoSession.Snapshot(E.newGame(2,2),names=listOf("Player1",""))
+        val archived=LudoSession.Snapshot(E.newGame(2,2),names=listOf("Legacy",""))
+        val record=MatchTransaction.Record(active,LifetimeStats(advanced=AdvancedStats(existing)),listOf(archived))
+        assertFalse(AdvancedStats.canUse(listOf("New player"),existing,record.reservedProfileKeys()))
+        assertTrue(AdvancedStats.canUse(listOf("Legacy"),existing,record.reservedProfileKeys()))
+        val resumed=record.stats.record(archived)
+        assertEquals(128,resumed.advanced.profiles.size)
+        val full=existing+("extra" to LocalProfile("Extra",PlayerAvatar.AUTO))
+        assertEquals(listOf(0),AdvancedStats.overflowSeats(archived,full))
+        assertEquals(listOf("Legacy",""),archived.names)
+        val guest=AdvancedStats.withOverflowGuests(archived,full)
+        assertEquals(listOf("",""),guest.names)
+        assertEquals(archived.state,guest.state);assertEquals(archived.matchId,guest.matchId)
+        assertEquals(128,LifetimeStats(advanced=AdvancedStats(full)).record(guest).advanced.profiles.size)
+        assertTrue(runCatching{AdvancedStats(full).observe(archived,false)}.isFailure)
+        val legacyDone=completed("old")
+        assertEquals(full,LifetimeStats(lastMatchId="old",advanced=AdvancedStats(full)).record(legacyDone).advanced.profiles)
+    }
+    @Test fun lifetimeAndAdvancedCountersStayExportableAtLimit(){
+        val limit=RecordCounts.LIMIT
+        val start=LifetimeStats(matches=limit-1,humanWins=limit-1,aiWins=0,rolls=limit-1,captures=limit-1,
+            faces=List(6){limit-1},advanced=AdvancedStats(profiles=mapOf("alice" to LocalProfile("Alice",PlayerAvatar.AUTO,RecordCounts(limit,limit-1)))))
+        val a=completed("limit-ai",winner=1).copy(captures=listOf(2,1),faces=List(6){2})
+        val s=start.record(a)
+        assertEquals(limit,s.matches);assertEquals(limit-1,s.humanWins);assertEquals(1L,s.aiWins)
+        val b=completed("limit-human").copy(captures=listOf(2,0),faces=List(6){2})
+        val after=s.record(b)
+        assertEquals(limit,after.matches);assertEquals(limit-1,after.humanWins);assertEquals(1L,after.aiWins)
+        assertEquals(limit,after.rolls);assertEquals(limit,after.captures);assertEquals(List(6){limit},after.faces)
+        assertEquals(limit-1,after.advanced.profiles.getValue("alice").record.wins)
+        val record=MatchTransaction.Record(b,after)
+        assertEquals(record,ProgressBackup.read(ProgressBackup.encode(record).inputStream()))
+        assertTrue(runCatching{ProgressBackup.encode(record.copy(stats=after.copy(rolls=limit+1)))}.isFailure)
+    }
+    @Test fun saturatedDeadAndAutoMoveResetOnlyAfterCommit(){
+        var now=0L
+        val clock=TurnClock{now}
+        val start=LudoSession.Snapshot(E.newGame(2,2,E.Variant.FOSS_CLASSIC)
+            .copy(positions=listOf(listOf(55,56),listOf(-1,-1)),rolls=Int.MAX_VALUE),timerSeconds=15)
+        fun phase(s:LudoSession.Snapshot)="${s.matchId}:${s.state.rolls}:${s.state.turn}:${s.pending}"
+        clock.start(phase(start),15);now=10000;clock.pause()
+        assertEquals(5000L,clock.remaining())
+        clock.afterCommit(start,start.copy(avatars=listOf(PlayerAvatar.STAR,PlayerAvatar.AUTO)))
+        clock.start(phase(start),15);assertEquals(5000L,clock.remaining())
+        val pass=LudoSession(start);pass.commitRoll(6);val pending=pass.snapshot;pass.pass()
+        assertEquals(phase(start),phase(pass.snapshot))
+        clock.afterCommit(start,pending);clock.afterCommit(pending,pass.snapshot)
+        clock.start(phase(pass.snapshot),15);assertEquals(15000L,clock.remaining())
+        val auto=LudoSession(start.copy(state=start.state.copy(positions=listOf(listOf(0,56),listOf(-1,-1))),autoMove=true))
+        auto.commitRoll(6);val beforeMove=auto.snapshot;auto.move(0)
+        now+=8000;clock.pause();clock.afterCommit(beforeMove,auto.snapshot)
+        clock.start(phase(auto.snapshot),15);assertEquals(15000L,clock.remaining())
+        assertEquals(Int.MAX_VALUE,auto.state.rolls)
+    }
     @Test fun rejectInvalidBackupsAndDuplicateNames(){
         assertFalse(AdvancedStats.canUse(listOf("Alice"," alice "),emptyMap()))
         assertTrue(AdvancedStats.canUse(listOf("",""),emptyMap()))

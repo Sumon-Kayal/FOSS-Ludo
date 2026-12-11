@@ -182,7 +182,7 @@
     <string name="avatar_shield">ढाल</string>
     <string name="skip_intro">परिचय छोड़ें</string>
     <string name="progress_profile_hint">नाम वाले मानव खिलाड़ी स्थानीय प्रोफ़ाइल का दोबारा उपयोग करते हैं। अतिथि के लिए नाम खाली छोड़ें। पिछला नाम चुनने पर उसका अवतार फिर इस्तेमाल होगा।</string>
-    <string name="progress_profile_limit">मानव खिलाड़ियों के अलग नाम रखें। अधिकतम 128 स्थानीय प्रोफ़ाइल समर्थित हैं।</string>
+    <string name="progress_profile_limit">सहेजे गए मैचों के लिए प्रोफ़ाइल क्षमता आरक्षित है। अलग मानव खिलाड़ी नाम, मौजूदा प्रोफ़ाइल या अतिथि चुनें (अधिकतम 128 प्रोफ़ाइल)।</string>
     <string name="progress_duration">%1$d मिनट %2$d सेकंड</string>
     <string name="progress_fastest">सबसे तेज मानव जीत: %1$s</string>
     <string name="progress_modes">खेल मोड के अनुसार रिकॉर्ड</string>
@@ -201,4 +201,6 @@
     <string name="progress_file_error">मान्य प्रगति बैकअप पढ़ा या लिखा नहीं जा सका।</string>
     <string name="progress_history_captures">पकड़ी गोटियाँ: %1$d</string>
     <string name="progress_working">प्रगति बैकअप पर काम हो रहा है…</string>
+    <string name="progress_profile_overflow">प्रोफ़ाइल सीमा पूरी हो गई है। इन खिलाड़ियों के लिए प्रोफ़ाइल उपलब्ध नहीं है: %1$s। व्यक्तिगत रिकॉर्ड के बिना अतिथि के रूप में जारी रखें या सहेजे गए मैच को अपरिवर्तित रखने के लिए रद्द करें।</string>
+    <string name="progress_continue_guests">अतिथि के रूप में जारी रखें</string>
 </resources>

@@ -182,7 +182,7 @@
     <string name="avatar_shield">Shield</string>
     <string name="skip_intro">Skip intro</string>
     <string name="progress_profile_hint">Named human players use reusable local profiles. Leave a name blank for a guest. Select a previous name to reuse its avatar.</string>
-    <string name="progress_profile_limit">Use distinct human player names. Up to 128 local profiles are supported.</string>
+    <string name="progress_profile_limit">Profile capacity is reserved for saved matches. Use distinct human names, existing profiles or guests (maximum 128 profiles).</string>
     <string name="progress_duration">%1$d min %2$d sec</string>
     <string name="progress_fastest">Fastest human victory: %1$s</string>
     <string name="progress_modes">Records by game mode</string>
@@ -201,4 +201,6 @@
     <string name="progress_file_error">Could not read or write a valid progress backup.</string>
     <string name="progress_history_captures">Captures: %1$d</string>
     <string name="progress_working">Working with progress backup…</string>
+    <string name="progress_profile_overflow">The profile limit has been reached. These players have no available profile: %1$s. Continue as guests without personal records, or cancel to keep the saved match unchanged.</string>
+    <string name="progress_continue_guests">Continue as guests</string>
 </resources>
