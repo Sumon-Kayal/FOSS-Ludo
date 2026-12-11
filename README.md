@@ -13,12 +13,14 @@ Native Kotlin port of Chogan Ludo's rules, AI, quick/full matches and board geom
 
 ## Build
 
-JDK 17, Gradle 8.10.2 and Android SDK 35. Minimum Android API 24. A Gradle wrapper and CI are still pending.
+JDK 17, Gradle 8.10.2 and Android SDK 35. Minimum Android API 24. Gradle wrapper and GitHub Actions debug build are included.
 
 ```sh
-gradle :app:testDebugUnitTest :app:assembleDebug
+./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
 The Android build and device testing have not yet been verified.
 
 See [game design](docs/game-design.md), [native port](docs/chogan-ludo-port.md), [assets](docs/assets.md) and [dice design](docs/realistic-dice-engine.md).
+
+The Android debug build workflow runs on pushes to Update00 and main, and pull requests. On success, download the FOSS-Ludo-debug artifact from the Actions run; it contains FOSS-Ludo.apk and SHA256SUMS. The APK is debug-signed, not a production release.
