@@ -16,6 +16,16 @@ object LudoEngine {
     data class Cell(val x: Int, val y: Int)
     enum class Colour(val offset: Int) { RED(0), GREEN(13), YELLOW(26), BLUE(39) }
     enum class Variant { CHOGAN, FOSS_CLASSIC, FOSS_TRADITIONAL }
+    data class HouseRules(val blockades:Boolean=false,val captureBonus:Boolean=false,
+        val homeBonus:Boolean=false,val unusableSixBonus:Boolean=false) {
+        companion object {
+            fun preset(variant:Variant)=when(variant){
+                Variant.CHOGAN->HouseRules(captureBonus=true,homeBonus=true)
+                Variant.FOSS_CLASSIC->HouseRules(unusableSixBonus=true)
+                Variant.FOSS_TRADITIONAL->HouseRules(blockades=true)
+            }
+        }
+    }
     enum class Level { EASY, MEDIUM, HARD }
     enum class Dead { THREE_SIXES, NO_MOVE }
 
@@ -50,23 +60,25 @@ object LudoEngine {
         val sixes: Int = 0,
         val winner: Int = -1,
         val rolls: Int = 0,
-        val variant: Variant = Variant.CHOGAN
+        val variant: Variant = Variant.CHOGAN,
+        val rules: HouseRules = HouseRules.preset(variant)
     )
     data class Captured(val seat: Int, val token: Int)
     data class Move(val state: State, val steps: List<Int>, val captured: List<Captured>,
                     val home: Boolean, val again: Boolean)
 
     fun newGame(players: Int, tokens: Int, variant: Variant = Variant.CHOGAN,
-                first: Int = 0): State {
+                first: Int = 0, colour:Colour=Colour.RED,
+                rules:HouseRules=HouseRules.preset(variant)): State {
         require(players in 2..4 && tokens in listOf(2,4) && first in 0 until players)
-        val seats = if(players==2) listOf(Colour.RED,Colour.YELLOW)
-                    else Colour.entries.take(players)
-        return State(seats,tokens,List(players){List(tokens){YARD}},first,variant=variant)
+        val seats = if(players==2) listOf(colour,Colour.entries[(colour.ordinal+2)%4])
+                    else List(players){Colour.entries[(colour.ordinal+it)%4]}
+        return State(seats,tokens,List(players){List(tokens){YARD}},first,variant=variant,rules=rules)
     }
 
     fun valid(s: State): Boolean {
         if(s.colours.size !in 2..4 || s.tokenCount !in listOf(2,4) ||
-            s.colours != newGame(s.colours.size,s.tokenCount).colours ||
+            s.colours != newGame(s.colours.size,s.tokenCount,colour=s.colours.first()).colours ||
             s.positions.size != s.colours.size || s.turn !in s.colours.indices ||
             s.sixes !in 0..2 || s.rolls < 0 || s.winner !in -1 until s.colours.size ||
             s.positions.any { row -> row.size != s.tokenCount || row.any { it !in YARD..HOME } }) return false
@@ -78,14 +90,14 @@ object LudoEngine {
      * Star and entry cells always allow sharing in this project variant.
      */
     fun blockades(s: State, owner: Int): Set<Int> {
-        if(s.variant != Variant.FOSS_TRADITIONAL) return emptySet()
+        if(!s.rules.blockades) return emptySet()
         return s.positions[owner].map { square(s.colours[owner],it) }
             .filter { it >= 0 && it !in safe }
             .groupingBy { it }.eachCount().filterValues { it >= 2 }.keys
     }
 
     private fun blocked(s: State, seat: Int, from: Int, to: Int): Boolean {
-        if(s.variant != Variant.FOSS_TRADITIONAL) return false
+        if(!s.rules.blockades) return false
         val walls = s.positions.indices.filter { it != seat }
             .flatMap { blockades(s,it) }.toSet()
         val start = if(from == YARD) 0 else from + 1
@@ -117,7 +129,7 @@ object LudoEngine {
         require(s.winner<0 && roll in 1..6 && dead(s,roll)!=null)
         // The original Chogan rules pass even on an unusable six. The earlier
         // FOSS classic design grants another throw on such a six.
-        return if(s.variant==Variant.FOSS_CLASSIC && roll==6 && s.sixes<2)
+        return if(s.rules.unusableSixBonus && roll==6 && s.sixes<2)
             s.copy(sixes=s.sixes+1,rolls=s.rolls+1)
         else s.copy(turn=nextSeat(s),sixes=0,rolls=s.rolls+1)
     }
@@ -142,7 +154,7 @@ object LudoEngine {
         }
         val home=to==HOME
         val winner=if(pos[me].all{it==HOME}) me else -1
-        val again=winner<0 && (roll==6 || (s.variant==Variant.CHOGAN && (captured.isNotEmpty()||home)))
+        val again=winner<0 && (roll==6 || (s.rules.captureBonus && captured.isNotEmpty()) || (s.rules.homeBonus && home))
         val next=s.copy(positions=pos.map{it.toList()}, winner=winner,
             turn=if(again||winner>=0) me else nextSeat(s),
             sixes=if(again&&roll==6) s.sixes+1 else 0,rolls=s.rolls+1)
@@ -174,6 +186,17 @@ object LudoEngine {
             v+=threats(s,me,square(c,p))*16
             if(sq in safe) v+=12
             if(r.again) v+=6
+            // Expected loss on the next opposing turn, across all six hypothetical faces.
+            // No future RNG is sampled or consulted.
+            if(r.state.winner<0 && r.state.turn!=me){
+                val next=r.state
+                val risk=(1..6).sumOf{face->
+                    moves(next,face).maxOfOrNull{token->
+                        play(next,token,face)?.captured?.count{it.seat==me}?:0
+                    }?:0
+                }/6.0
+                v-=risk*50.0
+            }
         } else if(sq in safe) v+=8
         return v
     }
