@@ -72,17 +72,20 @@ object LudoEngine {
 
     fun newGame(players: Int, tokens: Int, variant: Variant = Variant.CHOGAN,
                 first: Int = 0, colour:Colour=Colour.RED,
-                rules:HouseRules=HouseRules.preset(variant),mode:Mode=Mode.CLASSIC): State {
+                rules:HouseRules=HouseRules.preset(variant),mode:Mode=Mode.CLASSIC,
+                secondColour:Colour?=null): State {
         require(players in 2..4 && tokens in listOf(2,4) && first in 0 until players)
         require(mode!=Mode.TEAMS||players==4)
-        val seats = if(players==2) listOf(colour,Colour.entries[(colour.ordinal+2)%4])
+        require(secondColour==null || (players==2 && secondColour!=colour))
+        val seats = if(players==2) listOf(colour,secondColour?:Colour.entries[(colour.ordinal+2)%4])
                     else List(players){Colour.entries[(colour.ordinal+it)%4]}
         return State(seats,tokens,List(players){List(tokens){YARD}},first,variant=variant,rules=rules,mode=mode)
     }
 
     fun valid(s: State): Boolean {
         if(s.colours.size !in 2..4 || s.tokenCount !in listOf(2,4) ||
-            s.colours != newGame(s.colours.size,s.tokenCount,colour=s.colours.first()).colours ||
+            s.colours.distinct().size != s.colours.size ||
+            (s.colours.size>2 && s.colours != newGame(s.colours.size,s.tokenCount,colour=s.colours.first()).colours) ||
             s.positions.size != s.colours.size || s.turn !in s.colours.indices ||
             s.sixes !in 0..2 || s.rolls < 0 || s.winner !in -1 until s.colours.size ||
             s.positions.any { row -> row.size != s.tokenCount || row.any { it !in YARD..HOME } }) return false
