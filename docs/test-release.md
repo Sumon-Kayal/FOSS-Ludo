@@ -12,7 +12,7 @@ Once test-release.yml is present on the default branch:
 
 1. Open Actions > Debug-signed test release > Run workflow.
 2. Select the source branch using GitHub's branch selector.
-3. Enter a unique tag starting with test- (for example test-0.1.0-01).
+3. Enter a unique tag starting with `test-` (for example `test-0.1.0-01`). The suffix must be 1–64 ASCII characters, begin with a letter or digit, and contain only letters, digits, dots, underscores or hyphens. The complete tag must also pass Git ref-name validation (no consecutive dots, trailing dot or `.lock` suffix).
 4. Run the workflow. Static checks and JVM tests must pass before publication. The workflow verifies the APK signature and checksum and creates a new tag at the exact dispatch commit; existing tags are rejected.
 5. Download FOSS-Ludo.apk, SHA256SUMS and signing-info.txt from the resulting GitHub prerelease. GitHub also supplies source archives for the tag.
 

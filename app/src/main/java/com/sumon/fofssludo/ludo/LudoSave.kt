@@ -32,8 +32,10 @@ object LudoSave {
         val variant=E.Variant.valueOf(j.getString("variant"))
         val rules=if(version<3)E.HouseRules.preset(variant) else j.getJSONObject("rules").let{
             E.HouseRules(it.getBoolean("blockades"),it.getBoolean("captureBonus"),it.getBoolean("homeBonus"),it.getBoolean("unusableSixBonus"))}
+        // Match the engine non-negative Int counter range before narrowing JSON values.
+        val rolls=j.getLong("rolls");require(rolls in 0L..Int.MAX_VALUE.toLong())
         val s=E.State(colours,n,positions,j.getInt("turn"),j.getInt("sixes"),
-            j.getInt("winner"),j.getInt("rolls"),variant,rules,
+            j.getInt("winner"),rolls.toInt(),variant,rules,
             if(version<4)E.Mode.CLASSIC else E.Mode.valueOf(j.getString("mode")),
             if(version<4)emptyList() else j.getJSONArray("order").let{a->List(a.length()){a.getInt(it)}})
         val basic=Snapshot(s,j.getInt("pending"),j.getBoolean("bots"),E.Level.valueOf(j.getString("level")),startedAt=0L)

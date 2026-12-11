@@ -200,4 +200,5 @@
     <string name="progress_done">प्रगति का कार्य पूरा हुआ</string>
     <string name="progress_file_error">मान्य प्रगति बैकअप पढ़ा या लिखा नहीं जा सका।</string>
     <string name="progress_history_captures">पकड़ी गोटियाँ: %1$d</string>
+    <string name="progress_working">प्रगति बैकअप पर काम हो रहा है…</string>
 </resources>

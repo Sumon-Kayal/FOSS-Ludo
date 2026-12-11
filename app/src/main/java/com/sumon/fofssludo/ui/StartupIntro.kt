@@ -2,6 +2,9 @@
 package com.sumon.fofssludo.ui
 
 import android.app.Activity
+import android.os.Build
+import android.provider.Settings
+import android.animation.ValueAnimator
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -43,7 +46,7 @@ class StartupIntro(private val activity:Activity,private val underlying:View,cac
     var visible=false
         private set
     fun show(){
-        if(visible||underlying.parent==null)return
+        if(visible||underlying.parent==null||!animationsEnabled(activity))return
         visible=true
         underlying.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         val compact=activity.resources.configuration.screenHeightDp<420||activity.resources.configuration.fontScale>1.3f
@@ -57,6 +60,11 @@ class StartupIntro(private val activity:Activity,private val underlying:View,cac
         logo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration((360*speed).toLong()).start()
         name.animate().alpha(1f).setDuration((320*speed).toLong()).start()
         overlay.postDelayed(finish,(600*speed).toLong())
+    }
+    companion object{
+        fun animationsEnabled(activity:Activity):Boolean =
+            if(Build.VERSION.SDK_INT>=26)ValueAnimator.areAnimatorsEnabled()
+            else runCatching{Settings.Global.getFloat(activity.contentResolver,Settings.Global.ANIMATOR_DURATION_SCALE,1f)>0f}.getOrDefault(false)
     }
     fun dismiss(){
         if(!visible)return

@@ -145,13 +145,16 @@ object LudoEngine {
         return s.copy(turn=nextSeat(s),sixes=0)
     }
 
+    // Saturate imported or exceptionally long matches rather than wrapping negative.
+    private fun nextRollCount(rolls:Int)=if(rolls==Int.MAX_VALUE)rolls else rolls+1
+
     fun pass(s: State,roll: Int): State {
         require(s.winner<0 && roll in 1..6 && dead(s,roll)!=null)
         // The original Chogan rules pass even on an unusable six. The earlier
         // FOSS classic design grants another throw on such a six.
         return if(s.rules.unusableSixBonus && roll==6 && s.sixes<2)
-            s.copy(sixes=s.sixes+1,rolls=s.rolls+1)
-        else s.copy(turn=nextSeat(s),sixes=0,rolls=s.rolls+1)
+            s.copy(sixes=s.sixes+1,rolls=nextRollCount(s.rolls))
+        else s.copy(turn=nextSeat(s),sixes=0,rolls=nextRollCount(s.rolls))
     }
 
     fun play(s: State,k: Int,roll: Int): Move? {
@@ -183,7 +186,7 @@ object LudoEngine {
         val again=winner<0&&!finished && (roll==6 || (s.rules.captureBonus && captured.isNotEmpty()) || (s.rules.homeBonus && home))
         val next=s.copy(positions=pos.map{it.toList()}, winner=winner,order=order,
             turn=if(again||winner>=0) me else nextSeat(s,pos),
-            sixes=if(again&&roll==6) s.sixes+1 else 0,rolls=s.rolls+1)
+            sixes=if(again&&roll==6) s.sixes+1 else 0,rolls=nextRollCount(s.rolls))
         return Move(next,steps,captured.toList(),home,again)
     }
 

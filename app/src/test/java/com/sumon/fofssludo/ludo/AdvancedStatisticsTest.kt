@@ -61,6 +61,22 @@ class AdvancedStatisticsTest{
         assertFalse(tx.replace(record){false});assertNull(tx.committed)
         assertTrue(tx.retry{true});assertEquals(record,tx.committed)
     }
+    @Test fun importedRollLimitNeverWraps(){
+        val active=LudoSession.Snapshot(E.newGame(2,2).copy(rolls=Int.MAX_VALUE))
+        val archived=active.copy(matchId="archived-limit")
+        val record=MatchTransaction.Record(active,LifetimeStats(),listOf(archived))
+        val imported=ProgressBackup.read(ProgressBackup.encode(record).inputStream())
+        for(snap in listOf(imported.snapshot)+imported.saved){
+            val pass=LudoSession(snap);pass.commitRoll(1);pass.pass()
+            assertEquals(Int.MAX_VALUE,pass.state.rolls);assertTrue(E.valid(pass.state))
+            val move=LudoSession(snap);move.commitRoll(6);move.move(0)
+            assertEquals(Int.MAX_VALUE,move.state.rolls);assertTrue(E.valid(move.state))
+            assertEquals(move.snapshot,LudoSave.decode(LudoSave.encode(move.snapshot)))
+        }
+        val raw=JSONObject(LudoSave.encode(active))
+        assertNull(LudoSave.decode(raw.put("rolls",Int.MAX_VALUE.toLong()+1).toString()))
+        assertNull(LudoSave.decode(raw.put("rolls",-1).toString()))
+    }
     @Test fun rejectInvalidBackupsAndDuplicateNames(){
         assertFalse(AdvancedStats.canUse(listOf("Alice"," alice "),emptyMap()))
         assertTrue(AdvancedStats.canUse(listOf("",""),emptyMap()))

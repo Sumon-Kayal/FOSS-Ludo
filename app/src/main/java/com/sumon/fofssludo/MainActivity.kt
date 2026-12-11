@@ -29,9 +29,19 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.SystemClock
 import kotlin.math.sqrt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity:Activity(){
     private val handler=Handler(Looper.getMainLooper())
+    // Independent of gameplay Handler cancellation; closed when this activity is destroyed.
+    private val backupScope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    private var backupBusy=false
     private val dice=DiceEngine()
     private val random=SecureRandom()
     private val prefs by lazy{getSharedPreferences("ludo",MODE_PRIVATE)}
@@ -132,7 +142,7 @@ class MainActivity:Activity(){
         }else loadMatch()
         if((retained?.playing==true||savedInstanceState?.getBoolean("playing")==true)&&session!=null)showGame() else showHome()
         if(savedInstanceState==null&&retained==null&&!playing&&!ioFailed&&!loadFailed&&!reduced&&
-            (Build.VERSION.SDK_INT<26||android.animation.ValueAnimator.areAnimatorsEnabled())){
+            StartupIntro.animationsEnabled(this)){
             intro=StartupIntro(this,root,cache,theme,animationScale).also{it.show()}
         }
     }
@@ -161,7 +171,7 @@ class MainActivity:Activity(){
     override fun onSaveInstanceState(outState:Bundle){outState.putBoolean("playing",playing);outState.putString("timerKey",turnClock.key);outState.putLong("timerRemaining",turnClock.remaining());super.onSaveInstanceState(outState)}
     override fun onResume(){super.onResume();resumed=true;registerShake();render();schedule()}
     override fun onPause(){intro?.dismiss();intro=null;resumed=false;sensors.unregisterListener(shakeListener);stopPresentation();audio.pause();super.onPause()}
-    override fun onDestroy(){intro?.dismiss();intro=null;handler.removeCallbacksAndMessages(null);dialog?.setOnDismissListener(null);dialog?.dismiss();audio.release();super.onDestroy()}
+    override fun onDestroy(){backupScope.cancel();intro?.dismiss();intro=null;handler.removeCallbacksAndMessages(null);dialog?.setOnDismissListener(null);dialog?.dismiss();audio.release();super.onDestroy()}
     private fun stopPresentation(){
         freezeTimer();generation++;handler.removeCallbacksAndMessages(null);rolling=false;moving=false
         displayFace=session?.pending?.takeIf{it!=0}?:displayFace
@@ -228,6 +238,11 @@ class MainActivity:Activity(){
         c.addView(icon("branding/app_icon.svg",92,92))
         add(c,label(getString(R.string.app_name),32f).apply{gravity=Gravity.CENTER;setTypeface(null,android.graphics.Typeface.BOLD)})
         add(c,label(getString(R.string.tagline),14f,true).apply{gravity=Gravity.CENTER})
+        if(backupBusy){
+            add(c,label(getString(R.string.progress_working),16f).apply{accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE})
+            c.addView(ProgressBar(this),LinearLayout.LayoutParams(dp(48),dp(48)))
+            return
+        }
         if(loadFailed||ioFailed){
             add(c,label(message,15f,true))
             add(c,button(getString(R.string.retry_save),true){
@@ -371,7 +386,7 @@ class MainActivity:Activity(){
         ioFailed=false
     }
     private fun writeCandidate(candidate:LudoSession):Boolean{
-        if(ioFailed||loadFailed||transaction.pending!=null)return false
+        if(backupBusy||ioFailed||loadFailed||transaction.pending!=null)return false
         val ok=transaction.submit(candidate.snapshot,lifetime){store.write(it)}
         if(ok)publish() else {ioFailed=true;message=getString(R.string.save_error)}
         return ok
@@ -383,7 +398,7 @@ class MainActivity:Activity(){
             if(playing)showGame() else showHome()
         }else{message=getString(R.string.save_error);if(playing)render() else showHome()}
     }
-    private fun canAdvance()=playing&&resumed&&!modal&&!rolling&&!moving&&!ioFailed
+    private fun canAdvance()=playing&&resumed&&!modal&&!rolling&&!moving&&!ioFailed&&!backupBusy
     private fun freezeTimer(){turnClock.pause()}
     private fun timerPhase(s:LudoSession)=s.snapshot.matchId+":"+s.state.rolls+":"+s.state.turn+":"+s.pending
     private fun startTimer(s:LudoSession,ticket:Long){
@@ -620,12 +635,12 @@ class MainActivity:Activity(){
             })
     }
     private fun confirmImport(){
-        if(ioFailed||transaction.pending!=null)return
+        if(backupBusy||ioFailed||transaction.pending!=null)return
         showDialog(dialogBuilder().setTitle(R.string.progress_import).setMessage(R.string.progress_import_confirm)
             .setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.progress_import){_,_->launchBackup(true)})
     }
     private fun launchBackup(importing:Boolean){
-        if(ioFailed||transaction.pending!=null)return
+        if(backupBusy||ioFailed||transaction.pending!=null)return
         val intent=android.content.Intent(if(importing)android.content.Intent.ACTION_OPEN_DOCUMENT else android.content.Intent.ACTION_CREATE_DOCUMENT).apply{
             addCategory(android.content.Intent.CATEGORY_OPENABLE);type="application/json"
             if(!importing)putExtra(android.content.Intent.EXTRA_TITLE,"FOSS-Ludo-progress.json")
@@ -636,24 +651,50 @@ class MainActivity:Activity(){
     @Deprecated("Activity result callback for the system document picker")
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:android.content.Intent?){
         super.onActivityResult(requestCode,resultCode,data)
-        if(requestCode !in 801..802||resultCode!=RESULT_OK||ioFailed||transaction.pending!=null)return
+        if(requestCode !in 801..802||resultCode!=RESULT_OK||backupBusy||ioFailed||transaction.pending!=null)return
         val uri=data?.data?:return
-        try{
-            if(requestCode==801){
-                val current=checkNotNull(transaction.committed)
-                val bytes=ProgressBackup.encode(current)
-                checkNotNull(contentResolver.openOutputStream(uri,"wt")).use{it.write(bytes)}
-            }else{
-                val candidate=checkNotNull(contentResolver.openInputStream(uri)).use{ProgressBackup.read(it)}
-                stopPresentation()
-                if(!transaction.replace(candidate){store.write(it)}){
-                    loadFailed=false;ioFailed=true;message=getString(R.string.save_error);showHome();return
+        val exporting=requestCode==801
+        val exportRecord=transaction.committed
+        if(exporting&&exportRecord==null)return
+        backupBusy=true
+        stopPresentation()
+        dialog?.setOnDismissListener(null);dialog?.dismiss();dialog=null;modal=false
+        showHome()
+        // The worker receives only an immutable record and application resolver.
+        // No provider call or backup JSON encoding/decoding runs on the UI thread.
+        val resolver=applicationContext.contentResolver
+        backupScope.launch{
+            try{
+                if(exporting){
+                    withContext(Dispatchers.IO){
+                        val bytes=ProgressBackup.encode(checkNotNull(exportRecord))
+                        checkNotNull(resolver.openOutputStream(uri,"wt")).use{it.write(bytes)}
+                    }
+                }else{
+                    val candidate=withContext(Dispatchers.IO){
+                        checkNotNull(resolver.openInputStream(uri)).use{ProgressBackup.read(it)}
+                    }
+                    // On Main, stage exactly one validated record. Clear the old
+                    // countdown before staging so a failed write and retry also
+                    // start the imported phase fresh. The private atomic commit
+                    // stays serialized with all other MatchTransaction mutations.
+                    turnClock.clear()
+                    if(!transaction.replace(candidate){store.write(it)}){
+                        loadFailed=false;ioFailed=true;message=getString(R.string.save_error)
+                        return@launch
+                    }
+                    publish();loadFailed=false;message="";displayFace=session?.pending?:0
                 }
-                publish();loadFailed=false;message="";displayFace=session?.pending?:0;turnClock.clear()
-                showHome()
+                Toast.makeText(this@MainActivity,R.string.progress_done,Toast.LENGTH_SHORT).show()
+            }catch(e:CancellationException){
+                throw e
+            }catch(_:Exception){
+                Toast.makeText(this@MainActivity,R.string.progress_file_error,Toast.LENGTH_LONG).show()
+            }finally{
+                backupBusy=false
+                if(!isDestroyed&&!isFinishing)showHome()
             }
-            Toast.makeText(this,R.string.progress_done,Toast.LENGTH_SHORT).show()
-        }catch(_:Exception){Toast.makeText(this,R.string.progress_file_error,Toast.LENGTH_LONG).show()}
+        }
     }
     private fun showAchievements(){progressDialogs.showAchievements(lifetime,session)}
     private fun shareResult(s:LudoSession){
@@ -715,5 +756,5 @@ class MainActivity:Activity(){
         showDialog(dialogBuilder().setTitle(file).setMessage(assets.open("licenses/"+file).bufferedReader().use{it.readText()}).setPositiveButton(getString(R.string.ok),null))
     }
     @Deprecated("Legacy back navigation for API 24 compatibility")
-    override fun onBackPressed(){if(intro?.visible==true){intro?.dismiss();intro=null;return};if(ioFailed&&playing)showHome() else if(playing)pauseMenu() else super.onBackPressed()}
+    override fun onBackPressed(){if(backupBusy){super.onBackPressed();return};if(intro?.visible==true){intro?.dismiss();intro=null;return};if(ioFailed&&playing)showHome() else if(playing)pauseMenu() else super.onBackPressed()}
 }
