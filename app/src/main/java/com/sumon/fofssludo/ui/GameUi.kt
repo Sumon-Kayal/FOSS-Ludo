@@ -17,7 +17,7 @@ enum class GameTheme(val label:String,val background:Int,val surface:Int,val tex
     LIGHT("Classic light",0xFFFAF8EF.toInt(),0xFFFFFFFF.toInt(),0xFF172338.toInt(),0xFF526174.toInt(),0xFF2859A7.toInt()),
     DARK("Midnight dark",0xFF172338.toInt(),0xFF29384F.toInt(),0xFFF8FAFF.toInt(),0xFFBDC9DB.toInt(),0xFF3978CF.toInt()),
     WOOD("Wood",0xFFB58D60.toInt(),0xFFFFF1D8.toInt(),0xFF302318.toInt(),0xFF5D4836.toInt(),0xFF704625.toInt()),
-    FELT("Green felt",0xFF205C42.toInt(),0xFFEAF4E8.toInt(),0xFF17382A.toInt(),0xFF405B4D.toInt(),0xFF246D4D.toInt())
+    FELT("Green felt",0xFFC5DEC9.toInt(),0xFFEAF4E8.toInt(),0xFF17382A.toInt(),0xFF405B4D.toInt(),0xFF246D4D.toInt())
 }
 class SvgAssetCache(private val context:Context) {
     private val pictures=mutableMapOf<String,Picture?>()

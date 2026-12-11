@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.sumon.fofssludo.ui
+
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.view.MotionEvent
+import android.view.View
+import kotlin.math.*
+
+/** Original software 3D cube renderer. Physics is presentation, never the RNG. */
+class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(context){
+    data class V(val x:Float,val y:Float,val z:Float){
+        operator fun plus(b:V)=V(x+b.x,y+b.y,z+b.z)
+        operator fun times(f:Float)=V(x*f,y*f,z*f)
+    }
+    data class Face(val number:Int,val n:V,val u:V,val v:V)
+    private val faces=listOf(
+        Face(1,V(0f,0f,1f),V(1f,0f,0f),V(0f,1f,0f)),
+        Face(6,V(0f,0f,-1f),V(-1f,0f,0f),V(0f,1f,0f)),
+        Face(2,V(1f,0f,0f),V(0f,0f,-1f),V(0f,1f,0f)),
+        Face(5,V(-1f,0f,0f),V(0f,0f,1f),V(0f,1f,0f)),
+        Face(3,V(0f,1f,0f),V(1f,0f,0f),V(0f,0f,-1f)),
+        Face(4,V(0f,-1f,0f),V(1f,0f,0f),V(0f,0f,1f)))
+    private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
+    private val path=Path()
+    private var animator:ValueAnimator?=null
+    private var fraction=1f
+    private var target=1
+    private var strength=1f
+    var dark=false
+        set(value){field=value;invalidate()}
+    var onThrow:((Float)->Unit)?=null
+    private var startX=0f;private var startY=0f
+    init{isClickable=true;isFocusable=true}
+    fun showFace(face:Int){target=face.coerceIn(1,6);invalidate()}
+    fun stop(){val a=animator;animator=null;a?.cancel();fraction=1f;invalidate()}
+    fun rollTo(face:Int,force:Float,done:()->Unit){
+        stop();target=face;strength=force.coerceIn(.6f,1.5f);fraction=0f
+        val a=ValueAnimator.ofFloat(0f,1f).apply{
+            duration=(1250*strength).toLong();interpolator=android.view.animation.LinearInterpolator()
+        }
+        animator=a
+        a.addUpdateListener{if(animator===a){fraction=it.animatedFraction;invalidate()}}
+        a.addListener(object:AnimatorListenerAdapter(){
+            override fun onAnimationEnd(animation:Animator){
+                if(animator!==a)return
+                animator=null;fraction=1f;invalidate();done()
+            }
+        });a.start()
+    }
+    private fun rx(p:V,a:Float)=V(p.x,p.y*cos(a)-p.z*sin(a),p.y*sin(a)+p.z*cos(a))
+    private fun ry(p:V,a:Float)=V(p.x*cos(a)+p.z*sin(a),p.y,-p.x*sin(a)+p.z*cos(a))
+    private fun rz(p:V,a:Float)=V(p.x*cos(a)-p.y*sin(a),p.x*sin(a)+p.y*cos(a),p.z)
+    private fun orient(p:V):V {
+        val half=(PI/2).toFloat()
+        val base=when(target){2->ry(p,-half);5->ry(p,half);3->rx(p,half);4->rx(p,-half);6->ry(p,2*half);else->p}
+        val remain=1f-fraction
+        // Angular velocity decays to zero; result face is fixed before motion.
+        val spin=remain*remain*strength
+        return rz(ry(rx(base,spin*12f-.18f),spin*17f+.22f),spin*9f)
+    }
+    private fun bounce():Float {
+        // Three ballistic arcs: restitution reduces each subsequent apex.
+        val t=fraction
+        val u:Float;val amplitude:Float
+        when{t<.48f->{u=t/.48f;amplitude=.34f}
+            t<.76f->{u=(t-.48f)/.28f;amplitude=.115f}
+            t<.92f->{u=(t-.76f)/.16f;amplitude=.036f}
+            else->return 0f}
+        return 4f*u*(1f-u)*amplitude*strength
+    }
+    private fun pips(n:Int):List<Pair<Float,Float>>{
+        val corners=listOf(-.48f to -.48f,.48f to -.48f,-.48f to .48f,.48f to .48f)
+        return when(n){1->listOf(0f to 0f);2->listOf(corners[0],corners[3]);3->listOf(corners[0],0f to 0f,corners[3]);4->corners;5->corners+(0f to 0f);else->corners+listOf(-.48f to 0f,.48f to 0f)}
+    }
+    override fun onDraw(c:Canvas){
+        super.onDraw(c)
+        if(width==0||height==0)return
+        cache.picture("dice/tray.svg")?.let{c.drawPicture(it,RectF(0f,0f,width.toFloat(),height.toFloat()))}
+        val size=min(width,height)*.23f
+        val lift=bounce()*height
+        val slide=(1-fraction)*(1-fraction)*sin(fraction*14f)*width*.17f
+        val cx=width/2f+slide;val cy=height*.54f-lift
+        paint.style=Paint.Style.FILL;paint.color=0x55172338
+        c.drawOval(cx-size, height*.77f-size*.15f,cx+size,height*.77f+size*.3f,paint)
+        fun project(v:V):Pair<Float,Float>{
+            val q=orient(v);val perspective=5f/(5f-q.z)
+            return cx+q.x*size*perspective to cy+q.y*size*perspective
+        }
+        fun polygon(points:List<Pair<Float,Float>>){path.reset();path.moveTo(points[0].first,points[0].second);for(pt in points.drop(1))path.lineTo(pt.first,pt.second);path.close()}
+        for(f in faces.filter{orient(it.n).z>.015f}.sortedBy{orient(it.n).z}){
+            val depth=orient(f.n).z
+            val pts=listOf(-1f to -1f,1f to -1f,1f to 1f,-1f to 1f).map{(u,v)->project(f.n+f.u*u+f.v*v)}
+            polygon(pts)
+            val shade=if(dark)(45+35*depth).toInt() else (195+55*depth).toInt()
+            paint.color=if(dark)Color.rgb(shade,shade+12,shade+30) else Color.rgb(shade,shade,shade-5)
+            paint.style=Paint.Style.FILL;c.drawPath(path,paint)
+            paint.style=Paint.Style.STROKE;paint.strokeWidth=max(1f,size*.055f);paint.color=0xFF172338.toInt();c.drawPath(path,paint)
+            paint.style=Paint.Style.FILL;paint.color=if(dark)Color.WHITE else 0xFF172338.toInt()
+            for((u,v) in pips(f.number)){
+                val ring=(0..15).map{i->val a=(2*PI*i/16).toFloat();project(f.n+f.u*(u+.13f*cos(a))+f.v*(v+.13f*sin(a)))}
+                polygon(ring);c.drawPath(path,paint)
+            }
+        }
+    }
+    override fun onTouchEvent(e:MotionEvent):Boolean{
+        if(!isEnabled)return false
+        when(e.actionMasked){
+            MotionEvent.ACTION_DOWN->{startX=e.x;startY=e.y;return true}
+            MotionEvent.ACTION_UP->{
+                val distance=hypot(e.x-startX,e.y-startY)
+                if(distance<12*resources.displayMetrics.density)performClick()
+                else onThrow?.invoke((.65f+distance/max(1,width)).coerceIn(.6f,1.5f))
+                return true
+            }
+            MotionEvent.ACTION_CANCEL->return true
+        };return true
+    }
+    override fun performClick():Boolean{super.performClick();onThrow?.invoke(1f);return true}
+}

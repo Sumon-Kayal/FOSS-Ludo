@@ -20,7 +20,12 @@ import com.sumon.fofssludo.ludo.LudoSave
 import com.sumon.fofssludo.ludo.LifetimeStats
 import com.sumon.fofssludo.ui.*
 import java.security.SecureRandom
-import kotlin.random.Random
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.SystemClock
+import kotlin.math.sqrt
 
 class MainActivity:Activity(){
     private val handler=Handler(Looper.getMainLooper())
@@ -43,12 +48,33 @@ class MainActivity:Activity(){
     private var sound=true
     private var haptics=true
     private var reduced=false
+    private var shake=false
+    private val sensors by lazy{getSystemService(SENSOR_SERVICE) as SensorManager}
+    private var lastShake=0L
+    private var shakeSamples=0
+    private val shakeListener=object:SensorEventListener{
+        override fun onAccuracyChanged(sensor:Sensor?,accuracy:Int){}
+        override fun onSensorChanged(event:SensorEvent){
+            if(!shake||!canAdvance()||session?.isBot!=false||session?.pending!=0){shakeSamples=0;return}
+            val v=event.values
+            val g=sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2])/SensorManager.GRAVITY_EARTH
+            shakeSamples=if(g>2.5f)shakeSamples+1 else 0
+            val now=SystemClock.elapsedRealtime()
+            if(shakeSamples>=2&&now-lastShake>1200){lastShake=now;shakeSamples=0;throwDie(g.coerceIn(.6f,1.5f))}
+        }
+    }
+    private fun registerShake(){
+        sensors.unregisterListener(shakeListener)
+        if(shake&&resumed&&playing)sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let{
+            sensors.registerListener(shakeListener,it,SensorManager.SENSOR_DELAY_GAME)
+        }
+    }
     private var dialog:AlertDialog?=null
     private lateinit var root:LinearLayout
     private lateinit var status:TextView
     private lateinit var board:LudoBoardView
     private lateinit var roll:Button
-    private lateinit var die:SvgView
+    private lateinit var die:DiceMotionView
     private lateinit var moves:LinearLayout
     private lateinit var cards:LinearLayout
     private lateinit var result:Button
@@ -59,7 +85,7 @@ class MainActivity:Activity(){
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         theme=runCatching{GameTheme.valueOf(prefs.getString("theme","LIGHT")!!)}.getOrDefault(GameTheme.LIGHT)
-        sound=prefs.getBoolean("sound",true);haptics=prefs.getBoolean("haptics",true);reduced=prefs.getBoolean("reduced",false)
+        sound=prefs.getBoolean("sound",true);haptics=prefs.getBoolean("haptics",true);reduced=prefs.getBoolean("reduced",false);shake=prefs.getBoolean("shake",false)
         audio=GameAudio(this)
         lifetime=LifetimeStats(prefs.getLong("stats_matches",0),prefs.getLong("stats_human",0),
             prefs.getLong("stats_ai",0),prefs.getLong("stats_rolls",0),prefs.getLong("stats_captures",0),
@@ -70,14 +96,14 @@ class MainActivity:Activity(){
         if(savedInstanceState?.getBoolean("playing")==true&&session!=null)showGame() else showHome()
     }
     override fun onSaveInstanceState(outState:Bundle){outState.putBoolean("playing",playing);super.onSaveInstanceState(outState)}
-    override fun onResume(){super.onResume();resumed=true;render();schedule()}
-    override fun onPause(){resumed=false;stopPresentation();audio.pause();super.onPause()}
+    override fun onResume(){super.onResume();resumed=true;registerShake();render();schedule()}
+    override fun onPause(){resumed=false;sensors.unregisterListener(shakeListener);stopPresentation();audio.pause();super.onPause()}
     override fun onDestroy(){handler.removeCallbacksAndMessages(null);dialog?.setOnDismissListener(null);dialog?.dismiss();audio.release();super.onDestroy()}
     private fun stopPresentation(){
         handler.removeCallbacksAndMessages(null);rolling=false;moving=false
         displayFace=session?.pending?.takeIf{it!=0}?:displayFace
         if(::board.isInitialized)board.cancelMotion()
-        if(::die.isInitialized){die.animate().cancel();die.rotation=0f;die.translationY=0f}
+        if(::die.isInitialized)die.stop()
     }
     private fun feedback(key:String,vibrate:Boolean=false){
         if(sound)audio.play(key)
@@ -127,7 +153,7 @@ class MainActivity:Activity(){
         add(parent,bar)
     }
     private fun showHome(){
-        stopPresentation();playing=false
+        stopPresentation();playing=false;registerShake()
         val c=screen(true);c.gravity=Gravity.CENTER_HORIZONTAL
         c.addView(icon("branding/app_icon.svg",92,92))
         add(c,label("FOSS Ludo",32f).apply{gravity=Gravity.CENTER;setTypeface(null,android.graphics.Typeface.BOLD)})
@@ -151,7 +177,7 @@ class MainActivity:Activity(){
     }
     private fun showGame(){
         if(session==null){showHome();return}
-        stopPresentation();playing=true;lastCards="";lastMoves=""
+        stopPresentation();playing=true;registerShake();lastCards="";lastMoves=""
         val compact=resources.configuration.screenHeightDp<480 || resources.configuration.fontScale>1.3f
         val landscape=resources.configuration.orientation==Configuration.ORIENTATION_LANDSCAPE
         val c=screen(compact&&!landscape)
@@ -163,8 +189,8 @@ class MainActivity:Activity(){
         status=label("",15f).apply{gravity=Gravity.CENTER;accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE;setPadding(0,dp(3),0,dp(3))}
         board=LudoBoardView(this,theme).apply{onToken={choose(it)}}
         val bar=row()
-        die=SvgView(this,cache).apply{asset="dice/face_1.svg";importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES;setOnClickListener{if(roll.isEnabled)throwDie()}}
-        bar.addView(die,LinearLayout.LayoutParams(dp(60),dp(60)))
+        die=DiceMotionView(this,cache).apply{dark=theme==GameTheme.DARK;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES;onThrow={if(roll.isEnabled)throwDie(it)}}
+        bar.addView(die,LinearLayout.LayoutParams(dp(94),dp(76)))
         roll=button("Roll dice",true){throwDie()}
         bar.addView(roll,LinearLayout.LayoutParams(0,dp(54),1f).apply{leftMargin=dp(8)})
         moves=row()
@@ -222,7 +248,8 @@ class MainActivity:Activity(){
         roll.alpha=if(roll.isEnabled)1f else .55f
         roll.text=if(rolling)"Rolling…" else "Roll dice"
         val face=displayFace.takeIf{it in 1..6}?:1
-        die.asset=if(theme==GameTheme.DARK)"dice/textures/dark_"+face+".svg" else "dice/face_"+face+".svg"
+        if(!rolling)die.showFace(face)
+        die.isEnabled=roll.isEnabled
         die.contentDescription=if(rolling)"Dice rolling" else if(displayFace==0)"Dice ready" else "Dice "+displayFace
         result.visibility=if(st.winner>=0&&!moving&&!ioFailed)View.VISIBLE else View.GONE
         val moveKey=legal.toString()+":"+ioFailed
@@ -258,22 +285,15 @@ class MainActivity:Activity(){
             }else if(s.isBot)handler.postDelayed({if(canAdvance()&&session===s)s.botMove()?.let{applyMove(it)}},420)
         }else if(s.isBot)handler.postDelayed({if(canAdvance()&&session===s)throwDie()},650)
     }
-    private fun throwDie(){
+    private fun throwDie(force:Float=1f){
         val s=session?:return
         if(!canAdvance()||s.pending!=0||s.state.winner>=0)return
         val value=dice.roll();s.commitRoll(value)
         if(!save()){render();return}
         rolling=true;message="";feedback("roll",true);render()
-        fun finish(){displayFace=value;rolling=false;die.rotation=0f;die.translationY=0f;feedback("land",true);render();schedule()}
-        if(reduced){finish();return}
-        fun frame(i:Int){
-            if(!resumed||!playing||modal||session!==s)return
-            if(i==12){displayFace=value;die.rotation=0f;die.translationY=0f;render();handler.postDelayed({finish()},200);return}
-            displayFace=Random.nextInt(1,7);die.rotation=(i*73%360).toFloat()
-            die.translationY=if(i%2==0)-dp((12-i).coerceAtLeast(0)).toFloat() else 0f
-            render();handler.postDelayed({frame(i+1)},if(i<10)80L else 100L)
-        }
-        frame(0)
+        fun finish(){displayFace=value;rolling=false;die.showFace(value);feedback("land",true);render();schedule()}
+        if(reduced||(Build.VERSION.SDK_INT>=26&&!android.animation.ValueAnimator.areAnimatorsEnabled())){finish();return}
+        die.rollTo(value,force){if(playing&&resumed&&!modal&&session===s)finish()}
     }
     private fun choose(k:Int){
         val s=session?:return
@@ -292,7 +312,7 @@ class MainActivity:Activity(){
             feedback(if(r.state.winner>=0)"win" else if(r.captured.isNotEmpty())"capture" else "step",true)
             render();schedule()
         }
-        if(reduced){done();return}
+        if(reduced||(Build.VERSION.SDK_INT>=26&&!android.animation.ValueAnimator.areAnimatorsEnabled())){done();return}
         moving=true;render()
         board.animateMove(before,k,r){if(playing&&resumed&&!modal&&session===s)done()}
     }
@@ -356,11 +376,12 @@ class MainActivity:Activity(){
         val s=CheckBox(this).apply{text="Sound effects";isChecked=sound}
         val h=CheckBox(this).apply{text="Haptic feedback";isChecked=haptics}
         val m=CheckBox(this).apply{text="Reduce motion";isChecked=reduced}
-        fields.addView(s);fields.addView(h);fields.addView(m)
+        val sh=CheckBox(this).apply{text="Shake to roll (optional)";isChecked=shake;isEnabled=sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)!=null}
+        fields.addView(s);fields.addView(h);fields.addView(m);fields.addView(sh)
         showDialog(AlertDialog.Builder(this).setTitle("Settings").setView(fields).setNegativeButton("Cancel",null).setPositiveButton("Save"){_,_->
             theme=group.findViewById<RadioButton>(group.checkedRadioButtonId)?.tag as? GameTheme?:theme
-            sound=s.isChecked;haptics=h.isChecked;reduced=m.isChecked
-            prefs.edit().putString("theme",theme.name).putBoolean("sound",sound).putBoolean("haptics",haptics).putBoolean("reduced",reduced).apply()
+            sound=s.isChecked;haptics=h.isChecked;reduced=m.isChecked;shake=sh.isChecked&&sh.isEnabled
+            prefs.edit().putString("theme",theme.name).putBoolean("sound",sound).putBoolean("haptics",haptics).putBoolean("reduced",reduced).putBoolean("shake",shake).apply()
             if(playing)showGame() else showHome()
         })
     }

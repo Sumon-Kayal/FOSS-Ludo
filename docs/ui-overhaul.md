@@ -1,5 +1,11 @@
-# Native UI overhaul
+# Native UI and gameplay polish
 
-GPLv3 Kotlin / Android Views, no new runtime libraries. Home, local/AI setup, pause, settings, results, current-match statistics and milestones, illustrated rules, theme palette, responsive landscape board/controls, insets, cached SVG controls, SoundPool feedback and step/capture animations. The secure dice result and final move are committed before presentation. Backgrounding or opening a modal cancels presentation and retains committed state. Rules and save format are unchanged.
+Original GPLv3 Kotlin, no new runtime libraries. The prior UI overhaul passed Android CI. This revision adds:
+- Three geometry-identical board SVG variants, plus existing wood/felt surroundings.
+- Player names, mixed AI seats (seat one remains human), per-seat counters, v1-to-v2 save migration, atomic completed-match statistics, rematch configuration and milestones.
+- Software-projected 3D dice with opposite faces summing to seven, damped spin, ballistic bounce arcs, perspective, shading and an existing SVG tray. Tap, swipe or optional accelerometer shake changes presentation strength only. The secure result is persisted before animation. This is a constrained visual physics model, not an unconstrained rigid-body collision solver.
+- Compact-height and large-text scroll fallback, numbered legal tokens, improved stacking, finished-token artwork, system reduced-motion handling.
 
-Limits: themes currently change UI surfaces and dice artwork, not board texture; statistics/milestones are current-match only; 3D physics, player renaming, full translation and device accessibility testing remain pending. Portrait prioritizes a fixed board but very small windows/large text need device verification. Imported Kenney SVG sheets remain source-only. Audio is best effort. CI compilation and physical device testing are required before claiming release readiness.
+Statistics cover completed matches recorded by the upgraded version. Earlier v1 saves have no per-seat counts; those begin at zero. Match IDs prevent duplicate counting when the same completed match is saved again. The board geometry and game rules are unchanged. No network permission, external physics dependency or telemetry.
+
+Remaining work: full localization, device accessibility and motion calibration, detailed match history, and physical-device testing. Visual changes must be tested on phones/tablets before a stable release.
