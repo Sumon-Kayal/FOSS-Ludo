@@ -7,8 +7,8 @@
 <p align="center">A free, open-source, entirely offline Ludo game for Android, built with native Kotlin.</p>
 
 <p align="center">
-  <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml?query=branch%3AUpdate00"><img alt="Android build" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml/badge.svg?branch=Update00"></a>
-  <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/regression.yml?query=branch%3AUpdate00"><img alt="Regression tests" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/regression.yml/badge.svg?branch=Update00"></a>
+  <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml?query=branch%3Amain"><img alt="Android build" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/regression.yml?query=branch%3Amain"><img alt="Regression tests" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/regression.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="GPL v3" src="https://img.shields.io/badge/license-GPLv3-blue.svg"></a>
   <img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-3DDC84">
   <img alt="Development alpha" src="https://img.shields.io/badge/status-alpha-orange">
@@ -25,10 +25,10 @@ The application is written in Kotlin with native Android views, editable SVG art
 ## Features
 
 - **Offline gameplay:** 2–4 local players, pass-and-play, computer opponents, optional complete rankings and four-seat 2-vs-2 teams.
-- **Customizable rules:** Chogan, FOSS Classic and FOSS Traditional presets; configurable blockades and bonus-roll rules, two- or four-token games, selectable starting colour and player names.
+- **Customizable rules:** Chogan, FOSS Classic and FOSS Traditional presets; configurable blockades and bonus-roll rules, two- or four-token games, selectable starting colour, player names and 12 built-in avatar choices with live previews.
 - **Computer opponents:** Easy, medium and hard difficulty, configurable per AI seat.
 - **Dice:** Secure random outcomes, 3D presentation with simulated gravity, bounce, tray-wall collisions and friction; tap, swipe, hold-to-throw and optional shake/tilt controls. Motion affects presentation only, not the result.
-- **Board and controls:** Four themes (Light, Dark, Wood and Felt) with setup previews, animated tokens, legal destination and capture previews, optional sole-token auto-move; illustrated setup and victory effects.
+- **Board and controls:** Four themes (Light, Dark, Wood and Felt) with setup previews, animated tokens, legal destination and capture previews, optional sole-token auto-move; illustrated setup, skippable animated startup and victory effects.
 - **Local progress:** Up to eight local match slots (active plus seven archived), optional per-action countdowns, atomic match saves, resume, persistent achievements, dice-frequency statistics, winning streaks and the latest 50 completed matches.
 - **Practice and results:** Seven interactive scripted exercises, corner-aligned player panels, wide-screen layout and optional result sharing through the Android share sheet.
 - **Accessibility:** Colour-independent token symbols, descriptive move buttons, reduced motion and adjustable animation speed.
@@ -38,9 +38,9 @@ The game intentionally has no online, LAN or Bluetooth multiplayer. All gameplay
 
 ## Download
 
-Development APKs are available from [GitHub Actions](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml?query=branch%3AUpdate00).
+Development APKs are available from [GitHub Actions](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml?query=branch%3Amain).
 
-1. Open the latest successful **Android debug build** for `Update00`.
+1. Open the latest successful **Android debug build** for `main`.
 2. Download the **FOSS-Ludo-debug** artifact (GitHub sign-in may be required).
 3. Extract the archive to obtain `FOSS-Ludo.apk` and `SHA256SUMS`.
 4. Install the APK on Android 7.0 or later.
@@ -68,7 +68,7 @@ sha256sum -c SHA256SUMS
 Install Android Studio or configure the Android SDK, JDK and `ANDROID_HOME` locally. No separately installed Gradle is required.
 
 ```sh
-git clone --branch Update00 https://github.com/Sumon-Kayal/FOSS-Ludo.git
+git clone --branch main https://github.com/Sumon-Kayal/FOSS-Ludo.git
 cd FOSS-Ludo
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```

@@ -7,3 +7,9 @@
 - Dialog surfaces and dark text/control theme updated; existing theme preview, destination indicators, confetti, speed settings and token symbols retained.
 
 Physical-device layout, TalkBack and locale recreation verification remain pending. No audio or network implementation changes.
+
+## Startup and avatar completion
+
+- Cold starts at the home screen display a short, skippable icon/name animation over the already initialized UI. It respects reduced motion, supported system animation settings and the selected speed. It does not delay save loading, reappear on configuration recreation or survive backgrounding.
+- Each seat can select a default colour avatar or one of 12 original bundled SVG designs with a live preview. Presets are available completely offline and are independent of player colour. Rematches and saved slots retain the selections. Snapshot version 5 reads versions 1–4 with the original colour avatar as fallback. Arbitrary photo imports are not supported.
+- Existing native adaptive icons, dialog themes, practice, sharing, corner panels and wide layout remain intact. Device visual and accessibility testing is still required.

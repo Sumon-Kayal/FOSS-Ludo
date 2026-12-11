@@ -166,4 +166,19 @@
     <string name="result_copied">ফলাফল কপি হয়েছে</string>
     <string name="match_duration">সময়কাল: %1$d সেকেন্ড</string>
     <string name="place_number">স্থান %1$d</string>
+    <string name="player_avatar">খেলোয়াড় %1$d-এর অবতার</string>
+    <string name="avatar_auto">খেলোয়াড়ের রঙ</string>
+    <string name="avatar_star">তারা</string>
+    <string name="avatar_robot">রোবট</string>
+    <string name="avatar_cat">বিড়াল</string>
+    <string name="avatar_fox">শিয়াল</string>
+    <string name="avatar_owl">পেঁচা</string>
+    <string name="avatar_panda">পান্ডা</string>
+    <string name="avatar_crown">মুকুট</string>
+    <string name="avatar_rocket">রকেট</string>
+    <string name="avatar_leaf">পাতা</string>
+    <string name="avatar_moon">চাঁদ</string>
+    <string name="avatar_dice">পাশা</string>
+    <string name="avatar_shield">ঢাল</string>
+    <string name="skip_intro">ভূমিকা এড়িয়ে যান</string>
 </resources>

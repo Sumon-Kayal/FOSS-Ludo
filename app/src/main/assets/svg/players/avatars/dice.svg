@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+<!-- Original FOSS Ludo artwork; SPDX-License-Identifier: GPL-3.0-only -->
+<circle cx="48" cy="48" r="44" fill="#985A87" stroke="#172338" stroke-width="3"/>
+<rect x="23" y="23" width="50" height="50" rx="12" fill="#FFFDF2" stroke="#172338" stroke-width="4"/><g fill="#172338"><circle cx="35" cy="35" r="5"/><circle cx="61" cy="35" r="5"/><circle cx="48" cy="48" r="5"/><circle cx="35" cy="61" r="5"/><circle cx="61" cy="61" r="5"/></g>
+</svg>

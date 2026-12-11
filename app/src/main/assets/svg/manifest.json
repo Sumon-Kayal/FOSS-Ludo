@@ -2,7 +2,7 @@
   "appName": "FOSS Ludo",
   "applicationId": "com.sumon.fofssludo",
   "license": "GPL-3.0",
-  "svgCount": 145,
+  "svgCount": 157,
   "existing": [
     "dice/face_1.svg",
     "dice/face_2.svg",
@@ -670,6 +670,66 @@
       "file": "board/ludo_board_felt.svg",
       "width": 600,
       "height": 600
+    },
+    {
+      "file": "players/avatars/star.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "players/avatars/robot.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "players/avatars/cat.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "players/avatars/fox.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "players/avatars/owl.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "players/avatars/panda.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "players/avatars/crown.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "players/avatars/rocket.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "players/avatars/leaf.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "players/avatars/moon.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "players/avatars/dice.svg",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "players/avatars/shield.svg",
+      "width": 96,
+      "height": 96
     }
   ],
   "notes": "All SVGs are editable source artwork. Convert or render at runtime. UI icons use dark strokes; tint for dark theme. Button and player-panel labels are drawn by the Android UI."

@@ -7,8 +7,8 @@ import com.sumon.fofssludo.ludo.LudoSession.Snapshot
 
 object LudoSave {
     fun encode(s:Snapshot):String=JSONObject().apply{
-        put("version",4);put("pending",s.pending);put("bots",s.versusBots);put("level",s.level.name)
-        put("names",JSONArray(s.names));put("botSeats",JSONArray(s.botSeats.sorted()))
+        put("version",5);put("pending",s.pending);put("bots",s.versusBots);put("level",s.level.name)
+        put("names",JSONArray(s.names));put("avatars",JSONArray(s.avatars.map{it.name}));put("botSeats",JSONArray(s.botSeats.sorted()))
         put("seatRolls",JSONArray(s.seatRolls));put("captures",JSONArray(s.captures))
         put("matchId",s.matchId);put("seatLevels",JSONArray(s.seatLevels.map{it.name}))
         put("faces",JSONArray(s.faces));put("startedAt",s.startedAt);put("finishedAt",s.finishedAt);put("autoMove",s.autoMove)
@@ -21,7 +21,7 @@ object LudoSave {
         put("rolls",s.state.rolls);put("variant",s.state.variant.name);put("mode",s.state.mode.name);put("order",JSONArray(s.state.order));put("timerSeconds",s.timerSeconds)
     }.toString()
     fun decode(raw:String):Snapshot?=runCatching{
-        val j=JSONObject(raw);val version=j.getInt("version");require(version in 1..4)
+        val j=JSONObject(raw);val version=j.getInt("version");require(version in 1..5)
         val c=j.getJSONArray("colours");val p=j.getJSONArray("positions")
         require(c.length() in 2..4 && p.length()==c.length())
         val n=j.getInt("tokens");require(n in listOf(2,4))
@@ -44,7 +44,8 @@ object LudoSave {
             captures=ints("captures"),matchId=j.getString("matchId"))
         val result=if(version<3)legacy else legacy.copy(
             seatLevels=j.getJSONArray("seatLevels").let{a->List(a.length()){E.Level.valueOf(a.getString(it))}},
-            faces=ints("faces"),startedAt=j.getLong("startedAt"),finishedAt=j.getLong("finishedAt"),autoMove=j.getBoolean("autoMove"),timerSeconds=if(version<4)0 else j.getInt("timerSeconds"))
+            faces=ints("faces"),startedAt=j.getLong("startedAt"),finishedAt=j.getLong("finishedAt"),autoMove=j.getBoolean("autoMove"),timerSeconds=if(version<4)0 else j.getInt("timerSeconds"),
+            avatars=if(version<5)basic.avatars else j.getJSONArray("avatars").let{a->require(a.length()==colours.size);List(a.length()){PlayerAvatar.valueOf(a.getString(it))}})
         LudoSession(result) // validate
         result
     }.getOrNull()

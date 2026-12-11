@@ -166,4 +166,19 @@
     <string name="result_copied">Result copied</string>
     <string name="match_duration">Duration: %1$d s</string>
     <string name="place_number">Place %1$d</string>
+    <string name="player_avatar">Player %1$d avatar</string>
+    <string name="avatar_auto">Match player colour</string>
+    <string name="avatar_star">Star</string>
+    <string name="avatar_robot">Robot</string>
+    <string name="avatar_cat">Cat</string>
+    <string name="avatar_fox">Fox</string>
+    <string name="avatar_owl">Owl</string>
+    <string name="avatar_panda">Panda</string>
+    <string name="avatar_crown">Crown</string>
+    <string name="avatar_rocket">Rocket</string>
+    <string name="avatar_leaf">Leaf</string>
+    <string name="avatar_moon">Moon</string>
+    <string name="avatar_dice">Dice</string>
+    <string name="avatar_shield">Shield</string>
+    <string name="skip_intro">Skip intro</string>
 </resources>

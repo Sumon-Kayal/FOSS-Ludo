@@ -166,4 +166,19 @@
     <string name="result_copied">परिणाम कॉपी हुआ</string>
     <string name="match_duration">अवधि: %1$d सेकंड</string>
     <string name="place_number">स्थान %1$d</string>
+    <string name="player_avatar">खिलाड़ी %1$d का अवतार</string>
+    <string name="avatar_auto">खिलाड़ी का रंग</string>
+    <string name="avatar_star">तारा</string>
+    <string name="avatar_robot">रोबोट</string>
+    <string name="avatar_cat">बिल्ली</string>
+    <string name="avatar_fox">लोमड़ी</string>
+    <string name="avatar_owl">उल्लू</string>
+    <string name="avatar_panda">पांडा</string>
+    <string name="avatar_crown">मुकुट</string>
+    <string name="avatar_rocket">रॉकेट</string>
+    <string name="avatar_leaf">पत्ता</string>
+    <string name="avatar_moon">चाँद</string>
+    <string name="avatar_dice">पासा</string>
+    <string name="avatar_shield">ढाल</string>
+    <string name="skip_intro">परिचय छोड़ें</string>
 </resources>
