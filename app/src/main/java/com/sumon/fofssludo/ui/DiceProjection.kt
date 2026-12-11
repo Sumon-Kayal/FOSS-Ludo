@@ -37,6 +37,9 @@ internal class DiceProjection{
         z=depth(a,b,c)
     }
     fun depth(a:Float,b:Float,c:Float)=m[6]*a+m[7]*b+m[8]*c
+    // Camera is five unit lengths away; a plane at unit normal distance is
+    // visible only when the camera is on its outer side.
+    fun isVisible(depth:Float)=depth>.2001f
     fun project(a:Float,b:Float,c:Float,cx:Float,cy:Float,size:Float){
         transform(a,b,c)
         val perspective=5f/(5f-z)

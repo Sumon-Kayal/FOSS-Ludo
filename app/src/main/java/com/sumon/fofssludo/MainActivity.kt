@@ -75,19 +75,24 @@ class MainActivity:Activity(){
         override fun onAccuracyChanged(sensor:Sensor?,accuracy:Int){}
         override fun onSensorChanged(event:SensorEvent){
             val v=event.values
+            @Suppress("DEPRECATION")
+            val rotation=windowManager.defaultDisplay.rotation
+            val gx=DiceInput.screenX(v[0],v[1],rotation)/SensorManager.GRAVITY_EARTH
+            val gy=DiceInput.screenY(v[0],v[1],rotation)/SensorManager.GRAVITY_EARTH
             if(tilt&&resumed&&playing){
-                tiltX=tiltX*.85f-v[0]/SensorManager.GRAVITY_EARTH*.15f
-                tiltY=tiltY*.85f+v[1]/SensorManager.GRAVITY_EARTH*.15f
+                tiltX=tiltX*.85f+gx*.15f
+                tiltY=tiltY*.85f+gy*.15f
             }
             if(!shake||!canAdvance()||session?.isBot!=false||session?.pending!=0){shakeSamples=0;return}
             val g=sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2])/SensorManager.GRAVITY_EARTH
             shakeSamples=if(g>2.5f)shakeSamples+1 else 0
             val now=SystemClock.elapsedRealtime()
-            if(shakeSamples>=2&&now-lastShake>1200){lastShake=now;shakeSamples=0;throwDie(g.coerceIn(.6f,1.5f))}
+            if(shakeSamples>=2&&now-lastShake>1200){lastShake=now;shakeSamples=0;val input=DiceInput.shake(g,gx,gy);throwDie(input.force,input.dx,input.dy)}
         }
     }
     private fun registerShake(){
         sensors.unregisterListener(shakeListener)
+        shakeSamples=0;tiltX=0f;tiltY=0f
         if((shake||tilt)&&resumed&&playing)sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let{
             sensors.registerListener(shakeListener,it,SensorManager.SENSOR_DELAY_GAME)
         }

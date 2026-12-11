@@ -11,6 +11,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
 import kotlin.math.*
 
@@ -33,7 +34,6 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
     private var animator:ValueAnimator?=null
     private var fraction=1f
     private var target=1
-    private var strength=1f
     private var trajectory=emptyList<TrayPhysics.Sample>()
     private var motion=TrayPhysics.Sample(0f,0f,0f,0f)
     var tiltX=0f
@@ -45,18 +45,20 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
     var onThrow:((TrayPhysics.Throw)->Unit)?=null
     private var startX=0f;private var startY=0f
     private var touchActive=false
+    private var velocity:VelocityTracker?=null
     init{isClickable=true;isFocusable=true}
     fun showFace(face:Int){val next=face.coerceIn(1,6);if(target!=next){target=next;invalidate()}}
-    private fun cancelGesture(){touchActive=false;parent?.requestDisallowInterceptTouchEvent(false)}
+    private fun cancelGesture(){touchActive=false;velocity?.recycle();velocity=null;parent?.requestDisallowInterceptTouchEvent(false)}
     override fun setEnabled(enabled:Boolean){if(!enabled)cancelGesture();super.setEnabled(enabled)}
     override fun onDetachedFromWindow(){stop();super.onDetachedFromWindow()}
     fun stop(){cancelGesture();val a=animator;animator=null;a?.cancel();fraction=1f;motion=TrayPhysics.Sample(0f,0f,0f,0f);invalidate()}
     fun rollTo(face:Int,input:TrayPhysics.Throw,done:()->Unit){
-        stop();target=face;strength=input.force.coerceIn(.6f,1.5f);fraction=0f
-        trajectory=TrayPhysics.trajectory(input,tiltX,tiltY)
+        val previous=target
+        stop();target=face.coerceIn(1,6);fraction=0f
+        trajectory=TrayPhysics.trajectory(input,tiltX,tiltY,TrayPhysics.relativeStart(previous,target))
         motion=trajectory.first()
         val a=ValueAnimator.ofFloat(0f,1f).apply{
-            duration=(1450*strength*animationScale).toLong();interpolator=android.view.animation.LinearInterpolator()
+            duration=(1500*animationScale.coerceIn(.65f,1.5f)).toLong();interpolator=android.view.animation.LinearInterpolator()
         }
         animator=a
         a.addUpdateListener{if(animator===a){fraction=it.animatedFraction;motion=TrayPhysics.sample(trajectory,fraction);invalidate()}}
@@ -96,18 +98,29 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
         val size=min(width,height)*.105f
         val cx=width/2f+motion.x*width
         val ground=height*.60f+motion.y*height
-        val cy=ground-motion.z*height
-        paint.style=Paint.Style.FILL;paint.color=0x55172338
-        rect.set(cx-size,ground+size*.55f,cx+size,ground+size*1.15f)
-        shadowArt?.let{c.drawPicture(it,rect)}?:c.drawOval(rect,paint)
         projection.prepare(target,motion.rotation)
+        // Keep the projected lowest cube corner above the tray surface even
+        // as its apparent vertical extent changes during a tumble.
+        var bottom=Float.NEGATIVE_INFINITY
+        for(i in 0..7){
+            projection.project(if(i and 1==0)-1f else 1f,if(i and 2==0)-1f else 1f,
+                if(i and 4==0)-1f else 1f,0f,0f,size)
+            bottom=max(bottom,projection.y)
+        }
+        val clearance=motion.z/TrayPhysics.HALF_EDGE*size
+        val floor=ground+size*.65f
+        val cy=floor-bottom-clearance
+        val shadowScale=(1f-motion.z*1.8f).coerceIn(.55f,1f)
+        paint.style=Paint.Style.FILL;paint.color=Color.argb((85*shadowScale).toInt(),23,35,56)
+        rect.set(cx-size*shadowScale,floor-size*.15f*shadowScale,cx+size*shadowScale,floor+size*.45f*shadowScale)
+        shadowArt?.let{c.drawPicture(it,rect)}?:c.drawOval(rect,paint)
         var count=0
         // Stable insertion sort of at most six faces; no filter/sort collections.
         for(i in faces.indices){
             val n=faces[i].n
             val depth=projection.depth(n.x,n.y,n.z)
             depths[i]=depth
-            if(depth<=.015f)continue
+            if(!projection.isVisible(depth))continue
             var j=count
             while(j>0&&depths[visible[j-1]]>depth){visible[j]=visible[j-1];j--}
             visible[j]=i;count++
@@ -135,19 +148,17 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
     override fun onTouchEvent(e:MotionEvent):Boolean{
         if(!isEnabled){cancelGesture();return false}
         when(e.actionMasked){
-            MotionEvent.ACTION_DOWN->{parent?.requestDisallowInterceptTouchEvent(true);touchActive=true;startX=e.x;startY=e.y;downAt=e.eventTime;return true}
+            MotionEvent.ACTION_DOWN->{cancelGesture();parent?.requestDisallowInterceptTouchEvent(true);touchActive=true;startX=e.x;startY=e.y;downAt=e.eventTime;velocity=VelocityTracker.obtain().also{it.addMovement(e)};return true}
+            MotionEvent.ACTION_MOVE->{if(touchActive)velocity?.addMovement(e);return true}
             MotionEvent.ACTION_POINTER_DOWN,MotionEvent.ACTION_CANCEL->{cancelGesture();return true}
             MotionEvent.ACTION_UP->{
                 if(!touchActive){cancelGesture();return true}
+                val tracker=velocity
+                tracker?.addMovement(e);tracker?.computeCurrentVelocity(1000)
+                val input=DiceInput.gesture(e.x-startX,e.y-startY,e.eventTime-downAt,
+                    tracker?.xVelocity?:0f,tracker?.yVelocity?:0f,width.toFloat(),resources.displayMetrics.density)
                 cancelGesture()
-                val dx=e.x-startX;val dy=e.y-startY
-                val distance=hypot(dx,dy)
-                val held=(e.eventTime-downAt).coerceIn(0L,1200L)
-                if(distance<12*resources.displayMetrics.density&&held<300)performClick()
-                else{
-                    val force=(.6f+distance/max(1,width)+held/1500f).coerceIn(.6f,1.5f)
-                    onThrow?.invoke(if(distance<1f)TrayPhysics.Throw(force) else TrayPhysics.Throw(force,dx,dy))
-                }
+                if(input==null)performClick() else onThrow?.invoke(input)
                 return true
             }
         };return true
