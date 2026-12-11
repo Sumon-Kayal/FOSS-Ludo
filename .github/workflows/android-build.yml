@@ -1,7 +1,7 @@
 name: Android debug build
 on:
   push:
-    branches: [main, Update00]
+    branches: [main, 'Update*']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -29,6 +29,7 @@ jobs:
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/FOSS-Ludo.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/FOSS-Ludo.apk
           cd dist
           sha256sum FOSS-Ludo.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4

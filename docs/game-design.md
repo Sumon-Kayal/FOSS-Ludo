@@ -281,12 +281,12 @@ Milestone names and sequence are proposed, not established branch names beyond U
 - Test concurrent taps, shake/touch collision, cancellation, rotation, pause, process death and recovery with a committed roll.
 - Verify all SVGs parse and render; check launcher and board on different screen densities. Check board artwork matches the logical coordinate map.
 - Test accessibility with TalkBack, large text, reduced motion and color-independent controls.
-- Build and test debug/release variants in CI; verify the final APK identity, GPL notices, dependency licenses and corresponding source instructions.
+- Build and test the debug variant in CI; verify the test APK signature, application identity, GPL notices, dependency licenses and corresponding source instructions. Production signing and F-Droid packaging are deferred.
 - No unresolved turn-state corruption, crashes in normal play or known dice manipulation in the stable release.
 
 ## 16. Current status and non-goals
 
-Update00 includes the secure Kotlin dice engine, three rules variants, AI, local saves, themed SVG boards, home/setup/gameplay/pause/settings/results screens, sound/haptics, animated token movement and captures, mixed human/AI seats, names, persistent completed-match statistics, English/Bengali/Hindi UI resources and a constrained software 3D dice presentation. Android debug CI has passed for the themed-board and 3D-dice revisions. Further device performance, accessibility, motion calibration, translations and signed-release testing are required.
+Update00 includes the secure Kotlin dice engine, three rules variants, AI, local saves, themed SVG boards, home/setup/gameplay/pause/settings/results screens, sound/haptics, animated token movement and captures, mixed human/AI seats, names, persistent completed-match statistics, English/Bengali/Hindi UI resources and a constrained software 3D dice presentation. Android debug CI has passed for the themed-board and 3D-dice revisions. Further device performance, accessibility, motion calibration, translations and debug-signed test-release verification are required.
 
 Do not add gambling, paid random outcomes, competitive ranking infrastructure or proprietary services to the initial offline scope. Keep each implementation change focused on the agreed game design.
 

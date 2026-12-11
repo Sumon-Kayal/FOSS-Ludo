@@ -20,7 +20,7 @@ FOSS Ludo brings the traditional physical-board experience to Android without re
 
 The application is written in Kotlin with native Android views, editable SVG artwork and a software-rendered 3D die. It does not use a WebView or an embedded browser game.
 
-**Development status:** Alpha (`0.1.0-dev`). Debug builds and automated tests are available; production signing, physical-device verification and further feature development are pending.
+**Development status:** Alpha (`0.1.0-dev`). Debug builds and automated tests are available. The current distribution scope is debug-signed test prereleases only; production signing and F-Droid distribution are deferred. Physical-device verification is pending.
 
 ## Features
 
@@ -52,6 +52,12 @@ sha256sum -c SHA256SUMS
 ```
 
 > These APKs are debug-signed development builds, not stable production releases. Android may require permission to install apps from the selected file manager. CI artifacts expire after seven days.
+
+## Test releases
+
+Use the manual [Debug-signed test release workflow](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/test-release.yml) after it exists on the default branch. Select the source branch and enter a unique tag such as `test-0.1.0-01`. The workflow runs the static checks and JVM tests, assembles the debug APK, verifies its signature and publishes a GitHub prerelease containing `FOSS-Ludo.apk`, `SHA256SUMS` and `signing-info.txt`. GitHub supplies the corresponding source archives. No production signing credentials are required.
+
+Debug keys generated on fresh CI runners may differ. If Android rejects an update because the certificates differ, export progress before uninstalling the previous build. Restore the backup after installation. Do not use these APKs for production distribution. See [test release instructions](docs/test-release.md).
 
 ## Build from source
 
@@ -126,10 +132,10 @@ third-party/          # Attribution and source assets
 ## Roadmap
 
 - Verify the new ranking, team, timer and multi-save modes on physical devices.
-- Improve player profiles, history and data management.
+- Verify player profiles, history, reset and backup/restore on physical devices.
 - Polish accessibility, UI, animation and device performance.
 - Add original recorded sound effects.
-- Prepare signed releases and distribution metadata.
+- Validate debug-signed test prereleases, instrumentation coverage, lint, dependency notices and device compatibility. Production signing and F-Droid packaging are out of scope for this phase.
 
 Network multiplayer is outside the project scope.
 
