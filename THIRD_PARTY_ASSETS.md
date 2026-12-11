@@ -36,3 +36,24 @@ The OGG files are packaged assets only; playback is not yet wired into the game.
 - `third-party/assets/kenney/ui-pack/License.txt` — `a8334da095dea694756ae286fdb3d70a50dbdc83`
 - `app/src/main/assets/audio/kenney/boardgame-pack/chipsCollide1.ogg` — `9eea3d6f07e0ef1c75bbc227c0b86eba6f438053`
 - `app/src/main/assets/audio/kenney/boardgame-pack/dieThrow2.ogg` — `4e876b222986a2c0557d26460db49589e6c35b10`
+
+## Kenney Impact Sounds and Interface Sounds
+
+Author: Kenney. License: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+Original sources: https://kenney.nl/assets/impact-sounds and https://kenney.nl/assets/interface-sounds.
+Mirror: https://github.com/Mcamento8/open-game-sfx-index/tree/main/audio
+
+- `app/src/main/assets/audio/kenney/impact-sounds/impactGeneric_light_000.ogg` — `d0a32de2dfbe38e19e0297a047c7dfc77a7ab487`
+- `app/src/main/assets/audio/kenney/impact-sounds/impactPlank_medium_000.ogg` — `70d13ee308b5df8d330bf427bd23e9e1da778683`
+- `app/src/main/assets/audio/kenney/interface-sounds/click_001.ogg` — `7ca77c7186126ce177640aad0c7ccc4c59bf4446`
+- `app/src/main/assets/audio/kenney/interface-sounds/confirmation_001.ogg` — `78f119c626bd8e9c18a19c0c9175d3e37d3a7a22`
+- `app/src/main/assets/audio/kenney/interface-sounds/error_001.ogg` — `c146db9a36b6809c5d05e02df34039d52627a72f`
+- `app/src/main/assets/audio/kenney/interface-sounds/switch_001.ogg` — `8a0985174584fee1e0292985b3ac009ddc51ae18`
+
+Audio suitability is provisional; playback and device testing are pending. No other third-party assets are claimed as imported.
+
+## Pending external sources
+
+- Ludo by khurs10101: https://opengameart.org/content/ludo (CC BY 4.0). The download was inaccessible; do not add without attribution and file inspection.
+- Kenney Board Game Info: https://opengameart.org/content/board-game-info (CC0). Download not retrieved.
+- Keep the original FOSS Ludo board and its logical coordinates unchanged until alternative board artwork is validated.
