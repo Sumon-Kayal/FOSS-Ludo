@@ -67,6 +67,7 @@ class MainActivity:Activity(){
     private var playing=false
     private val turnClock=com.sumon.fofssludo.ludo.TurnClock{SystemClock.elapsedRealtime()}
     private lateinit var timerLabel:TextView
+    private val hudAvatars=mutableMapOf<Int,PlayerHudAvatar>()
     private var displayFace=0
     private var message=""
     private var theme=GameTheme.LIGHT
@@ -297,7 +298,7 @@ class MainActivity:Activity(){
         cards=row();bottomCards=row()
         status=label("",15f).apply{gravity=Gravity.CENTER;accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE;setPadding(0,dp(3),0,dp(3))}
         timerLabel=label("",14f).apply{gravity=Gravity.CENTER;visibility=View.GONE;setCompoundDrawablesRelative(cache.icon("ui/icons/timer.svg",dp(18),theme.text),null,null,null);compoundDrawablePadding=dp(6)}
-        board=LudoBoardView(this,theme).apply{onToken={choose(it)};showSymbols=symbols;showPreview=preview;animationScale=this@MainActivity.animationScale}
+        board=LudoBoardView(this,theme).apply{onToken={choose(it)};showSymbols=symbols;showPreview=preview;animateHints=!reduced;animationScale=this@MainActivity.animationScale}
         val bar=row()
         die=DiceMotionView(this,cache).apply{dark=theme==GameTheme.DARK;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES;onThrow={if(roll.isEnabled)throwDie(it.force,it.dx,it.dy)};animationScale=this@MainActivity.animationScale}
         bar.addView(die,LinearLayout.LayoutParams(dp(if(wide)140 else 94),dp(if(wide)112 else 76)))
@@ -339,7 +340,7 @@ class MainActivity:Activity(){
         val legal=if(active&&!s.isBot)s.legalMoves() else emptyList()
         val cardKey=st.turn.toString()+":"+st.winner+":"+st.positions+":"+theme+":"+s.snapshot.avatars
         if(lastCards!=cardKey){
-            lastCards=cardKey;cards.removeAllViews();bottomCards.removeAllViews()
+            lastCards=cardKey;cards.removeAllViews();bottomCards.removeAllViews();hudAvatars.clear()
             fun corner(line:LinearLayout,colour:E.Colour){
                 val i=st.colours.indexOf(colour)
                 val params=LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(2),dp(2),dp(2),dp(2))}
@@ -350,11 +351,23 @@ class MainActivity:Activity(){
                     setPadding(dp(6),dp(4),dp(6),dp(4))
                 }
                 val avatarSize=if(resources.configuration.fontScale>1.3f||resources.configuration.screenWidthDp<360)24 else 32
-                card.addView(icon(s.snapshot.avatars[i].asset(colour),avatarSize,avatarSize))
+                val avatar=PlayerHudAvatar(this,col).apply{
+                    addView(icon(s.snapshot.avatars[i].asset(colour),avatarSize,avatarSize),
+                        FrameLayout.LayoutParams(-1,-1,Gravity.CENTER))
+                }
+                hudAvatars[i]=avatar
+                card.addView(avatar,LinearLayout.LayoutParams(dp(avatarSize+8),dp(avatarSize+8)))
                 val t=column()
                 t.addView(label(playerName(s,i),14f).apply{setTypeface(null,android.graphics.Typeface.BOLD);maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;contentDescription=playerName(s,i)})
                 val place=if(st.mode==E.Mode.RANKED&&i in st.order)" • "+getString(R.string.place_number,st.order.indexOf(i)+1) else ""
                 t.addView(label(st.positions[i].count{it==E.HOME}.toString()+"/"+st.tokenCount+getString(R.string.home_suffix)+if(i==st.turn&&st.winner<0)getString(R.string.turn_suffix)+place else place,12f,true))
+                val dots=row().apply{importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS}
+                repeat(st.tokenCount){k->
+                    val filled=k<st.positions[i].count{it==E.HOME}
+                    dots.addView(View(this).apply{background=rounded(if(filled)col else theme.surface,dp(4).toFloat(),col)},
+                        LinearLayout.LayoutParams(dp(8),dp(8)).apply{rightMargin=dp(4)})
+                }
+                t.addView(dots)
                 card.addView(t,LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(4)})
                 line.addView(card,params)
             }
@@ -403,7 +416,7 @@ class MainActivity:Activity(){
         }else{message=getString(R.string.save_error);if(playing)render() else showHome()}
     }
     private fun canAdvance()=playing&&resumed&&!modal&&!rolling&&!moving&&!ioFailed&&!backupBusy
-    private fun freezeTimer(){turnClock.pause()}
+    private fun freezeTimer(){turnClock.pause();hudAvatars.values.forEach{it.fraction=-1f}}
     private fun timerPhase(s:LudoSession)=s.snapshot.matchId+":"+s.state.rolls+":"+s.state.turn+":"+s.pending
     private fun startTimer(s:LudoSession,ticket:Long){
         if(!::timerLabel.isInitialized)return
@@ -417,6 +430,7 @@ class MainActivity:Activity(){
             if(!canAdvance()||session!==s||ticket!=generation)return
             val left=turnClock.remaining()
             timerLabel.text=getString(R.string.time_left,(left+999)/1000)
+            hudAvatars[s.state.turn]?.fraction=left/(seconds*1000f)
             if(left>0){handler.postDelayed({tick()},minOf(left,250L));return}
             freezeTimer()
             // A timed-out unrolled phase forfeits the turn. A committed die must
