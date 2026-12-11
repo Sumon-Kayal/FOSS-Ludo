@@ -286,7 +286,7 @@ Milestone names and sequence are proposed, not established branch names beyond U
 
 ## 16. Current status and non-goals
 
-Update00 now includes the secure Kotlin dice engine, SVG artwork, license, design documentation, native rules and AI, a save-state controller and a basic Android match/setup interface. Gradle configuration has been added but the Android build has not yet been verified. Production screens, 3D physics, audio and polish remain future implementation tasks. No physical-device performance or compatibility claim is made by this design.
+Update00 includes the secure Kotlin dice engine, three rules variants, AI, local saves, themed SVG boards, home/setup/gameplay/pause/settings/results screens, sound/haptics, animated token movement and captures, mixed human/AI seats, names, persistent completed-match statistics, English/Bengali/Hindi UI resources and a constrained software 3D dice presentation. Android debug CI has passed for the themed-board and 3D-dice revisions. Further device performance, accessibility, motion calibration, translations and signed-release testing are required.
 
 Do not add gambling, paid random outcomes, competitive ranking infrastructure or proprietary services to the initial offline scope. Keep each implementation change focused on the agreed game design.
 

@@ -9,7 +9,7 @@ Free, open-source native Android Ludo, with fair dice and the classic physical-b
 
 ## Update00 development snapshot
 
-Native Kotlin port of Chogan Ludo's rules, AI, quick/full matches and board geometry. FOSS Ludo's secure dice engine remains authoritative. Includes native match/setup prototype, local save/restore and the existing 142 SVG assets. No Carrom, WebView or embedded web game is used.
+Native Kotlin Android game with three rule variants (including traditional blockades), 2–4 seats, quick/full games, mixed human/AI play, local saves, custom names, four board themes, sound/haptics, animated tokens, software 3D dice and optional shake/swipe. English, Bengali and Hindi UI resources. Original 145 SVG runtime assets plus separately licensed Kenney artwork and sounds. No Carrom, WebView or embedded web game is used.
 
 ## Build
 
@@ -19,7 +19,7 @@ JDK 17, Gradle 8.10.2 and Android SDK 35. Minimum Android API 24. Gradle wrapper
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-The Android build and device testing have not yet been verified.
+Android debug CI has compiled and tested the native game, including the themed-board and 3D-dice commits. The current commit has its own CI run. Physical-device testing and production signing remain pending.
 
 See [game design](docs/game-design.md), [native port](docs/chogan-ludo-port.md), [assets](docs/assets.md) and [dice design](docs/realistic-dice-engine.md).
 

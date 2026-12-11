@@ -8,4 +8,4 @@ Original GPLv3 Kotlin, no new runtime libraries. The prior UI overhaul passed An
 
 Statistics cover completed matches recorded by the upgraded version. Earlier v1 saves have no per-seat counts; those begin at zero. Match IDs prevent duplicate counting when the same completed match is saved again. The board geometry and game rules are unchanged. No network permission, external physics dependency or telemetry.
 
-Remaining work: full localization, device accessibility and motion calibration, detailed match history, and physical-device testing. Visual changes must be tested on phones/tablets before a stable release.
+English, Bengali and Hindi translations are provided in Android resources, with Android 13+ per-app language selection available through system settings. Other upstream languages remain untranslated. Remaining work: device accessibility and motion calibration, detailed match history, physical-device testing and additional languages. Visual changes must be tested on phones/tablets before a stable release.

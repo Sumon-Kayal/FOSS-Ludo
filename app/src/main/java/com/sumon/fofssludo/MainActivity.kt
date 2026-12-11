@@ -131,13 +131,18 @@ class MainActivity:Activity(){
         if(Build.VERSION.SDK_INT>=30)window.setDecorFitsSystemWindows(false)
         else window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         root.setOnApplyWindowInsetsListener{v,i->
-            @Suppress("DEPRECATION")
-            v.setPadding(i.systemWindowInsetLeft,i.systemWindowInsetTop,i.systemWindowInsetRight,i.systemWindowInsetBottom)
+            if(Build.VERSION.SDK_INT>=30){
+                val safe=i.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+                v.setPadding(safe.left,safe.top,safe.right,safe.bottom)
+            }else{
+                @Suppress("DEPRECATION")
+                v.setPadding(i.systemWindowInsetLeft,i.systemWindowInsetTop,i.systemWindowInsetRight,i.systemWindowInsetBottom)
+            }
             i
         }
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility=window.decorView.systemUiVisibility and (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
-        if(theme==GameTheme.LIGHT||theme==GameTheme.WOOD){
+        if(theme!=GameTheme.DARK){
             @Suppress("DEPRECATION")
             window.decorView.systemUiVisibility=window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         }
@@ -211,7 +216,7 @@ class MainActivity:Activity(){
     }
     private fun playerName(s:LudoSession,i:Int):String {
         val colour=getString(when(s.state.colours[i]){E.Colour.RED->R.string.colour_red;E.Colour.GREEN->R.string.colour_green;E.Colour.YELLOW->R.string.colour_yellow;E.Colour.BLUE->R.string.colour_blue})
-        val custom=s.snapshot.names[i].ifBlank{colour}
+        val custom=s.snapshot.names[i].let{if(it.isBlank())colour else it+" ("+colour+")"}
         return custom+(if(s.isBotSeat(i))getString(R.string.ai_suffix) else "")
     }
     private fun render(){
@@ -371,14 +376,15 @@ class MainActivity:Activity(){
     private fun showSettings(){
         val fields=column().apply{setPadding(dp(16),dp(8),dp(16),dp(8))}
         val group=RadioGroup(this)
-        GameTheme.entries.forEach{t->group.addView(RadioButton(this).apply{id=View.generateViewId();text=getString(t.labelRes);tag=t;minHeight=dp(48);isChecked=t==theme})}
+        GameTheme.entries.forEach{t->group.addView(RadioButton(this).apply{id=View.generateViewId();text=getString(t.labelRes);tag=t;minHeight=dp(48)})}
+        group.check(group.getChildAt(theme.ordinal).id)
         fields.addView(group)
         val s=CheckBox(this).apply{text=getString(R.string.sound);isChecked=sound}
         val h=CheckBox(this).apply{text=getString(R.string.haptics);isChecked=haptics}
         val m=CheckBox(this).apply{text=getString(R.string.reduce_motion);isChecked=reduced}
         val sh=CheckBox(this).apply{text=getString(R.string.shake_roll);isChecked=shake;isEnabled=sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)!=null}
         fields.addView(s);fields.addView(h);fields.addView(m);fields.addView(sh)
-        showDialog(AlertDialog.Builder(this).setTitle(getString(R.string.settings)).setView(fields).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.save)){_,_->
+        showDialog(AlertDialog.Builder(this).setTitle(getString(R.string.settings)).setView(ScrollView(this).apply{addView(fields)}).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.save)){_,_->
             theme=group.findViewById<RadioButton>(group.checkedRadioButtonId)?.tag as? GameTheme?:theme
             sound=s.isChecked;haptics=h.isChecked;reduced=m.isChecked;shake=sh.isChecked&&sh.isEnabled
             prefs.edit().putString("theme",theme.name).putBoolean("sound",sound).putBoolean("haptics",haptics).putBoolean("reduced",reduced).putBoolean("shake",shake).apply()
