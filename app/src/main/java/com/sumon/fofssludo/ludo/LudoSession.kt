@@ -21,7 +21,7 @@ class LudoSession(initial: Snapshot) {
         snapshot=snapshot.copy(pending=face)
     }
     fun dead(): E.Dead? = if(pending==0)null else E.dead(state,pending)
-    fun legalMoves(): List<Int> = if(pending==0||dead()!=null)emptyList() else E.moves(state,pending)
+    fun legalMoves(): List<Int> = if(pending==0||dead()!=null)emptyList() else E.legalTokens(state,pending)
     fun pass() {
         check(pending!=0 && dead()!=null)
         snapshot=snapshot.copy(state=E.pass(state,pending),pending=0)

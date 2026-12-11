@@ -31,7 +31,7 @@ object BoardGeometry {
     fun spots(s:E.State,legal:List<Int>):List<Spot>{
         val all=s.positions.flatMapIndexed{seat,row->row.mapIndexed{k,p->
             Spot(seat,k,point(s.colours[seat],k,p,s.tokenCount),if(p==E.HOME).25f else .39f,
-                seat==s.turn && (k in legal || legal.any{row[it]==p}))
+                seat==s.turn && k in legal)
         }}
         return all.groupBy{it.centre}.values.flatMap{g->
             if(g.size==1)g else g.mapIndexed{i,t->

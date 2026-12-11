@@ -15,7 +15,7 @@ object LudoEngine {
     const val HOME = 56
     data class Cell(val x: Int, val y: Int)
     enum class Colour(val offset: Int) { RED(0), GREEN(13), YELLOW(26), BLUE(39) }
-    enum class Variant { CHOGAN, FOSS_CLASSIC }
+    enum class Variant { CHOGAN, FOSS_CLASSIC, FOSS_TRADITIONAL }
     enum class Level { EASY, MEDIUM, HARD }
     enum class Dead { THREE_SIXES, NO_MOVE }
 
@@ -74,13 +74,38 @@ object LudoEngine {
         return if(s.winner == -1) finished.isEmpty() else finished == listOf(s.winner) && s.turn == s.winner
     }
 
+    /** Same-colour stacks block opponents on ordinary shared-track cells.
+     * Star and entry cells always allow sharing in this project variant.
+     */
+    fun blockades(s: State, owner: Int): Set<Int> {
+        if(s.variant != Variant.FOSS_TRADITIONAL) return emptySet()
+        return s.positions[owner].map { square(s.colours[owner],it) }
+            .filter { it >= 0 && it !in safe }
+            .groupingBy { it }.eachCount().filterValues { it >= 2 }.keys
+    }
+
+    private fun blocked(s: State, seat: Int, from: Int, to: Int): Boolean {
+        if(s.variant != Variant.FOSS_TRADITIONAL) return false
+        val walls = s.positions.indices.filter { it != seat }
+            .flatMap { blockades(s,it) }.toSet()
+        val start = if(from == YARD) 0 else from + 1
+        return (start..minOf(to,LAST)).any { square(s.colours[seat],it) in walls }
+    }
+
     fun canMove(s: State,k: Int,roll: Int): Boolean {
         if(s.winner >= 0 || k !in 0 until s.tokenCount || roll !in 1..6) return false
+        if(roll == 6 && s.sixes == 2) return false
         val p = s.positions[s.turn][k]
-        return if(p == YARD) roll==6 else p < HOME && p+roll<=HOME
+        if(p == YARD) return roll == 6 && !blocked(s,s.turn,p,0)
+        return p < HOME && p+roll<=HOME && !blocked(s,s.turn,p,p+roll)
     }
+    /** UI exposes every legal token, including equivalent stacked pieces. */
+    fun legalTokens(s: State,roll: Int): List<Int> =
+        (0 until s.tokenCount).filter { canMove(s,it,roll) }
+
+    /** AI can omit equivalent destinations. */
     fun moves(s: State,roll: Int): List<Int> =
-        (0 until s.tokenCount).filter { canMove(s,it,roll) }.distinctBy { s.positions[s.turn][it] }
+        legalTokens(s,roll).distinctBy { s.positions[s.turn][it] }
     fun dead(s: State,roll: Int): Dead? = when {
         roll==6 && s.sixes==2 -> Dead.THREE_SIXES
         moves(s,roll).isEmpty() -> Dead.NO_MOVE
@@ -130,7 +155,7 @@ object LudoEngine {
             s.positions[seat].count{p->
                 val e=square(s.colours[seat],p)
                 val d=(sq-e+52)%52
-                e>=0&&d in 1..6&&p+d<=LAST
+                e>=0&&d in 1..6&&p+d<=LAST&&!blocked(s,seat,p,p+d)
             }
         }
     }

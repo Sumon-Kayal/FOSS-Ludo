@@ -179,7 +179,7 @@ class MainActivity:Activity(){
         val pieces=options("Tokens per player",listOf("Quick — 2","Full — 4"),1)
         val mode=options("Mode",listOf("Pass and play","Against computers"))
         val difficulty=options("AI difficulty",listOf("Easy","Medium","Hard"),1)
-        val rules=options("Rules",listOf("Chogan classic","FOSS classic"))
+        val rules=options("Rules",listOf("Chogan classic","FOSS classic","Traditional (blockades)"))
         handler.removeCallbacksAndMessages(null)
         AlertDialog.Builder(this).setTitle("New Ludo game").setView(fields)
             .setNegativeButton("Cancel"){_,_->schedule()}
@@ -199,7 +199,7 @@ class MainActivity:Activity(){
     }
     private fun showRules(){
         AlertDialog.Builder(this).setTitle("How to play").setMessage(
-            "Roll a six to leave the yard. Move a token by the rolled value. Land on an opponent to capture it unless the square is safe. Exact roll to finish. Three consecutive sixes end the turn. Chogan classic grants another roll after a capture or reaching home; FOSS classic only grants extra rolls for sixes."
+            "Roll a six to leave the yard. Move a token by the rolled value. Land on an opponent to capture it unless the square is safe. Exact roll to finish. Three consecutive sixes end the turn. Chogan classic grants another roll after a capture or reaching home. FOSS classic grants another roll for sixes, even when no move exists. Traditional mode uses blockades: two or more same-colour tokens on an ordinary track square stop opposing tokens from passing or landing there. Safe squares are exempt. Traditional mode grants bonus rolls for usable sixes only."
         ).setPositiveButton("OK",null).show()
     }
 }

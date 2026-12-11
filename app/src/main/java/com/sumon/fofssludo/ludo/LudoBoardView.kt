@@ -36,6 +36,16 @@ class LudoBoardView(context:Context):View(context) {
         canvas.drawPicture(board,area)
         val s=state?:return
         val unit=size/15
+        // Blockades use the same coordinate map as move validation.
+        for(seat in s.colours.indices) for(index in E.blockades(s,seat)){
+            val cell=E.track[index]
+            paint.color=0xFF172338.toInt()
+            paint.style=Paint.Style.STROKE
+            paint.strokeWidth=unit*.085f
+            canvas.drawRoundRect(x+(cell.x+.07f)*unit,y+(cell.y+.07f)*unit,
+                x+(cell.x+.93f)*unit,y+(cell.y+.93f)*unit,unit*.12f,unit*.12f,paint)
+            paint.style=Paint.Style.FILL
+        }
         for(t in spots){
             val px=x+t.centre.x*unit;val py=y+t.centre.y*unit
             val r=t.radius*unit
