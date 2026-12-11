@@ -114,4 +114,24 @@
     <string name="colour_yellow">"पीला"</string>
     <string name="colour_blue">"नीला"</string>
     <string name="load_error">सहेजा गया खेल पढ़ा नहीं जा सका। इसे बदला नहीं गया है। पुनर्प्राप्ति के लिए फिर प्रयास करें।</string>
+    <string name="choose_colour">"पहले खिलाड़ी का रंग (अन्य दक्षिणावर्त)"</string>
+    <string name="rule_block">"अवरोध चालू करें"</string>
+    <string name="rule_capture">"गोटी काटने पर अतिरिक्त पासा"</string>
+    <string name="rule_home">"घर पहुँचने पर अतिरिक्त पासा"</string>
+    <string name="rule_unusable">"चाल न होने पर भी छह पर अतिरिक्त पासा"</string>
+    <string name="auto_move">"एकमात्र वैध गोटी अपने आप चलाएँ"</string>
+    <string name="tilt_tray">"झुकाव संवेदनशील पासा ट्रे"</string>
+    <string name="symbols">"रंग से स्वतंत्र गोटी चिह्न"</string>
+    <string name="preview">"वैध गंतव्य और काटने के चिह्न दिखाएँ"</string>
+    <string name="fast_motion">"तेज़"</string>
+    <string name="normal_motion">"सामान्य"</string>
+    <string name="slow_motion">"धीमा"</string>
+    <string name="motion_speed">"एनीमेशन गति"</string>
+    <string name="advance_steps">"%1$d खाने चलें"</string>
+    <string name="face_counts">"दर्ज पासे के अंकों की आवृत्ति"</string>
+    <string name="best_streak">"मानव की सर्वाधिक लगातार जीत: "</string>
+    <string name="history">"खेल इतिहास"</string>
+    <string name="no_history">"अभी पूरा खेल दर्ज नहीं हुआ है।"</string>
+    <string name="minutes">"मिनट"</string>
+    <string name="first_capture">"पहली गोटी काटना"</string>
 </resources>

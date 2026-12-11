@@ -37,6 +37,11 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
     private var touch:BoardGeometry.Spot?=null
     private var touchX=0f
     private var touchY=0f
+    var showSymbols=false
+    var showPreview=true
+    var animationScale=1f
+    private var pendingFace=0
+    private var destinations:List<Pair<BoardGeometry.Point,Boolean>> = emptyList()
     private var animator:ValueAnimator?=null
     private var transient:List<BoardGeometry.Spot>?=null
     fun cancelMotion(){touch=null;val a=animator;animator=null;a?.cancel();transient=null;invalidate()}
@@ -50,7 +55,7 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
         val target=BoardGeometry.spots(move.state,emptyList())
         val duration=move.steps.size*125L
         val captureTime=if(move.captured.isEmpty())0L else 280L
-        val a=ValueAnimator.ofFloat(0f,1f).apply{this.duration=duration+captureTime;interpolator=android.view.animation.LinearInterpolator()}
+        val a=ValueAnimator.ofFloat(0f,1f).apply{this.duration=((duration+captureTime)*animationScale).toLong();interpolator=android.view.animation.LinearInterpolator()}
         animator=a
         a.addUpdateListener{
             if(animator!==a)return@addUpdateListener
@@ -77,8 +82,12 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
     var onToken:((Int)->Unit)?=null
 
     init { isClickable=true;contentDescription=context.getString(R.string.board_description) }
-    fun update(s:E.State?,legal:List<Int>){
-        touch=null;state=s;spots=s?.let{BoardGeometry.spots(it,legal)}?:emptyList();invalidate()
+    fun update(s:E.State?,legal:List<Int>,face:Int=0){
+        touch=null;state=s;spots=s?.let{BoardGeometry.spots(it,legal)}?:emptyList();pendingFace=face
+        destinations=if(s!=null&&showPreview&&face in 1..6)legal.mapNotNull{k->
+            E.play(s,k,face)?.let{r->BoardGeometry.point(s.colours[s.turn],k,r.state.positions[s.turn][k],s.tokenCount) to r.captured.isNotEmpty()}
+        }.distinct() else emptyList()
+        invalidate()
     }
     override fun onDraw(canvas:Canvas){
         super.onDraw(canvas)
@@ -100,6 +109,15 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
                 x+(cell.x+.93f)*unit,y+(cell.y+.93f)*unit,unit*.12f,unit*.12f,paint)
             paint.style=Paint.Style.FILL
         }
+        for((point,capture) in destinations){
+            val px=x+point.x*unit;val py=y+point.y*unit
+            paint.style=Paint.Style.STROKE;paint.strokeWidth=unit*.07f
+            paint.color=if(capture)0xFFB91C1C.toInt() else Color.WHITE
+            canvas.drawCircle(px,py,unit*.36f,paint)
+            paint.color=Color.BLACK;canvas.drawCircle(px,py,unit*.43f,paint)
+            if(capture){canvas.drawLine(px-unit*.2f,py-unit*.2f,px+unit*.2f,py+unit*.2f,paint);canvas.drawLine(px+unit*.2f,py-unit*.2f,px-unit*.2f,py+unit*.2f,paint)}
+            paint.style=Paint.Style.FILL
+        }
         for(t in transient?:spots){
             val px=x+t.centre.x*unit;val py=y+t.centre.y*unit
             val r=t.radius*unit
@@ -111,12 +129,13 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
             val art=if(transient==null&&s.positions[t.seat][t.token]==E.HOME)finished else tokens
             canvas.drawPicture(checkNotNull(art[s.colours[t.seat]]),RectF(px-r,py-r,px+r,py+r))
             // Label tokens independently of colour and match the selection buttons.
-            if(t.movable&&r>=7f){
+            if((t.movable||showSymbols)&&r>=5f){
                 paint.style=Paint.Style.FILL;paint.color=Color.WHITE
                 paint.textAlign=Paint.Align.CENTER;paint.textSize=r*.95f
                 paint.typeface=android.graphics.Typeface.DEFAULT_BOLD
                 paint.setShadowLayer(1.5f,0f,0f,Color.BLACK)
-                canvas.drawText((t.token+1).toString(),px,py-(paint.ascent()+paint.descent())/2,paint)
+                val marker=if(showSymbols)listOf("●","▲","■","◆")[s.colours[t.seat].ordinal]+(t.token+1) else (t.token+1).toString()
+                canvas.drawText(marker,px,py-(paint.ascent()+paint.descent())/2,paint)
                 paint.clearShadowLayer()
             }
         }

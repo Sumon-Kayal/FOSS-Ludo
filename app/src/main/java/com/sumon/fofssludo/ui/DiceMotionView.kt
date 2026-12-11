@@ -34,25 +34,33 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
     private var fraction=1f
     private var target=1
     private var strength=1f
+    private var trajectory=TrayPhysics.trajectory(TrayPhysics.Throw())
+    private var motion=TrayPhysics.Sample(0f,0f,0f,0f)
+    var tiltX=0f
+    var tiltY=0f
+    var animationScale=1f
+    private var downAt=0L
     var dark=false
         set(value){field=value;invalidate()}
-    var onThrow:((Float)->Unit)?=null
+    var onThrow:((TrayPhysics.Throw)->Unit)?=null
     private var startX=0f;private var startY=0f
     private var touchActive=false
     init{isClickable=true;isFocusable=true}
     fun showFace(face:Int){target=face.coerceIn(1,6);invalidate()}
-    fun stop(){touchActive=false;val a=animator;animator=null;a?.cancel();fraction=1f;invalidate()}
-    fun rollTo(face:Int,force:Float,done:()->Unit){
-        stop();target=face;strength=force.coerceIn(.6f,1.5f);fraction=0f
+    fun stop(){touchActive=false;val a=animator;animator=null;a?.cancel();fraction=1f;motion=TrayPhysics.Sample(0f,0f,0f,0f);invalidate()}
+    fun rollTo(face:Int,input:TrayPhysics.Throw,done:()->Unit){
+        stop();target=face;strength=input.force.coerceIn(.6f,1.5f);fraction=0f
+        trajectory=TrayPhysics.trajectory(input,tiltX,tiltY)
+        motion=trajectory.first()
         val a=ValueAnimator.ofFloat(0f,1f).apply{
-            duration=(1250*strength).toLong();interpolator=android.view.animation.LinearInterpolator()
+            duration=(1450*strength*animationScale).toLong();interpolator=android.view.animation.LinearInterpolator()
         }
         animator=a
-        a.addUpdateListener{if(animator===a){fraction=it.animatedFraction;invalidate()}}
+        a.addUpdateListener{if(animator===a){fraction=it.animatedFraction;motion=TrayPhysics.sample(trajectory,fraction);invalidate()}}
         a.addListener(object:AnimatorListenerAdapter(){
             override fun onAnimationEnd(animation:Animator){
                 if(animator!==a)return
-                animator=null;fraction=1f;invalidate();done()
+                animator=null;fraction=1f;motion=trajectory.last();invalidate();done()
             }
         });a.start()
     }
@@ -62,20 +70,8 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
     private fun orient(p:V):V {
         val half=(PI/2).toFloat()
         val base=when(target){2->ry(p,-half);5->ry(p,half);3->rx(p,half);4->rx(p,-half);6->ry(p,2*half);else->p}
-        val remain=1f-fraction
-        // Angular velocity decays to zero; result face is fixed before motion.
-        val spin=remain*remain*strength
-        return rz(ry(rx(base,spin*12f-.18f),spin*17f+.22f),spin*9f)
-    }
-    private fun bounce():Float {
-        // Three ballistic arcs: restitution reduces each subsequent apex.
-        val t=fraction
-        val u:Float;val amplitude:Float
-        when{t<.48f->{u=t/.48f;amplitude=.34f}
-            t<.76f->{u=(t-.48f)/.28f;amplitude=.115f}
-            t<.92f->{u=(t-.76f)/.16f;amplitude=.036f}
-            else->return 0f}
-        return 4f*u*(1f-u)*amplitude*strength
+        val spin=motion.spin
+        return rz(ry(rx(base,spin-.18f),spin*1.42f+.22f),spin*.75f)
     }
     private fun pips(n:Int):List<Pair<Float,Float>>{
         val corners=listOf(-.48f to -.48f,.48f to -.48f,-.48f to .48f,.48f to .48f)
@@ -85,12 +81,12 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
         super.onDraw(c)
         if(width==0||height==0)return
         cache.picture("dice/tray.svg")?.let{c.drawPicture(it,RectF(0f,0f,width.toFloat(),height.toFloat()))}
-        val size=min(width,height)*.23f
-        val lift=bounce()*height
-        val slide=(1-fraction)*(1-fraction)*sin(fraction*14f)*width*.17f
-        val cx=width/2f+slide;val cy=height*.54f-lift
+        val size=min(width,height)*.17f
+        val cx=width/2f+motion.x*width
+        val ground=height*.60f+motion.y*height
+        val cy=ground-motion.z*height
         paint.style=Paint.Style.FILL;paint.color=0x55172338
-        c.drawOval(cx-size, height*.77f-size*.15f,cx+size,height*.77f+size*.3f,paint)
+        c.drawOval(cx-size,ground+size*.65f,cx+size,ground+size*1.1f,paint)
         fun project(v:V):Pair<Float,Float>{
             val q=orient(v);val perspective=5f/(5f-q.z)
             return cx+q.x*size*perspective to cy+q.y*size*perspective
@@ -114,17 +110,22 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
     override fun onTouchEvent(e:MotionEvent):Boolean{
         if(!isEnabled){touchActive=false;return false}
         when(e.actionMasked){
-            MotionEvent.ACTION_DOWN->{touchActive=true;startX=e.x;startY=e.y;return true}
+            MotionEvent.ACTION_DOWN->{touchActive=true;startX=e.x;startY=e.y;downAt=e.eventTime;return true}
             MotionEvent.ACTION_POINTER_DOWN,MotionEvent.ACTION_CANCEL->{touchActive=false;return true}
             MotionEvent.ACTION_UP->{
                 if(!touchActive)return true
                 touchActive=false
-                val distance=hypot(e.x-startX,e.y-startY)
-                if(distance<12*resources.displayMetrics.density)performClick()
-                else onThrow?.invoke((.65f+distance/max(1,width)).coerceIn(.6f,1.5f))
+                val dx=e.x-startX;val dy=e.y-startY
+                val distance=hypot(dx,dy)
+                val held=(e.eventTime-downAt).coerceIn(0L,1200L)
+                if(distance<12*resources.displayMetrics.density&&held<300)performClick()
+                else{
+                    val force=(.6f+distance/max(1,width)+held/1500f).coerceIn(.6f,1.5f)
+                    onThrow?.invoke(if(distance<1f)TrayPhysics.Throw(force) else TrayPhysics.Throw(force,dx,dy))
+                }
                 return true
             }
         };return true
     }
-    override fun performClick():Boolean{if(!isEnabled)return false;super.performClick();onThrow?.invoke(1f);return true}
+    override fun performClick():Boolean{if(!isEnabled)return false;super.performClick();onThrow?.invoke(TrayPhysics.Throw());return true}
 }

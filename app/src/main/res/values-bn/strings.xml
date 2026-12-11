@@ -114,4 +114,24 @@
     <string name="colour_yellow">"হলুদ"</string>
     <string name="colour_blue">"নীল"</string>
     <string name="load_error">সংরক্ষিত খেলা পড়া যায়নি। এটি বদলানো হয়নি। পুনরুদ্ধারের জন্য আবার চেষ্টা করুন।</string>
+    <string name="choose_colour">"প্রথম খেলোয়াড়ের রং (বাকিরা ঘড়ির দিকে)"</string>
+    <string name="rule_block">"অবরোধ চালু করুন"</string>
+    <string name="rule_capture">"গুটি কাটলে অতিরিক্ত ছক্কা"</string>
+    <string name="rule_home">"ঘরে পৌঁছালে অতিরিক্ত ছক্কা"</string>
+    <string name="rule_unusable">"চাল না থাকলেও ছয়ে অতিরিক্ত ছক্কা"</string>
+    <string name="auto_move">"একমাত্র বৈধ গুটি স্বয়ংক্রিয়ভাবে চালান"</string>
+    <string name="tilt_tray">"কাত করলে ছক্কার ট্রে প্রভাবিত হবে"</string>
+    <string name="symbols">"রং ছাড়াও গুটির চিহ্ন"</string>
+    <string name="preview">"বৈধ গন্তব্য ও কাটার চিহ্ন দেখান"</string>
+    <string name="fast_motion">"দ্রুত"</string>
+    <string name="normal_motion">"স্বাভাবিক"</string>
+    <string name="slow_motion">"ধীর"</string>
+    <string name="motion_speed">"অ্যানিমেশনের গতি"</string>
+    <string name="advance_steps">"%1$d ঘর চালান"</string>
+    <string name="face_counts">"নথিভুক্ত ছক্কার সংখ্যা"</string>
+    <string name="best_streak">"মানুষের সর্বোচ্চ টানা জয়: "</string>
+    <string name="history">"খেলার ইতিহাস"</string>
+    <string name="no_history">"এখনও সম্পূর্ণ খেলার রেকর্ড নেই।"</string>
+    <string name="minutes">"মিনিট"</string>
+    <string name="first_capture">"প্রথম গুটি কাটা"</string>
 </resources>

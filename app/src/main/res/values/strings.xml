@@ -114,4 +114,24 @@
     <string name="colour_yellow">"Yellow"</string>
     <string name="colour_blue">"Blue"</string>
     <string name="load_error">Saved match could not be read. It has not been overwritten. Retry to recover it.</string>
+    <string name="choose_colour">"First player colour (others clockwise)"</string>
+    <string name="rule_block">"Enable blockades"</string>
+    <string name="rule_capture">"Bonus roll after capture"</string>
+    <string name="rule_home">"Bonus roll after reaching home"</string>
+    <string name="rule_unusable">"Bonus roll for an unusable six"</string>
+    <string name="auto_move">"Automatically move the only legal token"</string>
+    <string name="tilt_tray">"Tilt-sensitive dice tray"</string>
+    <string name="symbols">"Color-independent token symbols"</string>
+    <string name="preview">"Show legal destinations and captures"</string>
+    <string name="fast_motion">"Fast"</string>
+    <string name="normal_motion">"Normal"</string>
+    <string name="slow_motion">"Slow"</string>
+    <string name="motion_speed">"Animation speed"</string>
+    <string name="advance_steps">"Move %1$d spaces"</string>
+    <string name="face_counts">"Recorded dice face frequencies"</string>
+    <string name="best_streak">"Best consecutive human wins: "</string>
+    <string name="history">"Match history"</string>
+    <string name="no_history">"No completed matches recorded yet."</string>
+    <string name="minutes">"minutes"</string>
+    <string name="first_capture">"First capture"</string>
 </resources>
