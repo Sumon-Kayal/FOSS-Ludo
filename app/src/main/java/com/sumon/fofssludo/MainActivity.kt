@@ -776,6 +776,22 @@ class MainActivity:Activity(){
             line.addView(TextView(ctx).apply{text=getString(R.string.rank_number,i+1,playerName(s,seat));textSize=16f},LinearLayout.LayoutParams(0,-2,1f))
             c.addView(line)
         }
+        val standings=if(s.state.mode==E.Mode.RANKED)s.state.order else (E.winners(s.state)+s.state.colours.indices).distinct()
+        for(seat in standings){
+            val details=column().apply{
+                background=rounded(theme.surface,dp(12).toFloat(),colours[s.state.colours[seat].ordinal])
+                setPadding(dp(10),dp(8),dp(10),dp(8))
+            }
+            val heading=row()
+            heading.addView(icon(s.snapshot.avatars[seat].asset(s.state.colours[seat]),32,32))
+            heading.addView(label(playerName(s,seat),16f).apply{setTypeface(null,android.graphics.Typeface.BOLD)},
+                LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(8)})
+            details.addView(heading)
+            details.addView(label(s.state.positions[seat].count{it==E.HOME}.toString()+"/"+s.state.tokenCount+
+                getString(R.string.home_bullet)+s.snapshot.seatRolls[seat]+getString(R.string.rolls_bullet)+
+                s.snapshot.captures[seat]+getString(R.string.captures_suffix),14f,true))
+            c.addView(details,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(6)})
+        }
         c.addView(Button(ctx).apply{setText(R.string.share_result);isAllCaps=false;minHeight=dp(48);setOnClickListener{shareResult(s)}},LinearLayout.LayoutParams(-1,-2))
         showDialog(builder.setTitle(getString(R.string.match_complete)).setView(ScrollView(ctx).apply{addView(c)}).setPositiveButton(getString(R.string.rematch)){_,_->
             if(ioFailed||loadFailed||transaction.pending!=null||session!==s)return@setPositiveButton
