@@ -35,6 +35,7 @@ class AvatarPicker(context:Context,cache:SvgAssetCache,seat:Int,initial:PlayerAv
         addView(line,LayoutParams(-1,-2))
         refresh()
     }
+    fun choose(avatar:PlayerAvatar){spinner.setSelection(avatar.ordinal);refresh()}
     private fun refresh(){art.asset=selectedAvatar.asset(colour)}
     private fun label(avatar:PlayerAvatar)=when(avatar){
         PlayerAvatar.AUTO->R.string.avatar_auto

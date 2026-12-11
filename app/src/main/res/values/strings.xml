@@ -181,4 +181,23 @@
     <string name="avatar_dice">Dice</string>
     <string name="avatar_shield">Shield</string>
     <string name="skip_intro">Skip intro</string>
+    <string name="progress_profile_hint">Named human players use reusable local profiles. Leave a name blank for a guest. Select a previous name to reuse its avatar.</string>
+    <string name="progress_profile_limit">Use distinct human player names. Up to 128 local profiles are supported.</string>
+    <string name="progress_duration">%1$d min %2$d sec</string>
+    <string name="progress_fastest">Fastest human victory: %1$s</string>
+    <string name="progress_modes">Records by game mode</string>
+    <string name="progress_difficulties">Records by opponent difficulty</string>
+    <string name="progress_mixed">Mixed AI difficulty</string>
+    <string name="progress_local">Local human match</string>
+    <string name="progress_record">%1$d wins / %2$d matches • Best: %3$s</string>
+    <string name="progress_legacy_note">New breakdowns count matches completed after this update. Duration includes pauses and background time.</string>
+    <string name="progress_profiles">Player profiles</string>
+    <string name="progress_export">Export progress</string>
+    <string name="progress_import">Import progress</string>
+    <string name="progress_reset">Reset statistics</string>
+    <string name="progress_reset_confirm">Clear totals, history, streaks and personal records? Saved matches, profile names, avatars and unlocked achievements will remain. An unfinished match will count when completed.</string>
+    <string name="progress_import_confirm">Replace all saved matches, profiles, statistics and achievements with a backup? Export the current progress first if you want to keep it.</string>
+    <string name="progress_done">Progress operation completed</string>
+    <string name="progress_file_error">Could not read or write a valid progress backup.</string>
+    <string name="progress_history_captures">Captures: %1$d</string>
 </resources>

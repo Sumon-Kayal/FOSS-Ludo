@@ -25,6 +25,16 @@ class MatchTransaction(initial:Record?=null) {
         pending=current.copy(saved=current.saved.filter{it.matchId!=id})
         return retry(write)
     }
+    /** Replace the whole record (including saved slots) without recording a match again. */
+    fun replace(record:Record,write:(Record)->Boolean):Boolean{
+        check(pending==null)
+        pending=record
+        return retry(write)
+    }
+    fun resetStatistics(write:(Record)->Boolean):Boolean{
+        val current=checkNotNull(committed)
+        return replace(current.copy(stats=current.stats.reset(current.snapshot)),write)
+    }
     fun retry(write:(Record)->Boolean):Boolean {
         val candidate=pending?:return true
         if(!write(candidate))return false

@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.sumon.fofssludo.ludo
+
+import java.util.Locale
+import org.json.JSONObject
+import com.sumon.fofssludo.ludo.LudoEngine as E
+
+/** Counters survive history eviction. Named human seats opt into a reusable local
+ * profile; blank names are guests. Case-insensitive names are local identifiers. */
+data class RecordCounts(val played:Long=0,val wins:Long=0,val fastestMillis:Long=0){
+    init{require(played in 0..LIMIT&&wins in 0..played&&fastestMillis>=0)}
+    fun add(won:Boolean,duration:Long)=RecordCounts(
+        (played+1).coerceAtMost(LIMIT),(wins+if(won)1 else 0).coerceAtMost(LIMIT),
+        if(won&&duration>0&&(fastestMillis==0L||duration<fastestMillis))duration else fastestMillis)
+    companion object{const val LIMIT=1_000_000_000_000L}
+}
+data class LocalProfile(val name:String,val avatar:PlayerAvatar,val record:RecordCounts=RecordCounts()){
+    init{require(name.isNotBlank()&&name==name.trim()&&name.length<=40)}
+}
+data class AdvancedStats(val profiles:Map<String,LocalProfile> = emptyMap(),
+    val modes:Map<E.Mode,RecordCounts> = emptyMap(),
+    val difficulty:Map<String,RecordCounts> = emptyMap(),val fastestHumanMillis:Long=0){
+    init{
+        require(profiles.size<=MAX_PROFILES&&profiles.all{(id,value)->id==key(value.name)})
+        require(difficulty.keys.all{it in DIFFICULTIES}&&fastestHumanMillis>=0)
+    }
+    fun observe(s:LudoSession.Snapshot,completed:Boolean):AdvancedStats{
+        val names=profiles.toMutableMap()
+        val winners=if(completed)E.winners(s.state).toSet() else emptySet()
+        val duration=if(s.startedAt>0&&s.finishedAt>s.startedAt)s.finishedAt-s.startedAt else 0L
+        val named=s.names.indices.filter{it !in s.botSeats&&s.names[it].isNotBlank()}
+            .groupBy{key(s.names[it])}
+        for((id,seats) in named){
+            val old=names[id]?:if(names.size<MAX_PROFILES)LocalProfile(s.names[seats.first()].trim(),s.avatars[seats.first()]) else continue
+            names[id]=if(completed)old.copy(record=old.record.add(seats.any{it in winners},duration)) else old
+        }
+        if(!completed)return copy(profiles=names.toMap())
+        val won=winners.any{it !in s.botSeats}
+        val group=group(s)
+        return copy(profiles=names.toMap(),
+            modes=modes+(s.state.mode to (modes[s.state.mode]?:RecordCounts()).add(won,duration)),
+            difficulty=difficulty+(group to (difficulty[group]?:RecordCounts()).add(won,duration)),
+            fastestHumanMillis=if(won&&duration>0&&(fastestHumanMillis==0L||duration<fastestHumanMillis))duration else fastestHumanMillis)
+    }
+    fun reset()=AdvancedStats(profiles.mapValues{(_,p)->p.copy(record=RecordCounts())})
+    companion object{
+        const val MAX_PROFILES=128
+        val DIFFICULTIES=listOf("LOCAL","EASY","MEDIUM","HARD","MIXED")
+        fun key(name:String)=name.trim().lowercase(Locale.ROOT)
+        fun group(s:LudoSession.Snapshot):String{
+            val levels=s.botSeats.map{s.seatLevels[it]}.distinct()
+            return when(levels.size){0->"LOCAL";1->levels.single().name;else->"MIXED"}
+        }
+        fun canUse(names:List<String>,existing:Map<String,LocalProfile>):Boolean{
+            val keys=names.filter{it.isNotBlank()}.map(::key)
+            return keys.size==keys.distinct().size&&(existing.keys+keys).size<=MAX_PROFILES
+        }
+    }
+}
+
+/** Optional extension to format-1 records; older records retain their totals. */
+internal object AdvancedStatsCodec{
+    private fun counts(c:RecordCounts)=JSONObject().apply{
+        put("played",c.played);put("wins",c.wins);put("fastestMillis",c.fastestMillis)
+    }
+    private fun counts(j:JSONObject)=RecordCounts(j.getLong("played"),j.getLong("wins"),j.getLong("fastestMillis"))
+    fun encode(s:AdvancedStats)=JSONObject().apply{
+        put("fastestHumanMillis",s.fastestHumanMillis)
+        put("profiles",JSONObject().apply{for((key,p) in s.profiles)put(key,JSONObject().apply{
+            put("name",p.name);put("avatar",p.avatar.name);put("record",counts(p.record))
+        })})
+        put("modes",JSONObject().apply{for((key,c) in s.modes)put(key.name,counts(c))})
+        put("difficulty",JSONObject().apply{for((key,c) in s.difficulty)put(key,counts(c))})
+    }
+    fun decode(j:JSONObject):AdvancedStats{
+        fun <T> map(key:String,max:Int,read:(String,JSONObject)->T):Map<String,T>{
+            val objectMap=j.getJSONObject(key);require(objectMap.length()<=max)
+            return objectMap.keys().asSequence().associateWith{read(it,objectMap.getJSONObject(it))}
+        }
+        return AdvancedStats(
+            map("profiles",AdvancedStats.MAX_PROFILES){_,p->LocalProfile(p.getString("name"),PlayerAvatar.valueOf(p.getString("avatar")),counts(p.getJSONObject("record")))},
+            map("modes",E.Mode.entries.size){_,p->counts(p)}.mapKeys{E.Mode.valueOf(it.key)},
+            map("difficulty",AdvancedStats.DIFFICULTIES.size){_,p->counts(p)},
+            j.getLong("fastestHumanMillis"))
+    }
+}
