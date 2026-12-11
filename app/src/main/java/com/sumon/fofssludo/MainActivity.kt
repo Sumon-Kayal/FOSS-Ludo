@@ -378,15 +378,9 @@ class MainActivity:Activity(){
         val moveKey=legal.toString()+":"+ioFailed
         if(lastMoves!=moveKey){
             lastMoves=moveKey;moves.removeAllViews()
-            for(k in legal){
-                val move=E.play(st,k,s.pending)
-                val description=getString(R.string.token_prefix)+(k+1)+" • "+playerName(s,st.turn)+" • "+
-                    (if(move?.home==true)getString(R.string.token_home) else if(move?.captured?.isNotEmpty()==true)getString(R.string.capture_prefix)+move.captured.size+getString(R.string.capture_suffix) else getString(R.string.advance_steps,s.pending))
-                moves.addView(button(getString(R.string.token_prefix)+(k+1)){choose(k)}.apply{contentDescription=description;isFocusable=true},LinearLayout.LayoutParams(0,dp(48),1f).apply{setMargins(dp(2),0,dp(2),0)})
-            }
             if(ioFailed)moves.addView(button(getString(R.string.retry_save),true){retryWrite()},LinearLayout.LayoutParams(-1,dp(48)))
         }
-        moves.visibility=if(legal.isEmpty()&&!ioFailed)View.GONE else View.VISIBLE
+        moves.visibility=if(ioFailed)View.VISIBLE else View.GONE
     }
     private fun publish(){
         val record=checkNotNull(transaction.committed)
@@ -772,7 +766,7 @@ class MainActivity:Activity(){
         showDialog(builder.setTitle(getString(R.string.match_complete)).setView(ScrollView(ctx).apply{addView(c)}).setPositiveButton(getString(R.string.rematch)){_,_->
             if(ioFailed||loadFailed||transaction.pending!=null||session!==s)return@setPositiveButton
             val old=s.snapshot;val st=old.state
-            val candidate=LudoSession(LudoSession.Snapshot(E.newGame(st.colours.size,st.tokenCount,st.variant,if(st.variant==E.Variant.CHOGAN)0 else random.nextInt(st.colours.size),st.colours.first(),st.rules,st.mode),versusBots=old.versusBots,level=old.level,names=old.names,botSeats=old.botSeats,seatLevels=old.seatLevels,autoMove=old.autoMove,timerSeconds=old.timerSeconds,avatars=old.avatars))
+            val candidate=LudoSession(LudoSession.Snapshot(E.newGame(st.colours.size,st.tokenCount,st.variant,if(st.variant==E.Variant.CHOGAN)0 else random.nextInt(st.colours.size),st.colours.first(),st.rules,st.mode,secondColour=st.colours.getOrNull(1).takeIf{st.colours.size==2}),versusBots=old.versusBots,level=old.level,names=old.names,botSeats=old.botSeats,seatLevels=old.seatLevels,autoMove=old.autoMove,timerSeconds=old.timerSeconds,avatars=old.avatars))
             if(!AdvancedStats.canUse(candidate.snapshot.names.filterIndexed{i,_->i !in candidate.snapshot.botSeats},lifetime.advanced.profiles,transaction.committed?.reservedProfileKeys().orEmpty())){
                 Toast.makeText(this,R.string.progress_profile_limit,Toast.LENGTH_LONG).show()
                 setup(old.versusBots)
