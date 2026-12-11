@@ -368,6 +368,9 @@ class MainActivity:Activity(){
                         LinearLayout.LayoutParams(dp(8),dp(8)).apply{rightMargin=dp(4)})
                 }
                 t.addView(dots)
+                if(s.isBotSeat(i))t.addView(label(getString(when(s.snapshot.seatLevels[i]){
+                    E.Level.EASY->R.string.easy;E.Level.MEDIUM->R.string.medium;E.Level.HARD->R.string.hard
+                }),11f,true))
                 card.addView(t,LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(4)})
                 line.addView(card,params)
             }
