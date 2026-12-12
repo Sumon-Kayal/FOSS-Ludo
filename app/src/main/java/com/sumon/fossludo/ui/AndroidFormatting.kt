@@ -21,7 +21,7 @@ internal fun androidSection(parent:LinearLayout,title:Int,theme:GameTheme){
     if(parent.childCount>0)parent.addView(androidSeparator(context,theme.text),LinearLayout.LayoutParams(-1,context.androidDp(1)).apply{topMargin=context.androidDp(12)})
     parent.addView(TextView(context).apply{
         setText(title);textSize=16f;setTextColor(theme.text);setTypeface(null,android.graphics.Typeface.BOLD)
-        setPadding(0,context.androidDp(12),0,context.androidDp(6));accessibilityHeading=true
+        setPadding(0,context.androidDp(12),0,context.androidDp(6));setAccessibilityHeading(true)
     })
 }
 

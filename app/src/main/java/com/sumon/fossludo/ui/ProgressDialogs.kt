@@ -93,7 +93,7 @@ internal class ProgressDialogs(private val context:Context,private val cache:Svg
         for(entry in entries)content.addView(TextView(ctx).apply{
             this.text=entry;textSize=16f;setTextColor(theme().text);setPadding(dp(12),dp(12),dp(12),dp(12))
             background=rounded(theme().surface,dp(10).toFloat())
-        },LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)}))
+        },LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
         showDialog(builder.setTitle(R.string.history).setView(ScrollView(ctx).apply{addView(content)}).setPositiveButton(R.string.ok,null))
     }
     fun showAchievements(lifetime:LifetimeStats,s:LudoSession?){

@@ -408,7 +408,7 @@ class MainActivity:Activity(){
         if(loading||saving||backupBusy||picker.busy)return
         stopPresentation();playing=false
         val c=screen(true)
-        add(c,label(getString(R.string.records),24f).apply{setTypeface(null,android.graphics.Typeface.BOLD);setPadding(dp(4),dp(8),0,dp(12));accessibilityHeading=true})
+        add(c,label(getString(R.string.records),24f).apply{setTypeface(null,android.graphics.Typeface.BOLD);setPadding(dp(4),dp(8),0,dp(12));setAccessibilityHeading(true)})
         add(c,androidListAction(this,uiTheme,cache,getString(R.string.statistics),"clock"){showStatistics()})
         add(c,androidListAction(this,uiTheme,cache,getString(R.string.achievements),"trophy"){showAchievements()})
         add(c,androidListAction(this,uiTheme,cache,getString(R.string.saved_games),"menu"){if(transaction.committed?.saved?.isNotEmpty()==true)showSavedGames() else Toast.makeText(this,R.string.no_saved_matches,Toast.LENGTH_SHORT).show()})

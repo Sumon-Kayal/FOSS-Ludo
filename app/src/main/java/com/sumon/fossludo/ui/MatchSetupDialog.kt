@@ -27,7 +27,7 @@ internal class MatchSetupDialog(private val context:Context,private val cache:Sv
         fun last(name:String,default:Int,range:IntRange)=preferences.getInt(key+name,default).coerceIn(range.first,range.last)
         val fields=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL}.apply{setPadding(dp(16),dp(8),dp(16),dp(8))}
         fun choices(title:String,labels:List<String>,selected:Int):RadioGroup{
-            fields.addView(TextView(ctx).apply{text=title;textSize=16f;setTypeface(null,android.graphics.Typeface.BOLD);setPadding(0,dp(12),0,dp(4));accessibilityHeading=true})
+            fields.addView(TextView(ctx).apply{text=title;textSize=16f;setTypeface(null,android.graphics.Typeface.BOLD);setPadding(0,dp(12),0,dp(4));setAccessibilityHeading(true)})
             val g=RadioGroup(ctx).apply{orientation=if(labels.all{it.length<=4}&&context.resources.configuration.fontScale<=1.2f&&context.resources.configuration.screenWidthDp>=360)RadioGroup.HORIZONTAL else RadioGroup.VERTICAL}
             labels.forEachIndexed{i,value->g.addView(RadioButton(ctx).apply{id=View.generateViewId();text=value;tag=i;minHeight=dp(48)},if(g.orientation==RadioGroup.HORIZONTAL)RadioGroup.LayoutParams(0,-2,1f) else RadioGroup.LayoutParams(-1,-2))}
             g.check(g.getChildAt(selected).id);fields.addView(g);return g
@@ -86,7 +86,7 @@ internal class MatchSetupDialog(private val context:Context,private val cache:Sv
         val playerGroups=List(4){i->
             LinearLayout(ctx).apply{
                 orientation=LinearLayout.VERTICAL;setPadding(dp(8),dp(8),dp(8),dp(8))
-                addView(TextView(ctx).apply{text=getString(R.string.player_prefix)+(i+1);textSize=16f;setTypeface(null,android.graphics.Typeface.BOLD);accessibilityHeading=true})
+                addView(TextView(ctx).apply{text=getString(R.string.player_prefix)+(i+1);textSize=16f;setTypeface(null,android.graphics.Typeface.BOLD);setAccessibilityHeading(true)})
                 addView(names[i]);addView(avatars[i])
                 if(i>0){addView(botsBySeat[i-1]);addView(levels[i-1])}
                 fields.addView(this,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
