@@ -841,7 +841,7 @@ class MainActivity:Activity(){
             val names=snap.names.mapIndexed{i,n->n.ifBlank{colourName(snap.state.colours[i])}}
             names.joinToString(" / ")+" • "+getString(R.string.players)+": "+snap.state.colours.size+" • "+snap.state.rolls
         }.toTypedArray()
-        showDialog(dialogBuilder().setTitle(R.string.saved_games).setItems(labels){_,index->
+        fun openSaved(index:Int){
             val target=saved[index]
             showDialog(dialogBuilder().setTitle(labels[index])
                 .setPositiveButton(R.string.continue_game){_,_->
@@ -859,7 +859,28 @@ class MainActivity:Activity(){
                             }
                         })
                 })
-        }.setNegativeButton(R.string.cancel,null))
+        }
+        val builder=dialogBuilder();val ctx=builder.context
+        val list=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(8),dp(16),dp(8))}
+        for((index,snap) in saved.withIndex()){
+            val card=LinearLayout(ctx).apply{
+                orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL
+                background=buttonBackground(uiTheme.surface,dp(12).toFloat());setPadding(dp(8),dp(8),dp(8),dp(8))
+                minimumHeight=dp(88);isClickable=true;isFocusable=true;contentDescription=labels[index]
+                importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                setOnClickListener{openSaved(index)}
+            }
+            card.addView(LudoBoardView(ctx,theme,tableBackground).apply{
+                pawnStyle=this@MainActivity.pawnStyle;quarterTurns=boardRotation;animateHints=false
+                isEnabled=false;isClickable=false;isFocusable=false;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                update(snap.state,emptyList())
+            },LinearLayout.LayoutParams(dp(76),dp(76)))
+            card.addView(label(labels[index],15f).apply{importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO},
+                LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=dp(12)})
+            list.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
+        }
+        showDialog(builder.setTitle(R.string.saved_games).setView(ScrollView(ctx).apply{addView(list)})
+            .setNegativeButton(R.string.cancel,null))
     }
     private fun confirmNew(bots:Boolean){
         if(ioFailed||loadFailed)return
@@ -1145,12 +1166,15 @@ class MainActivity:Activity(){
         val trophy=SvgView(ctx,cache).apply{asset="results/trophy.svg"}
         celebration.addView(trophy,FrameLayout.LayoutParams(dp(112),dp(112),Gravity.CENTER))
         c.addView(celebration,LinearLayout.LayoutParams(-1,dp(150)))
+        c.addView(label(E.winners(s.state).joinToString(" & "){playerName(s,it)}+getString(R.string.wins_suffix),24f).apply{
+            gravity=Gravity.CENTER;setTypeface(null,android.graphics.Typeface.BOLD);setAccessibilityHeading(true)
+        })
         if(s.state.mode!=E.Mode.RANKED)c.addView(icon("results/medal_1.svg",52,52))
         if(s.snapshot.startedAt>0&&s.snapshot.finishedAt>=s.snapshot.startedAt){
             val elapsed=(s.snapshot.finishedAt-s.snapshot.startedAt)/1000L
             c.addView(label(getString(R.string.victory_duration,elapsed/60,elapsed%60),16f))
         }
-        val totals=listOf(getString(R.string.dice_prefix)+s.state.rolls,
+        val totals=listOf(getString(R.string.total_rolls).trim()+s.state.rolls,
             getString(R.string.victory_sixes,s.snapshot.faces[5]),
             getString(R.string.victory_captures,s.snapshot.captures.sumOf{it.toLong()}))
         for(value in totals)c.addView(label(value,16f).apply{
@@ -1161,7 +1185,6 @@ class MainActivity:Activity(){
             confetti.alpha=0f;confetti.translationY=-dp(18).toFloat()
             confetti.animate().alpha(1f).translationY(0f).setDuration((550*animationScale).toLong()).start()
         }
-        c.addView(TextView(ctx).apply{text=E.winners(s.state).joinToString(" & "){playerName(s,it)}+getString(R.string.winner_rolls)+s.state.rolls;textSize=20f;gravity=Gravity.CENTER})
         // Only ranked mode has an actual complete finishing order.
         if(s.state.mode==E.Mode.RANKED&&s.state.order.size>=3&&resources.configuration.fontScale<=1.3f){
             val podium=row().apply{gravity=Gravity.BOTTOM}

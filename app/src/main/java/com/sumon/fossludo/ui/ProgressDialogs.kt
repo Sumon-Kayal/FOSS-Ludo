@@ -30,7 +30,6 @@ internal class ProgressDialogs(private val context:Context,private val cache:Svg
         val text=buildString{
             append(getString(R.string.completed_prefix)+lifetime.matches+getString(R.string.human_winners)+lifetime.humanWins+getString(R.string.ai_winners)+lifetime.aiWins+getString(R.string.total_rolls)+lifetime.rolls+getString(R.string.recorded_captures)+lifetime.captures+getString(R.string.best_rolls)+(if(lifetime.bestRolls>0)lifetime.bestRolls.toString() else "—"))
             appendLine();appendLine(getString(R.string.progress_fastest,duration(lifetime.advanced.fastestHumanMillis)))
-            appendLine(getString(R.string.face_counts));appendLine(lifetime.faces.mapIndexed{i,n->"${i+1}: $n"}.joinToString(" • "))
             appendLine(getString(R.string.best_streak)+lifetime.bestHumanStreak)
             appendLine();appendLine(getString(R.string.progress_modes))
             E.Mode.entries.forEach{appendLine(modeName(it)+": "+countText(lifetime.advanced.modes[it]?:RecordCounts()))}
@@ -46,6 +45,20 @@ internal class ProgressDialogs(private val context:Context,private val cache:Svg
                 this.text=part.trim();textSize=16f;setTextColor(theme().text)
                 setPadding(dp(12),dp(10),dp(12),dp(10));background=rounded(theme().surface,dp(12).toFloat())
             },LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
+        }
+        androidSection(content,R.string.face_counts,theme())
+        val maxFace=lifetime.faces.maxOrNull()?.coerceAtLeast(1L)?:1L
+        for((i,count) in lifetime.faces.withIndex()){
+            val row=LinearLayout(ctx).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;minimumHeight=dp(40)}
+            row.addView(TextView(ctx).apply{text=(i+1).toString();setTextColor(theme().text);textSize=16f},LinearLayout.LayoutParams(dp(32),-2))
+            row.addView(ProgressBar(ctx,null,android.R.attr.progressBarStyleHorizontal).apply{
+                max=1000;progress=(count.toDouble()/maxFace*1000).toInt()
+                progressTintList=android.content.res.ColorStateList.valueOf(theme().accent)
+                importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },LinearLayout.LayoutParams(0,dp(12),1f))
+            row.addView(TextView(ctx).apply{text=count.toString();setTextColor(theme().text);setPadding(dp(8),0,0,0)},LinearLayout.LayoutParams(-2,-2))
+            row.contentDescription="${i+1}: $count";row.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            content.addView(row)
         }
         fun action(id:Int,enabled:Boolean=true,run:()->Unit){
             val art=when(id){R.string.history->"clock";R.string.progress_profiles->"person";R.string.progress_export->"share";R.string.progress_import->"forward";else->"restart"}
@@ -80,20 +93,35 @@ internal class ProgressDialogs(private val context:Context,private val cache:Svg
     }
     private fun showHistory(lifetime:LifetimeStats){
         val fmt=java.text.DateFormat.getDateTimeInstance()
-        val text=lifetime.history.joinToString("\n\n"){h->
-            val name=h.winner.ifBlank{h.winnerColour?.let{colourName(it)}?:"—"}
-            val date=if(h.finishedAt>0)fmt.format(java.util.Date(h.finishedAt)) else "—"
-            val duration=duration(h.elapsedMillis)
-            "$date\n$name"+getString(R.string.wins_suffix)+(if(h.ai)getString(R.string.ai_suffix) else "")+
-                "\n"+getString(R.string.players)+": "+h.players+" • "+getString(R.string.dice_prefix)+h.rolls+" • "+duration+"\n"+listOfNotNull(h.mode?.let{modeName(it)},h.difficulty?.let{difficultyName(it)},getString(R.string.progress_history_captures,h.captures)).joinToString(" • ")
-        }
         val builder=dialogBuilder();val ctx=builder.context
         val content=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(8),dp(16),dp(8))}
-        val entries=if(text.isBlank())listOf(getString(R.string.no_history)) else text.split("\n\n")
-        for(entry in entries)content.addView(TextView(ctx).apply{
-            this.text=entry;textSize=16f;setTextColor(theme().text);setPadding(dp(12),dp(12),dp(12),dp(12))
-            background=rounded(theme().surface,dp(10).toFloat())
-        },LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
+        val filters=listOf(context.getString(R.string.history),context.getString(R.string.mode_classic),context.getString(R.string.mode_ranked),context.getString(R.string.mode_teams))
+        val filter=Spinner(ctx).apply{
+            adapter=ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,filters);minimumHeight=dp(48)
+            contentDescription=getString(R.string.game_mode)
+        }
+        val rows=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL}
+        content.addView(filter);content.addView(rows)
+        fun refresh(index:Int){
+            rows.removeAllViews()
+            val entries=lifetime.history.filter{index==0||it.mode==E.Mode.entries.getOrNull(index-1)}
+            if(entries.isEmpty())rows.addView(TextView(ctx).apply{setText(R.string.no_history);setTextColor(theme().text)})
+            for(h in entries){
+                val name=h.winner.ifBlank{h.winnerColour?.let{colourName(it)}?:"—"}
+                val date=if(h.finishedAt>0)fmt.format(java.util.Date(h.finishedAt)) else "—"
+                val details="$date\n$name"+getString(R.string.wins_suffix)+(if(h.ai)getString(R.string.ai_suffix) else "")+
+                    "\n"+getString(R.string.players)+": "+h.players+" • "+getString(R.string.dice_prefix)+h.rolls+" • "+duration(h.elapsedMillis)+"\n"+listOfNotNull(h.mode?.let{modeName(it)},h.difficulty?.let{difficultyName(it)},getString(R.string.progress_history_captures,h.captures)).joinToString(" • ")
+                rows.addView(TextView(ctx).apply{
+                    text=details;textSize=16f;setTextColor(theme().text);setPadding(dp(12),dp(12),dp(12),dp(12))
+                    background=rounded(theme().surface,dp(10).toFloat())
+                },LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
+            }
+        }
+        filter.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{
+            override fun onNothingSelected(parent:AdapterView<*>?){refresh(0)}
+            override fun onItemSelected(parent:AdapterView<*>?,view:View?,position:Int,id:Long){refresh(position)}
+        }
+        refresh(0)
         showDialog(builder.setTitle(R.string.history).setView(ScrollView(ctx).apply{addView(content)}).setPositiveButton(R.string.ok,null))
     }
     fun showAchievements(lifetime:LifetimeStats,s:LudoSession?){
@@ -105,8 +133,17 @@ internal class ProgressDialogs(private val context:Context,private val cache:Svg
             // Tint the monochrome icon for the current dialog palette.
             val picture=ImageView(ctx).apply{setImageDrawable(cache.icon(if(done)"ui/icons/unlock.svg" else "ui/icons/lock.svg",dp(24),theme().text));importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO}
             line.addView(picture,LinearLayout.LayoutParams(dp(32),dp(32)))
-            line.addView(TextView(ctx).apply{text=(if(done)getString(R.string.unlocked) else getString(R.string.locked))+name;textSize=16f},LinearLayout.LayoutParams(0,-2,1f))
-            list.addView(line)
+            val details=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(8),dp(6),0,dp(6))}
+            details.addView(TextView(ctx).apply{text=(if(done)getString(R.string.unlocked) else getString(R.string.locked))+name;textSize=16f})
+            val goal=when(name){getString(R.string.ten_matches)->10L;getString(R.string.hundred_captures)->100L;else->1L}
+            val current=if(done)goal else when(name){getString(R.string.ten_matches)->lifetime.matches.coerceIn(0,goal);getString(R.string.hundred_captures)->lifetime.captures.coerceIn(0,goal);else->0L}
+            details.addView(TextView(ctx).apply{text="$current / $goal";textSize=13f;setTextColor(theme().muted)})
+            details.addView(ProgressBar(ctx,null,android.R.attr.progressBarStyleHorizontal).apply{
+                max=goal.toInt();progress=current.toInt();progressTintList=android.content.res.ColorStateList.valueOf(theme().accent)
+                importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },LinearLayout.LayoutParams(-1,dp(12)))
+            line.addView(details,LinearLayout.LayoutParams(0,-2,1f))
+            list.addView(line,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
         }
         showDialog(builder.setTitle(getString(R.string.achievements)).setView(ScrollView(ctx).apply{addView(list)}).setPositiveButton(getString(R.string.ok),null))
     }
