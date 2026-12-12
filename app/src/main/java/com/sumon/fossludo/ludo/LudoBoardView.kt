@@ -33,6 +33,9 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT,background:T
     private var capturePoint:BoardGeometry.Point?=null
     var dimUnused=true
     private val pawnArt=com.sumon.fossludo.ui.PawnArt()
+    private val materialArt=com.sumon.fossludo.ui.BoardMaterialArt(theme)
+    var materialEffects=true
+        set(value){field=value;invalidate()}
     private val pawnColours=intArrayOf(0xFFDC393E.toInt(),0xFF24985B.toInt(),0xFFE8B523.toInt(),0xFF2876CB.toInt())
     private val board=SVG.getFromAsset(context.assets,when(theme){
         GameTheme.LIGHT->"svg/board/ludo_board.svg"
@@ -202,6 +205,7 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT,background:T
         canvas.save()
         canvas.rotate(quarterTurns*90f,area.centerX(),area.centerY())
         canvas.drawPicture(board,area)
+        if(materialEffects)materialArt.draw(canvas,area)
         // Thin inset edge leaves the authoritative 15x15 board geometry unchanged.
         paint.style=Paint.Style.STROKE;paint.strokeWidth=size*.004f;paint.color=0x66000000
         canvas.drawRect(x+size*.003f,y+size*.003f,x+size*.997f,y+size*.997f,paint);paint.style=Paint.Style.FILL

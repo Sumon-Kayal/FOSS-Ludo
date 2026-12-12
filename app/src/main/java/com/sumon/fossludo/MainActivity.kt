@@ -481,6 +481,7 @@ class MainActivity:Activity(){
         board=LudoBoardView(this,theme,tableBackground).apply{onToken={choose(it)};showSymbols=symbols||theme==GameTheme.CONTRAST;showPreview=preview;animateHints=!reduced&&quality!=RenderQuality.ECONOMY;effects=movementEffects;precisionMagnifier=precision;quarterTurns=boardRotation;animationScale=this@MainActivity.animationScale}
         die=DiceMotionView(this,cache).apply{dark=theme.darkUi;material=diceMaterial;flat=flatDice();enhancedLighting=quality==RenderQuality.HIGH;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES;onThrow={if(roll.isEnabled)throwDie(it.force,it.dx,it.dy)};animationScale=this@MainActivity.animationScale}
         board.pawnStyle=pawnStyle
+        board.materialEffects=quality!=RenderQuality.ECONOMY&&!flatDice()
         val trayWidth=dp(metrics.trayWidth)
         val trayHeight=dp(metrics.hudHeight)
         // Both rows reserve identical tray space, so turn changes never resize the board.
@@ -1161,7 +1162,7 @@ class MainActivity:Activity(){
         if(s.state.winner<0)return
         val c=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL}.apply{gravity=Gravity.CENTER_HORIZONTAL;setPadding(dp(12),dp(8),dp(12),dp(8))}
         val celebration=FrameLayout(ctx)
-        val confetti=SvgView(ctx,cache).apply{asset="results/confetti.svg"}
+        val confetti=VictoryParticles(ctx,animate=!reduced&&android.animation.ValueAnimator.areAnimatorsEnabled(),scale=animationScale)
         celebration.addView(confetti,FrameLayout.LayoutParams(-1,-1))
         val trophy=SvgView(ctx,cache).apply{asset="results/trophy.svg"}
         celebration.addView(trophy,FrameLayout.LayoutParams(dp(112),dp(112),Gravity.CENTER))
@@ -1181,10 +1182,6 @@ class MainActivity:Activity(){
             gravity=Gravity.CENTER_VERTICAL;setPadding(dp(12),dp(8),dp(12),dp(8))
             background=PremiumArt.card(uiTheme.surface,dp(10).toFloat());setTypeface(null,android.graphics.Typeface.BOLD)
         },LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(5)})
-        if(!reduced&&(Build.VERSION.SDK_INT<26||android.animation.ValueAnimator.areAnimatorsEnabled())){
-            confetti.alpha=0f;confetti.translationY=-dp(18).toFloat()
-            confetti.animate().alpha(1f).translationY(0f).setDuration((550*animationScale).toLong()).start()
-        }
         // Only ranked mode has an actual complete finishing order.
         if(s.state.mode==E.Mode.RANKED&&s.state.order.size>=3&&resources.configuration.fontScale<=1.3f){
             val podium=row().apply{gravity=Gravity.BOTTOM}
