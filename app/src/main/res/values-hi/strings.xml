@@ -205,4 +205,5 @@
     <string name="progress_continue_guests">अतिथि के रूप में जारी रखें</string>
     <string name="player_avatar_selection">खिलाड़ी %1$d का अवतार: %2$s</string>
     <string name="save_working">गेम डेटा सहेजा या लोड किया जा रहा है…</string>
+    <string name="license_read_error">शामिल लाइसेंस पढ़ा नहीं जा सका।</string>
 </resources>

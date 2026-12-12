@@ -34,8 +34,10 @@ object AppLanguage {
         if(Build.VERSION.SDK_INT>=33){
             activity.getSystemService(LocaleManager::class.java)?.applicationLocales=LocaleList.forLanguageTags(tag)
         }else{
-            if(prefs(activity).edit().putString(KEY,tag).commit())activity.recreate()
-            else android.widget.Toast.makeText(activity,com.sumon.fossludo.R.string.save_error,android.widget.Toast.LENGTH_SHORT).show()
+            // apply updates the in-process preference immediately, queues disk I/O,
+            // and lets the recreated context see the new language without a main-thread commit.
+            prefs(activity).edit().putString(KEY,tag).apply()
+            activity.recreate()
         }
     }
 }
