@@ -58,6 +58,8 @@ jobs:
       - name: Report regression results
         if: always()
         run: python3 .github/scripts/regression_bot.py report
+      - name: Android Lint
+        run: ./gradlew --no-daemon :app:lintDebug
       - name: Verify APK signature and prepare release assets
         run: |
           mkdir -p dist
@@ -79,6 +81,7 @@ jobs:
           path: |
             app/build/test-results/testDebugUnitTest/
             app/build/reports/tests/testDebugUnitTest/
+            app/build/reports/lint-results-debug.*
           if-no-files-found: ignore
           retention-days: 14
   publish:
@@ -115,8 +118,9 @@ jobs:
           Source commit: $GITHUB_SHA
           Requested Android ABI: $TARGET_ABI (Kotlin-only APKs remain ABI-neutral).
 
-          Automated JVM and static regression checks passed. Physical-device testing is still required.
+          Automated JVM, static regression and Android Lint checks passed. Physical-device testing is still required.
           Android debug signing keys may differ between CI runs. If an update is rejected, do not uninstall until a supported progress migration method is verified. Update00 and older builds without progress export disable Android backup; uninstalling can permanently erase progress. Keep the installed app if no supported migration exists. For builds with progress export, export and verify a backup before uninstalling, then import it after installation.
+          Builds using the corrected application ID (com.sumon.fossludo) install separately from earlier development builds. Their old backups are intentionally unsupported; start fresh. Backups created by the corrected app include game progress and statistics, not app preferences. Export success requires exact read-back verification.
           Verify FOSS-Ludo.apk using SHA256SUMS; signing-info.txt records the APK certificate.
           EOF
           gh release create "$TAG" dist/FOSS-Ludo.apk dist/SHA256SUMS dist/signing-info.txt \

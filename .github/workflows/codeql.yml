@@ -1,9 +1,8 @@
 name: CodeQL
 on:
   push:
-    branches: [main, 'Update*']
+    branches: [main, 'Update*', 'update*']
   pull_request:
-    branches: [main, 'Update*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,7 +10,46 @@ concurrency:
   group: codeql-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  plan:
+    name: Determine check eligibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # Inspect the current PR head.
+      pull-requests: read # Verify mergeability.
+      actions: read # Confirm a replacement workflow exists.
+    outputs:
+      run_checks: ${{ steps.plan.outputs.run_checks }}
+    steps:
+      - name: Avoid duplicate push builds when an open PR covers the branch
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          run_checks=true
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_NAME" != main ]]; then
+            if numbers=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+              -f state=open -f "head=$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" --jq '.[].number'); then
+              for number in $numbers; do
+                [[ "$number" =~ ^[0-9]+$ ]] || continue
+                if eligible=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" \
+                  --jq '.mergeable == true and .state == "open"') && [[ "$eligible" == true ]]; then
+                  # Do not skip a push on conflicts, unknown mergeability, or a missing PR run.
+                  if covered=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/codeql.yml/runs" \
+                    -f event=pull_request -f "head_sha=$GITHUB_SHA" \
+                    --jq '.workflow_runs | any(.status != "completed" or .conclusion == "success")') && [[ "$covered" == true ]]; then
+                    run_checks=false
+                    break
+                  fi
+                fi
+              done
+            fi
+          fi
+          echo "run_checks=$run_checks" >> "$GITHUB_OUTPUT"
   analyze:
+    needs: plan
+    if: needs.plan.outputs.run_checks == 'true'
     name: CodeQL (${{ matrix.language }})
     runs-on: ubuntu-latest
     timeout-minutes: 45

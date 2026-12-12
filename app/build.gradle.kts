@@ -3,14 +3,15 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 android {
-    namespace = "com.sumon.fofssludo"
+    namespace = "com.sumon.fossludo"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.sumon.fofssludo"
-        minSdk = 24
+        applicationId = "com.sumon.fossludo"
+        minSdk = 28
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0-dev"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Filter native libraries when an ABI is requested. Kotlin bytecode is ABI-neutral.
         val targetAbi = providers.gradleProperty("targetAbi").orElse("universal").get()
         require(targetAbi in setOf("universal", "armeabi-v7a", "arm64-v8a", "x86", "x86_64")) {
@@ -31,4 +32,7 @@ dependencies {
     implementation("com.caverock:androidsvg-aar:1.4")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:core:1.6.1")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

@@ -2,7 +2,7 @@
   "appName": "FOSS Ludo",
   "applicationId": "com.sumon.fofssludo",
   "license": "GPL-3.0",
-  "svgCount": 157,
+  "svgCount": 166,
   "existing": [
     "dice/face_1.svg",
     "dice/face_2.svg",
@@ -730,6 +730,51 @@
       "file": "players/avatars/shield.svg",
       "width": 96,
       "height": 96
+    },
+    {
+      "file": "board/ludo_board_ivory.svg",
+      "width": 600,
+      "height": 600
+    },
+    {
+      "file": "board/ludo_board_slate.svg",
+      "width": 600,
+      "height": 600
+    },
+    {
+      "file": "board/ludo_board_neon.svg",
+      "width": 600,
+      "height": 600
+    },
+    {
+      "file": "board/ludo_board_rosewood.svg",
+      "width": 600,
+      "height": 600
+    },
+    {
+      "file": "board/ludo_board_marble.svg",
+      "width": 600,
+      "height": 600
+    },
+    {
+      "file": "board/ludo_board_pastel.svg",
+      "width": 600,
+      "height": 600
+    },
+    {
+      "file": "board/ludo_board_vintage.svg",
+      "width": 600,
+      "height": 600
+    },
+    {
+      "file": "board/ludo_board_casino.svg",
+      "width": 600,
+      "height": 600
+    },
+    {
+      "file": "board/ludo_board_contrast.svg",
+      "width": 600,
+      "height": 600
     }
   ],
   "notes": "All SVGs are editable source artwork. Convert or render at runtime. UI icons use dark strokes; tint for dark theme. Button and player-panel labels are drawn by the Android UI."

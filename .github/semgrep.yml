@@ -1,0 +1,30 @@
+rules:
+  - id: foss-ludo-no-coercing-backup-getters
+    languages: [generic]
+    severity: ERROR
+    message: Use StrictJson exact accessors for persisted data; org.json getters can coerce malformed values.
+    paths:
+      include:
+        - "**/ProgressBackup.kt"
+        - "**/LudoSave.kt"
+        - "**/MatchStore.kt"
+        - "**/AdvancedStats.kt"
+    pattern-regex: '\.(?:getInt|getLong|getBoolean|getString|optInt|optLong|optBoolean|optString|optJSONArray|optJSONObject)\s*\('
+  - id: foss-ludo-bounded-json-parser
+    languages: [generic]
+    severity: ERROR
+    message: Untrusted save text must pass the bounded StrictJson parser.
+    paths:
+      include:
+        - "**/ProgressBackup.kt"
+        - "**/LudoSave.kt"
+        - "**/MatchStore.kt"
+    pattern-regex: '\b(?:JSONObject|JSONTokener)\s*\(\s*raw\s*\)'
+  - id: foss-ludo-no-synchronous-activity-transactions
+    languages: [generic]
+    severity: ERROR
+    message: Stage transactions and acknowledge them after the serial disk worker completes.
+    paths:
+      include:
+        - "**/MainActivity.kt"
+    pattern-regex: '\btransaction\.(?:submit|replace|retry|deleteSaved|resetStatistics)\s*[\(\{]'

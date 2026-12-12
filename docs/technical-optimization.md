@@ -7,3 +7,7 @@
 - No save format, statistics semantics, audio, network policy or game rule changes. Lower allocation pressure is expected from code inspection; FPS, memory use, frame timing, battery use and visual equivalence still need physical-device profiling. Some allocations remain in animation interpolation and physics trajectory generation.
 
 The dice realism pass retains buffer reuse and the same fixed camera, but now culls faces against the actual perspective camera plane and calculates the projected lowest corner once per frame. Gesture velocity tracking is released on cancellation, disable and detach. The trajectory starts at the previous displayed face and the final 48 steps are a continuous cosmetic settle. See the advanced gameplay notes for remaining device calibration limitations.
+
+## UI overhaul
+
+The 2D dice path avoids projecting cube geometry per frame; Automatic selects it on low-RAM devices. Board rotation shares pure coordinate transforms for drawing, touch and HUD corner order. The magnifier redraws the board only while a precision touch is active; movement trails and bounded event history are presentation state. Device profiling remains pending.

@@ -7,11 +7,10 @@
 <p align="center">A free, open-source, entirely offline Ludo game for Android, built with native Kotlin.</p>
 
 <p align="center">
-  <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml?query=branch%3Amain"><img alt="Android build" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/regression.yml?query=branch%3Amain"><img alt="Regression tests" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/regression.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml?query=branch%3Amain"><img alt="Android build and regression tests" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/codeql.yml?query=branch%3Amain"><img alt="CodeQL" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/codeql.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="GPL v3" src="https://img.shields.io/badge/license-GPLv3-blue.svg"></a>
-  <img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-3DDC84">
+  <img alt="Android 9.0+" src="https://img.shields.io/badge/Android-9.0%2B-3DDC84">
   <img alt="Development (pre-alpha)" src="https://img.shields.io/badge/status-dev-orange">
 </p>
 
@@ -31,9 +30,12 @@ The application is written in Kotlin with native Android views, editable SVG art
 - **Customizable rules:** Chogan, FOSS Classic and FOSS Traditional presets; configurable blockades and bonus-roll rules, two- or four-token games, selectable starting colour (any two distinct colours in two-player local or AI matches), player names and 12 built-in avatar choices with live previews.
 - **Computer opponents:** Easy, medium and hard difficulty, configurable per AI seat.
 - **Dice:** Secure random outcomes, 3D presentation with simulated gravity, bounce, tray-wall collisions and friction; tap, velocity-sensitive flick, hold-to-throw and optional directional shake/tilt controls; continuous previous-face startup, damped settling and floor-aligned shadows. Motion affects presentation only, not the result.
-- **Board and controls:** Four themes (Light, Dark, Wood and Felt) with setup previews, direct tap-to-move pawns, accessible board actions, animated token hops and legal halos, shared-square stack badges, legal destination and capture previews, optional sole-token auto-move; illustrated setup, skippable animated startup and victory effects.
+- **Appearance studio:** 13 board themes, eight pawn styles, eight dice materials, independent table backgrounds, live previews, three appearance presets, random combinations and defaults. The original four board theme IDs remain supported.
+- **Home and match lobby:** Illustrated play cards, resume, navigation, full-screen setup, visual seat preview, remembered configurations and three house-rule presets.
+- **Board and controls:** Direct pawn touch, legal halos, destination and capture previews, shared-square stack badges, optional auto-move, rotation-aware touch and player panels, immersive mode, inactive-yard dimming, movement trails, capture highlights, precision magnifier and legal-pawn buttons.
+- **Display and audio:** Independent system/light/dark UI, automatic/economy/balanced/high rendering modes, optional 2D dice, classic/wooden/silent sound packs, volume and haptics.
 - **Local progress:** Up to eight local match slots (active plus seven archived), optional per-action countdowns, atomic match saves, resume, persistent achievements, dice-frequency statistics, winning streaks, the latest 50 completed matches, reusable named local profiles and cumulative personal, game-mode and opponent-difficulty records, fastest human victories, statistics reset and JSON progress export/import.
-- **Practice and results:** Seven interactive scripted exercises, corner-aligned player panels with countdown rings and token progress dots, detailed per-player result cards, wide-screen layout and optional result sharing through the Android share sheet.
+- **Practice and results:** Seven interactive scripted exercises, corner-aligned player panels with countdown rings and token progress dots, session event feed, detailed per-player results, ranked podium, match duration, sixes, captures and session-earned achievements, adaptive wide-screen layout and optional result sharing through the Android share sheet.
 - **Accessibility:** Colour-independent token symbols, descriptive board accessibility actions, keyboard/D-pad pawn selection (focus the board, use Left/Right to select a legal pawn, then Enter/Space/D-pad Center to move), reduced motion and adjustable animation speed.
 - **Languages:** English, Bengali and Hindi, selectable in the app (or through Android 13+ system per-app language settings).
 
@@ -46,7 +48,7 @@ Development APKs are available from [GitHub Actions](https://github.com/Sumon-Ka
 1. Open a successful **Android debug build** for `main` that contains the universal artifact (an automatic run or a manual run with the `universal` ABI).
 2. Download the **FOSS-Ludo-debug-universal** artifact (GitHub sign-in may be required). Manual builds use `FOSS-Ludo-debug-<abi>`; older runs may use `FOSS-Ludo-debug`.
 3. Extract the archive to obtain `FOSS-Ludo.apk` and `SHA256SUMS`.
-4. Install the APK on Android 7.0 or later.
+4. Install the APK on Android 9.0 or later.
 
 On Linux, verify the downloaded file from the extracted directory:
 
@@ -64,13 +66,15 @@ Use the manual [Debug-signed test release workflow](https://github.com/Sumon-Kay
 
 Debug keys generated on fresh CI runners may differ. If Android rejects an update because the certificates differ, **do not uninstall until you have a supported and verified progress migration method**. Update00 and older builds without progress export also disable Android backup; uninstalling those builds can permanently erase progress. Keep the installed app and seek a compatible signing key or another supported migration method. For builds with progress export, export and verify the backup before uninstalling, then import it after installation. Do not use these APKs for production distribution. See [test release instructions](docs/test-release.md).
 
+> The application ID changed in update05 to `com.sumon.fossludo`. Android treats earlier development builds as separate apps, and their backups are intentionally unsupported. Start fresh in update05. Backups exported by the corrected application ID include game progress and statistics, not app preferences. Export success requires reading back the exact bytes written; if an operation is interrupted or the provider cannot verify the file, export again.
+
 ## Build from source
 
 ### Requirements
 
 | Component | Version |
 | --- | --- |
-| Android OS | 7.0+ (API 24) |
+| Android OS | 9.0+ (API 28) |
 | Compile / target SDK | 35 |
 | Android SDK Build Tools | 35.0.0 |
 | JDK | 17 |
@@ -94,7 +98,7 @@ The local debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Testing
 
-The repository includes JVM tests for game rules, AI play, save migration, interrupted writes, statistics, dice motion and gameplay regressions. The regression bot checks 180 simulated matches, 12,000 dice rolls for valid face range, SVG inventory and XML integrity, translation parity and offline permission policy.
+The Android debug build workflow runs static checks, JVM tests, Android Lint, Detekt reporting, focused Semgrep checks and Android 10 emulator instrumentation alongside APK assembly. It uploads regression and analysis evidence. An open, mergeable PR with a confirmed workflow run for the same commit takes precedence over duplicate branch-push builds; uncertain eligibility keeps push checks enabled. APK artifacts are published only after instrumentation passes. The repository includes JVM tests for game rules, AI play, save migration, interrupted writes, statistics, dice motion and gameplay regressions. The regression bot checks 180 simulated matches, 12,000 dice rolls for valid face range, SVG inventory and XML integrity, translation parity and offline permission policy.
 
 ```sh
 python3 .github/scripts/regression_bot.py static
@@ -102,14 +106,14 @@ python3 .github/scripts/regression_bot.py static
 python3 .github/scripts/regression_bot.py report
 ```
 
-[CodeQL](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/codeql.yml) scans Java/Kotlin, Python and GitHub Actions on pushes to `main` and `Update*` branches, pull requests targeting those branches, and manual runs. For other branches, run the workflow manually.
+[CodeQL](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/codeql.yml) scans Java/Kotlin, Python and GitHub Actions on pushes to `main`, `Update*` and `update*` branches, pull requests, and manual runs. For other branches, run the workflow manually.
 
 The renderer reuses geometry buffers, and countdown/progress presentation are separated from the activity; see [technical optimization](docs/technical-optimization.md). Automated tests do not replace physical-device, accessibility or performance testing. Dice range tests are not a statistical proof of uniformity.
 
 ## Project structure
 
 ```text
-app/src/main/java/com/sumon/fofssludo/
+app/src/main/java/com/sumon/fossludo/
 ├── ludo/       # Rules, session, board, persistence and statistics
 ├── ui/         # Native UI, SVG rendering and dice presentation
 ├── DiceEngine.kt
@@ -117,6 +121,7 @@ app/src/main/java/com/sumon/fofssludo/
 app/src/main/assets/  # Artwork, audio and license notices
 app/src/main/res/     # Android resources and translations
 app/src/test/         # JVM regression tests
+app/src/androidTest/  # Android runtime smoke and backup tests
 .github/workflows/    # Build and regression automation
 docs/                 # Technical documentation
 third-party/          # Attribution and source assets
@@ -132,7 +137,7 @@ third-party/          # Attribution and source assets
 | [Ludo rules](docs/ludo-rules-research.md) | Rule presets and gameplay research |
 | [Advanced gameplay](docs/advanced-gameplay.md) | Rankings, teams, timers, save slots and AI |
 | [Offline feature expansion](docs/offline-feature-expansion.md) | Customization, motion and progression |
-| [Native UI overhaul](docs/ui-overhaul.md) | Native interface and gameplay polish |
+| [Native UI overhaul](docs/ui-overhaul.md) | Appearance studio, home, lobby and adaptive match presentation |
 | [UI completion](docs/ui-completion.md) | Practice, layouts, startup and avatars |
 
 ### Engineering and distribution
@@ -160,7 +165,8 @@ Some engineering documents describe earlier development phases; the README summa
 
 - Verify the new ranking, team, timer and multi-save modes on physical devices.
 - Verify player profiles, history, reset and backup/restore on physical devices.
-- Polish accessibility, UI, animation and device performance.
+- Verify all 13 board themes, rotated touch, magnifier, large fonts, low-RAM rendering and the full-screen lobby on physical devices.
+- Consider foldable posture awareness, animated backgrounds, music and individual haptic settings; these are not implemented.
 - Add original recorded sound effects.
 - Validate debug-signed test prereleases, instrumentation coverage, lint, dependency notices and device compatibility. Production signing and F-Droid packaging are out of scope for this phase.
 
@@ -180,4 +186,4 @@ FOSS Ludo is licensed under the [GNU General Public License, version 3](LICENSE)
 - Kenney artwork and sound assets: CC0 1.0; see [asset provenance](THIRD_PARTY_ASSETS.md).
 - Kotlin coroutines, AndroidSVG and Gradle wrapper: applicable Apache-2.0 licensing; see the [bundled license text](app/src/main/assets/licenses/Apache-2.0.txt) and upstream notices.
 
-Application ID: `com.sumon.fofssludo`.
+Application ID: `com.sumon.fossludo`.
