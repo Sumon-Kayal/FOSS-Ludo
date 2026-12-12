@@ -48,4 +48,16 @@ class UiOverhaulTest {
             assertTrue("${theme.name} contrast ${ratio(background,text)}",ratio(background,text)>=4.5)
         }
     }
+    @Test fun activeDiceRowFollowsEveryRotatedHome(){
+        for(rotation in -4..7){
+            val corners=BoardGeometry.rotatedCorners(rotation)
+            for(colour in E.Colour.entries){
+                val expected=if(colour in corners.take(2))0 else 1
+                assertEquals(expected,BoardGeometry.activeDiceRow(colour,rotation))
+            }
+        }
+        assertEquals(0,BoardGeometry.activeDiceRow(E.Colour.RED,0))
+        assertEquals(1,BoardGeometry.activeDiceRow(E.Colour.BLUE,0))
+        assertEquals(0,BoardGeometry.activeDiceRow(E.Colour.BLUE,1))
+    }
 }

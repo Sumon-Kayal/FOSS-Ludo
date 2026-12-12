@@ -163,6 +163,8 @@ class MainActivity:Activity(){
     private lateinit var moves:LinearLayout
     private lateinit var cards:LinearLayout
     private lateinit var bottomCards:LinearLayout
+    private lateinit var seatHosts:List<FrameLayout>
+    private lateinit var diceSlots:List<FrameLayout>
     private lateinit var result:Button
     private var lastCards=""
     private var lastMoves=""
@@ -368,8 +370,8 @@ class MainActivity:Activity(){
                 if(transaction.committed?.saved?.isNotEmpty()==true)showSavedGames() else if(session!=null)showGame()
                 else Toast.makeText(this,R.string.no_saved_matches,Toast.LENGTH_SHORT).show()
             })
-        add(c,button(getString(R.string.how_to_play),art="help"){showRules()})
-        add(c,button(getString(R.string.about),art="info"){showAbout()})
+        pair(button(getString(R.string.how_to_play),art="help"){showRules()},
+            button(getString(R.string.about),art="info"){showAbout()})
         homeNavigation()
         if(message.isNotBlank())add(c,label(message,13f,true))
     }
@@ -438,6 +440,7 @@ class MainActivity:Activity(){
         val wide=config.screenWidthDp>=720&&config.screenHeightDp>=480
         val split=landscape||wide
         val c=screen(compact&&!split)
+        c.setPadding(dp(6),dp(4),dp(6),dp(4))
         val matchHeader=row()
         matchHeader.addView(label(getString(R.string.app_name),20f).apply{setTypeface(null,android.graphics.Typeface.BOLD)},LinearLayout.LayoutParams(0,-2,1f))
         matchHeader.addView(button(getString(R.string.pause),art="pause"){pauseMenu()},LinearLayout.LayoutParams(-2,dp(48)))
@@ -445,26 +448,35 @@ class MainActivity:Activity(){
         val body=if(split)row() else column()
         c.addView(body,if(compact&&!split)LinearLayout.LayoutParams(-1,-2) else LinearLayout.LayoutParams(-1,0,1f))
         val controls=column()
-        cards=row();bottomCards=row()
+        cards=row().apply{layoutDirection=View.LAYOUT_DIRECTION_LTR}
+        bottomCards=row().apply{layoutDirection=View.LAYOUT_DIRECTION_LTR}
+        seatHosts=List(4){FrameLayout(this)}
+        diceSlots=List(2){FrameLayout(this)}
         status=label("",15f).apply{gravity=Gravity.CENTER;accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE;setPadding(0,dp(3),0,dp(3))}
         timerLabel=label("",14f).apply{gravity=Gravity.CENTER;visibility=View.GONE;setCompoundDrawablesRelative(cache.icon("ui/icons/timer.svg",dp(18),uiTheme.text),null,null,null);compoundDrawablePadding=dp(6)}
         board=LudoBoardView(this,theme,tableBackground).apply{onToken={choose(it)};showSymbols=symbols||theme==GameTheme.CONTRAST;showPreview=preview;animateHints=!reduced&&quality!=RenderQuality.ECONOMY;effects=movementEffects;precisionMagnifier=precision;quarterTurns=boardRotation;animationScale=this@MainActivity.animationScale}
-        val bar=row()
         die=DiceMotionView(this,cache).apply{dark=theme.darkUi;material=diceMaterial;flat=flatDice();enhancedLighting=quality==RenderQuality.HIGH;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES;onThrow={if(roll.isEnabled)throwDie(it.force,it.dx,it.dy)};animationScale=this@MainActivity.animationScale}
         board.pawnStyle=pawnStyle
-        bar.addView(die,LinearLayout.LayoutParams(dp(if(wide)140 else 94),dp(if(wide)112 else 76)))
+        val trayWidth=dp(if(wide)100 else 66)
+        val trayHeight=dp(if(wide)78 else 58)
+        // Both rows reserve identical tray space, so turn changes never resize the board.
+        for((index,line) in listOf(cards,bottomCards).withIndex()){
+            line.minimumHeight=trayHeight
+            line.addView(seatHosts[index*2],LinearLayout.LayoutParams(0,-2,1f))
+            line.addView(diceSlots[index],LinearLayout.LayoutParams(trayWidth,trayHeight))
+            line.addView(seatHosts[index*2+1],LinearLayout.LayoutParams(0,-2,1f))
+        }
         roll=button(getString(R.string.roll_dice),true,art="dice"){throwDie()}
-        bar.addView(roll,LinearLayout.LayoutParams(0,dp(54),1f).apply{leftMargin=dp(8)})
-        moves=row()
+        moves=column()
         result=button(getString(R.string.view_results),true,art="trophy"){showResults()}
-        // Keep the actual red/green homes above the board and blue/yellow below.
-        // On wide windows the controls get their own scrollable column.
+        // Player HUDs follow the board corners; secondary actions live in the pause menu.
+        // Wide windows reserve a separate control column.
         val table=column().apply{gravity=Gravity.CENTER_HORIZONTAL}
-        add(table,cards)
+        table.addView(cards,LinearLayout.LayoutParams(-1,-2))
         val fixedBoard=if(split&&compact)(config.screenWidthDp*.55f-24).toInt().coerceIn(160,620)
             else if(!split&&compact)(config.screenWidthDp-24).coerceIn(160,680) else null
         table.addView(board,if(fixedBoard!=null)LinearLayout.LayoutParams(-1,dp(fixedBoard)) else LinearLayout.LayoutParams(-1,0,1f))
-        add(table,bottomCards)
+        table.addView(bottomCards,LinearLayout.LayoutParams(-1,-2))
         if(split){
             val pane=if(compact)ScrollView(this).apply{isFillViewport=true;addView(table)} else table
             body.addView(pane,LinearLayout.LayoutParams(0,-1,if(wide)1.65f else 1.2f))
@@ -473,11 +485,14 @@ class MainActivity:Activity(){
             body.addView(table,if(compact)LinearLayout.LayoutParams(-1,-2) else LinearLayout.LayoutParams(-1,0,1f))
             body.addView(controls,LinearLayout.LayoutParams(-1,-2))
         }
-        add(controls,status);add(controls,timerLabel);add(controls,bar);add(controls,moves);add(controls,result)
-        val utilities=row()
-        utilities.addView(button(getString(R.string.rotate_board)){if(!rolling&&!moving&&!saving){boardRotation=(boardRotation+1)%4;prefs.edit().putInt("boardRotation",boardRotation).apply();board.quarterTurns=boardRotation;render()}},LinearLayout.LayoutParams(0,-2,1f))
-        utilities.addView(button(getString(R.string.match_events)){showMatchEvents()},LinearLayout.LayoutParams(0,-2,1f))
-        add(controls,utilities)
+        val turnBanner=row().apply{
+            background=rounded(uiTheme.surface,dp(12).toFloat())
+            setPadding(dp(6),dp(2),dp(6),dp(2))
+        }
+        turnBanner.addView(status,LinearLayout.LayoutParams(0,-2,1f))
+        turnBanner.addView(timerLabel,LinearLayout.LayoutParams(-2,-2))
+        if(split)add(controls,turnBanner) else c.addView(turnBanner,1,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(4)})
+        add(controls,roll,dp(48));add(controls,moves);add(controls,result)
         if(eventMatchId!=current.snapshot.matchId){eventMatchId=current.snapshot.matchId;matchEvents.clear();earnedThisMatch.clear()}
         displayFace=session?.pending?.takeIf{it!=0}?:displayFace
         render();schedule()
@@ -496,17 +511,18 @@ class MainActivity:Activity(){
         val legal=if(active&&!s.isBot)s.legalMoves() else emptyList()
         val cardKey=st.turn.toString()+":"+st.winner+":"+st.positions+":"+theme+":"+boardRotation+":"+s.snapshot.avatars
         if(lastCards!=cardKey){
-            lastCards=cardKey;cards.removeAllViews();bottomCards.removeAllViews();hudAvatars.clear()
-            fun corner(line:LinearLayout,colour:E.Colour){
+            lastCards=cardKey;seatHosts.forEach{it.removeAllViews()};hudAvatars.clear()
+            fun corner(host:FrameLayout,colour:E.Colour){
                 val i=st.colours.indexOf(colour)
-                val params=LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(2),dp(2),dp(2),dp(2))}
-                if(i<0){line.addView(View(this),LinearLayout.LayoutParams(0,1,1f));return}
+                val params=FrameLayout.LayoutParams(-1,-2).apply{setMargins(dp(2),dp(2),dp(2),dp(2))}
+                if(i<0)return
                 val col=colours[colour.ordinal]
                 val card=row().apply{
                     background=rounded(uiTheme.surface,dp(12).toFloat(),if(i==st.turn&&st.winner<0)col else null)
-                    setPadding(dp(6),dp(4),dp(6),dp(4))
+                    setPadding(dp(4),dp(4),dp(4),dp(4))
+                    minimumHeight=dp(52)
                 }
-                val avatarSize=if(resources.configuration.fontScale>1.3f||resources.configuration.screenWidthDp<360)24 else 32
+                val avatarSize=if(resources.configuration.screenWidthDp<420)22 else 30
                 val avatar=PlayerHudAvatar(this,col).apply{
                     addView(icon(s.snapshot.avatars[i].asset(colour),avatarSize,avatarSize),
                         FrameLayout.LayoutParams(-1,-1,Gravity.CENTER))
@@ -514,7 +530,7 @@ class MainActivity:Activity(){
                 hudAvatars[i]=avatar
                 card.addView(avatar,LinearLayout.LayoutParams(dp(avatarSize+8),dp(avatarSize+8)))
                 val t=column()
-                t.addView(label(playerName(s,i),14f).apply{setTypeface(null,android.graphics.Typeface.BOLD);maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;contentDescription=playerName(s,i)})
+                t.addView(label(playerName(s,i),13f).apply{setTypeface(null,android.graphics.Typeface.BOLD);maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;contentDescription=playerName(s,i)})
                 val place=if(st.mode==E.Mode.RANKED&&i in st.order)" • "+getString(R.string.place_number,st.order.indexOf(i)+1) else ""
                 t.addView(label(st.positions[i].count{it==E.HOME}.toString()+"/"+st.tokenCount+getString(R.string.home_suffix)+if(i==st.turn&&st.winner<0)getString(R.string.turn_suffix)+place else place,12f,true))
                 val dots=row().apply{importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS}
@@ -528,11 +544,17 @@ class MainActivity:Activity(){
                     E.Level.EASY->R.string.easy;E.Level.MEDIUM->R.string.medium;E.Level.HARD->R.string.hard
                 }),11f,true))
                 card.addView(t,LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(4)})
-                line.addView(card,params)
+                host.addView(card,params)
             }
             val corners=BoardGeometry.rotatedCorners(boardRotation)
-            corner(cards,corners[0]);corner(cards,corners[1])
-            corner(bottomCards,corners[2]);corner(bottomCards,corners[3])
+            corners.forEachIndexed{index,colour->corner(seatHosts[index],colour)}
+        }
+        // A single interactive die follows the active row. Rebuilding a seat card does
+        // not detach it, which would otherwise cancel its current throw animation.
+        val activeSlot=diceSlots[BoardGeometry.activeDiceRow(st.colours[st.turn],boardRotation)]
+        if(die.parent!==activeSlot){
+            (die.parent as? android.view.ViewGroup)?.removeView(die)
+            activeSlot.addView(die,FrameLayout.LayoutParams(-1,-1))
         }
         val title=if(st.winner>=0)E.winners(st).joinToString(" & "){playerName(s,it)}+getString(R.string.wins_suffix) else playerName(s,st.turn)+getString(R.string.turn_name_suffix)
         val hint=when{saving->getString(R.string.save_working);ioFailed->message;rolling->getString(R.string.rolling);moving->getString(R.string.moving);s.pending!=0&&s.dead()!=null->getString(R.string.no_move_explanation);s.pending!=0&&!s.isBot->getString(R.string.choose_token);message.isNotBlank()->message;s.isBot->getString(R.string.thinking);else->getString(R.string.roll_hint)}
@@ -542,6 +564,7 @@ class MainActivity:Activity(){
         if(!rolling&&s.pending!=0)displayFace=s.pending
         roll.isEnabled=active&&!s.isBot&&s.pending==0
         roll.alpha=if(roll.isEnabled)1f else .55f
+        roll.visibility=if(st.winner>=0)View.GONE else View.VISIBLE
         roll.text=if(rolling)getString(R.string.rolling) else getString(R.string.roll_dice)
         val face=displayFace.takeIf{it in 1..6}?:1
         if(!rolling)die.showFace(face)
@@ -553,7 +576,14 @@ class MainActivity:Activity(){
         if(lastMoves!=moveKey){
             lastMoves=moveKey;moves.removeAllViews()
             if(ioFailed)moves.addView(button(getString(R.string.retry_save),true){retryWrite()},LinearLayout.LayoutParams(-1,dp(48)))
-            else if(precision)for(token in legal)moves.addView(button(getString(R.string.token_prefix)+(token+1)){choose(token)},LinearLayout.LayoutParams(0,-2,1f))
+            else if(precision){
+                val count=if(resources.configuration.fontScale>1.2f||resources.configuration.screenWidthDp<380)2 else 4
+                for(group in legal.chunked(count)){
+                    val line=row()
+                    for(token in group)line.addView(button(getString(R.string.token_prefix)+(token+1)){choose(token)},LinearLayout.LayoutParams(0,-2,1f))
+                    moves.addView(line,LinearLayout.LayoutParams(-1,-2))
+                }
+            }
         }
         moves.visibility=if(ioFailed||(precision&&legal.isNotEmpty()))View.VISIBLE else View.GONE
     }
@@ -749,8 +779,12 @@ class MainActivity:Activity(){
     }
     private fun pauseMenu(){
         if(ioFailed||saving||loading)return
-        showDialog(dialogBuilder().setTitle(getString(R.string.paused)).setItems(arrayOf(getString(R.string.resume),getString(R.string.settings),getString(R.string.how_to_play),getString(R.string.restart),getString(R.string.home_keep),getString(R.string.appearance))){_,which->
-            when(which){1->showSettings();2->showRules();3->confirmNew(session?.snapshot?.versusBots==true);4->showHome();5->showAppearance()}
+        showDialog(dialogBuilder().setTitle(getString(R.string.paused)).setItems(arrayOf(getString(R.string.resume),getString(R.string.settings),getString(R.string.how_to_play),getString(R.string.restart),getString(R.string.home_keep),getString(R.string.appearance),getString(R.string.rotate_board),getString(R.string.match_events))){_,which->
+            when(which){
+                1->showSettings();2->showRules();3->confirmNew(session?.snapshot?.versusBots==true);4->showHome();5->showAppearance()
+                6->{if(!rolling&&!moving&&!saving){boardRotation=(boardRotation+1)%4;prefs.edit().putInt("boardRotation",boardRotation).apply();board.quarterTurns=boardRotation;render()}}
+                7->showMatchEvents()
+            }
         }.setNegativeButton(getString(R.string.resume),null))
     }
     /** Legacy saves may already exceed the profile cap. Never discard a named
