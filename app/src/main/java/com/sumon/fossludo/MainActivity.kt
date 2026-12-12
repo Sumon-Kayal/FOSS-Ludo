@@ -279,8 +279,9 @@ class MainActivity:Activity(){
         val content=column().apply{setPadding(dp(12),dp(8),dp(12),dp(8))}
         if(scroll)root.addView(ScrollView(this).apply{isFillViewport=true;addView(content)},LinearLayout.LayoutParams(-1,0,1f))
         else root.addView(content,LinearLayout.LayoutParams(-1,0,1f))
-        configureWindowInsets()
-        setContentView(root);applyImmersive();root.requestApplyInsets()
+        // Initialize PhoneWindow decor before obtaining its insets controller (API 30).
+        setContentView(root)
+        configureWindowInsets();applyImmersive();root.requestApplyInsets()
         return content
     }
     /** Android 9–10 require legacy flags; Android 11–14 still require explicit edge-to-edge.

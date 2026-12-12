@@ -14,6 +14,10 @@ on:
         default: universal
 permissions:
   contents: read
+concurrency:
+  # Distinct commits and independent manual requests retain their own checks.
+  group: build-test-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.sha }}
+  cancel-in-progress: false
 jobs:
   build:
     name: Build and validate Android

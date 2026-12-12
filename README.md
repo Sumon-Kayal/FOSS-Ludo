@@ -45,7 +45,7 @@ The game intentionally has no online, LAN or Bluetooth multiplayer. All gameplay
 
 Use the manual [Android debug APK workflow](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml).
 
-1. Choose **Run workflow**, select the source branch using GitHub's native branch selector and choose an ABI (`universal`, `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`).
+1. Choose **Run workflow**, select the source branch using GitHub's native branch selector and choose an ABI (`universal`, `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`). Starting a run requires repository write access. Without it, use an existing successful run, ask a maintainer to start one, or run the workflow in your own fork.
 2. Open the successful run and download `FOSS-Ludo-debug-<abi>.tar.gz` (GitHub sign-in may be required).
 3. Extract the archive to obtain `FOSS-Ludo.apk`, `SHA256SUMS`, `signing-info.txt` and `build-info.txt`.
 4. Verify and install the APK on Android 9.0 or later.

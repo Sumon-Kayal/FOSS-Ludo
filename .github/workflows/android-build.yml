@@ -18,7 +18,7 @@ permissions:
 jobs:
   debug:
     name: Verify and package debug APK
-    uses: ./.github/workflows/build-test.yml
+    uses: $/.github/workflows/build-test.yml
     with:
       package_apk: true
       architecture: ${{ inputs.architecture }}

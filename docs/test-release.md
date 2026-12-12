@@ -13,7 +13,7 @@ Android 9.0 (API 28) or newer is required. Production signing, F-Droid packaging
 3. The workflow calls the same validation workflow, with APK packaging enabled. After every blocking check passes, it assembles the requested ABI and verifies the debug signature and checksum.
 4. Download the raw `FOSS-Ludo-debug-<abi>.tar.gz` artifact at the bottom of the successful workflow. Extract `FOSS-Ludo.apk`, `SHA256SUMS`, `signing-info.txt` and `build-info.txt`. Verify using `sha256sum -c SHA256SUMS`.
 
-GitHub login may be required. Artifacts expire after seven days. No tag, prerelease, release publication or repository write permission is required. The workflow checks out the exact dispatched commit; architecture filtering affects native libraries only. Separate manual requests are independent.
+Starting a manual workflow requires repository write access. Readers without write access can download an existing successful artifact, ask a maintainer to start a build, or run the workflow in their own fork. Artifact downloads require GitHub sign-in. Artifacts expire after seven days. No tag, prerelease, release publication or write-scoped workflow token is required. The workflow checks out the exact dispatched commit; architecture filtering affects native libraries only. Separate manual requests are independent.
 
 ## Migration precautions
 

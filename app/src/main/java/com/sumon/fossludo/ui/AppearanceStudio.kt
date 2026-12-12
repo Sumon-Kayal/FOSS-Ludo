@@ -63,11 +63,16 @@ internal class AppearanceStudio(private val context:Context,private val cache:Sv
         }
         fun selected(index:Int)=when(category){0->index==selection.theme.ordinal;1->index==selection.pawn.ordinal;2->index==selection.dice.ordinal;else->index==selection.background.ordinal}
         fun renderGallery(){
+            // Preserve keyboard focus by logical index, not by a detached view instance.
+            val focusedTab=tabs.findFocus()?.tag as? Int
+            val focusedCard=gallery.findFocus()?.tag as? Int
+            var restoreFocus:View?=null
             tabs.removeAllViews();gallery.removeAllViews()
             for(group in categories.indices.chunked(2)){
                 val row=LinearLayout(ctx).apply{orientation=LinearLayout.HORIZONTAL}
                 for(i in group)row.addView(Button(ctx).apply{
-                    setText(categories[i]);isAllCaps=false;minHeight=dp(48);isSelected=i==category
+                    tag=i;setText(categories[i]);isAllCaps=false;minHeight=dp(48);isSelected=i==category
+                    if(focusedTab==i)restoreFocus=this
                     if(i==category){background=PremiumArt.card(0xFF246B4E.toInt(),dp(10).toFloat());setTextColor(android.graphics.Color.WHITE)}
                     setOnClickListener{category=i;renderGallery()}
                 },LinearLayout.LayoutParams(0,-2,1f))
@@ -83,7 +88,8 @@ internal class AppearanceStudio(private val context:Context,private val cache:Sv
                         orientation=LinearLayout.VERTICAL;gravity=android.view.Gravity.CENTER_HORIZONTAL
                         setPadding(dp(8),dp(8),dp(8),dp(8))
                         background=PremiumArt.card(if(chosen)0xFF246B4E.toInt() else 0xFF26374C.toInt(),dp(12).toFloat(),if(chosen)0xFFF8D780.toInt() else null)
-                        isFocusable=true;isClickable=true;isSelected=chosen;contentDescription=context.getString(labels[i])
+                        tag=i;isFocusable=true;isClickable=true;isSelected=chosen;contentDescription=context.getString(labels[i])
+                        if(focusedCard==i&&focusedTab==null)restoreFocus=this
                     }
                     val art:View=when(category){
                         0->SvgView(ctx,cache).apply{asset=GameTheme.entries[i].boardAsset()}
@@ -105,6 +111,7 @@ internal class AppearanceStudio(private val context:Context,private val cache:Sv
                 }
                 gallery.addView(row)
             }
+            restoreFocus?.requestFocus()
         }
         fun choose(value:AppearanceSelection){selection=value;refresh();renderGallery()}
         renderGallery()
