@@ -57,3 +57,7 @@ Audio suitability is provisional; playback and device testing are pending. No ot
 - Ludo by khurs10101: https://opengameart.org/content/ludo (CC BY 4.0). The download was inaccessible; do not add without attribution and file inspection.
 - Kenney Board Game Info: https://opengameart.org/content/board-game-info (CC0). Download not retrieved.
 - Keep the original FOSS Ludo board and its logical coordinates unchanged until alternative board artwork is validated.
+
+## UI overhaul artwork
+
+The nine additional board SVGs are original recolorings of the existing project artwork; their geometry is unchanged. Additional pawn shapes and dice materials are rendered in native Kotlin. The wooden audio option reuses already-attributed Kenney clips, with no new third-party imports.

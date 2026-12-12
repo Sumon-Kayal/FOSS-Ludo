@@ -4,7 +4,7 @@ The current distribution phase uses the Android debug variant only. Production-s
 
 ## Automated builds
 
-The combined Android debug build and regression workflow runs on pushes to `main`, `Update*` and `update*` branches, pull requests and manual dispatch. Duplicate development-branch pushes with an open PR skip the expensive checks; the PR merge ref is tested instead. Ordinary builds upload short-lived CI artifacts and do not publish releases. Automatic builds use `FOSS-Ludo-debug-universal`; manual debug builds use `FOSS-Ludo-debug-<abi>` and run independently of other manual requests. Use GitHub's native branch selector and the architecture input (`universal`, `arm64-v8a`, `armeabi-v7a`, `x86` or `x86_64`). The ABI filter applies only to native libraries when present; Kotlin-only APKs remain ABI-neutral.
+The combined Android debug build and regression workflow runs on pushes to `main`, `Update*` and `update*` branches, pull requests and manual dispatch. Duplicate development-branch pushes skip expensive checks only when a mergeable PR and a replacement workflow run for the exact commit are confirmed; otherwise push checks run. Debug APK artifacts are uploaded after successful emulator instrumentation. Ordinary builds upload short-lived CI artifacts and do not publish releases. Automatic builds use `FOSS-Ludo-debug-universal`; manual debug builds use `FOSS-Ludo-debug-<abi>` and run independently of other manual requests. Use GitHub's native branch selector and the architecture input (`universal`, `arm64-v8a`, `armeabi-v7a`, `x86` or `x86_64`). The ABI filter applies only to native libraries when present; Kotlin-only APKs remain ABI-neutral.
 
 ## Manual GitHub test prerelease
 

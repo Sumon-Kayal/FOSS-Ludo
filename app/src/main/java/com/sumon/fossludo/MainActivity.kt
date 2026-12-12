@@ -996,21 +996,6 @@ class MainActivity:Activity(){
             appendLine(getString(R.string.app_name))
             appendLine(getString(when(s.state.mode){E.Mode.CLASSIC->R.string.mode_classic;E.Mode.RANKED->R.string.mode_ranked;E.Mode.TEAMS->R.string.mode_teams}))
             appendLine(E.winners(s.state).joinToString(" & "){playerName(s,it)}+getString(R.string.winner_rolls)+s.state.rolls)
-            // Only ranked mode has an actual complete finishing order.
-        if(s.state.mode==E.Mode.RANKED&&s.state.order.size>=3&&resources.configuration.fontScale<=1.3f){
-            val podium=row().apply{gravity=Gravity.BOTTOM}
-            for(rank in listOf(1,0,2)){
-                val seat=s.state.order[rank]
-                val block=column().apply{gravity=Gravity.CENTER_HORIZONTAL}
-                block.addView(icon(s.snapshot.avatars[seat].asset(s.state.colours[seat]),38,38))
-                block.addView(label(playerName(s,seat),13f).apply{gravity=Gravity.CENTER})
-                block.addView(label((rank+1).toString(),24f).apply{
-                    gravity=Gravity.CENTER;setTextColor(Color.WHITE);background=rounded(listOf(0xFF8A651C.toInt(),0xFF546779.toInt(),0xFF895334.toInt())[rank],dp(8).toFloat())
-                },LinearLayout.LayoutParams(-1,dp(listOf(72,54,40)[rank])))
-                podium.addView(block,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(3),0,dp(3),0)})
-            }
-            c.addView(podium,LinearLayout.LayoutParams(-1,-2))
-        }
         if(s.state.mode==E.Mode.RANKED)s.state.order.forEachIndexed{i,seat->appendLine(getString(R.string.rank_number,i+1,playerName(s,seat)))}
             if(s.snapshot.startedAt>0&&s.snapshot.finishedAt>=s.snapshot.startedAt)appendLine(getString(R.string.match_duration,(s.snapshot.finishedAt-s.snapshot.startedAt)/1000))
             appendLine(getString(R.string.players)+": "+s.state.colours.size)
@@ -1049,6 +1034,21 @@ class MainActivity:Activity(){
             confetti.animate().alpha(1f).translationY(0f).setDuration((550*animationScale).toLong()).start()
         }
         c.addView(TextView(ctx).apply{text=E.winners(s.state).joinToString(" & "){playerName(s,it)}+getString(R.string.winner_rolls)+s.state.rolls;textSize=20f;gravity=Gravity.CENTER})
+        // Only ranked mode has an actual complete finishing order.
+        if(s.state.mode==E.Mode.RANKED&&s.state.order.size>=3&&resources.configuration.fontScale<=1.3f){
+            val podium=row().apply{gravity=Gravity.BOTTOM}
+            for(rank in listOf(1,0,2)){
+                val seat=s.state.order[rank]
+                val block=column().apply{gravity=Gravity.CENTER_HORIZONTAL}
+                block.addView(icon(s.snapshot.avatars[seat].asset(s.state.colours[seat]),38,38))
+                block.addView(label(playerName(s,seat),13f).apply{gravity=Gravity.CENTER})
+                block.addView(label((rank+1).toString(),24f).apply{
+                    gravity=Gravity.CENTER;setTextColor(Color.WHITE);background=rounded(listOf(0xFF8A651C.toInt(),0xFF546779.toInt(),0xFF895334.toInt())[rank],dp(8).toFloat())
+                },LinearLayout.LayoutParams(-1,dp(listOf(72,54,40)[rank])))
+                podium.addView(block,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(3),0,dp(3),0)})
+            }
+            c.addView(podium,LinearLayout.LayoutParams(-1,-2))
+        }
         if(s.state.mode==E.Mode.RANKED)s.state.order.forEachIndexed{i,seat->
             val line=LinearLayout(ctx).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
             if(i<3)line.addView(icon("results/medal_"+(i+1)+".svg",40,40)) else line.addView(icon("results/finish_flag.svg",40,40))

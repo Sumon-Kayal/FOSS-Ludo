@@ -30,9 +30,12 @@ The application is written in Kotlin with native Android views, editable SVG art
 - **Customizable rules:** Chogan, FOSS Classic and FOSS Traditional presets; configurable blockades and bonus-roll rules, two- or four-token games, selectable starting colour (any two distinct colours in two-player local or AI matches), player names and 12 built-in avatar choices with live previews.
 - **Computer opponents:** Easy, medium and hard difficulty, configurable per AI seat.
 - **Dice:** Secure random outcomes, 3D presentation with simulated gravity, bounce, tray-wall collisions and friction; tap, velocity-sensitive flick, hold-to-throw and optional directional shake/tilt controls; continuous previous-face startup, damped settling and floor-aligned shadows. Motion affects presentation only, not the result.
-- **Board and controls:** Four themes (Light, Dark, Wood and Felt) with setup previews, direct tap-to-move pawns, accessible board actions, animated token hops and legal halos, shared-square stack badges, legal destination and capture previews, optional sole-token auto-move; illustrated setup, skippable animated startup and victory effects.
+- **Appearance studio:** 13 board themes, eight pawn styles, eight dice materials, independent table backgrounds, live previews, three appearance presets, random combinations and defaults. The original four board theme IDs remain supported.
+- **Home and match lobby:** Illustrated play cards, resume, navigation, full-screen setup, visual seat preview, remembered configurations and three house-rule presets.
+- **Board and controls:** Direct pawn touch, legal halos, destination and capture previews, shared-square stack badges, optional auto-move, rotation-aware touch and player panels, immersive mode, inactive-yard dimming, movement trails, capture highlights, precision magnifier and legal-pawn buttons.
+- **Display and audio:** Independent system/light/dark UI, automatic/economy/balanced/high rendering modes, optional 2D dice, classic/wooden/silent sound packs, volume and haptics.
 - **Local progress:** Up to eight local match slots (active plus seven archived), optional per-action countdowns, atomic match saves, resume, persistent achievements, dice-frequency statistics, winning streaks, the latest 50 completed matches, reusable named local profiles and cumulative personal, game-mode and opponent-difficulty records, fastest human victories, statistics reset and JSON progress export/import.
-- **Practice and results:** Seven interactive scripted exercises, corner-aligned player panels with countdown rings and token progress dots, detailed per-player result cards, wide-screen layout and optional result sharing through the Android share sheet.
+- **Practice and results:** Seven interactive scripted exercises, corner-aligned player panels with countdown rings and token progress dots, session event feed, detailed per-player results, ranked podium, match duration, sixes, captures and session-earned achievements, adaptive wide-screen layout and optional result sharing through the Android share sheet.
 - **Accessibility:** Colour-independent token symbols, descriptive board accessibility actions, keyboard/D-pad pawn selection (focus the board, use Left/Right to select a legal pawn, then Enter/Space/D-pad Center to move), reduced motion and adjustable animation speed.
 - **Languages:** English, Bengali and Hindi, selectable in the app (or through Android 13+ system per-app language settings).
 
@@ -134,7 +137,7 @@ third-party/          # Attribution and source assets
 | [Ludo rules](docs/ludo-rules-research.md) | Rule presets and gameplay research |
 | [Advanced gameplay](docs/advanced-gameplay.md) | Rankings, teams, timers, save slots and AI |
 | [Offline feature expansion](docs/offline-feature-expansion.md) | Customization, motion and progression |
-| [Native UI overhaul](docs/ui-overhaul.md) | Native interface and gameplay polish |
+| [Native UI overhaul](docs/ui-overhaul.md) | Appearance studio, home, lobby and adaptive match presentation |
 | [UI completion](docs/ui-completion.md) | Practice, layouts, startup and avatars |
 
 ### Engineering and distribution
@@ -144,7 +147,6 @@ third-party/          # Attribution and source assets
 | [Native port](docs/chogan-ludo-port.md) | Chogan-derived implementation and attribution |
 | [Dice engine](docs/realistic-dice-engine.md) | Outcome-constrained 3D dice design |
 | [Stability](docs/stability-pass.md) | Atomic persistence and lifecycle handling |
-| [UI overhaul](docs/ui-overhaul.md) | Appearance studio, home, lobby and adaptive match presentation |
 | [Technical optimization](docs/technical-optimization.md) | Rendering and performance engineering |
 | [Regression bot](docs/regression-bot.md) | Automated verification |
 | [Test releases](docs/test-release.md) | Debug signing, release workflow and migration precautions |
@@ -163,7 +165,8 @@ Some engineering documents describe earlier development phases; the README summa
 
 - Verify the new ranking, team, timer and multi-save modes on physical devices.
 - Verify player profiles, history, reset and backup/restore on physical devices.
-- Polish accessibility, UI, animation and device performance.
+- Verify all 13 board themes, rotated touch, magnifier, large fonts, low-RAM rendering and the full-screen lobby on physical devices.
+- Consider foldable posture awareness, animated backgrounds, music and individual haptic settings; these are not implemented.
 - Add original recorded sound effects.
 - Validate debug-signed test prereleases, instrumentation coverage, lint, dependency notices and device compatibility. Production signing and F-Droid packaging are out of scope for this phase.
 

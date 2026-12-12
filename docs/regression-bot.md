@@ -12,3 +12,5 @@ Checks:
 Audio is deliberately outside the static checks. The workflow additionally runs Android Lint, Detekt (informational findings), focused Semgrep rules (blocking), and Android 10 emulator instrumentation. Instrumentation exercises Android's actual JSON runtime, atomic storage and activity recreation; it does not replace physical-device verification. It cannot enforce required merge checks until the repository owner configures branch protection or a ruleset. Failed tests block this workflow; the debug APK is uploaded only after instrumentation passes. Regression evidence is retained even after failure; no source is automatically changed.
 
 Run locally: `python3 .github/scripts/regression_bot.py static` and `./gradlew :app:testDebugUnitTest :app:lintDebug`, then `python3 .github/scripts/regression_bot.py report`.
+
+UI regression coverage checks all 13 board geometries and translation parity, appearance preset round trips, legacy theme IDs, rendering-quality selection, rotated touch coordinates and HUD corner order. The current asset inventory is 166 SVGs.

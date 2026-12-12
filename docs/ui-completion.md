@@ -15,3 +15,7 @@ Physical-device layout, TalkBack and locale recreation verification remain pendi
 - Existing native adaptive icons, dialog themes, practice, sharing, corner panels and wide layout remain intact. Device visual and accessibility testing is still required.
 
 Avatar pickers announce both the localized seat label and selected avatar name, including when a stored avatar is selected programmatically. The profile list uses the existing neutral person icon for automatic seat-colour avatars. The animated intro retains touch-to-dismiss but excludes the overlay itself from accessibility focus, leaving the labelled Skip button available to keyboard and screen-reader users. Physical-device TalkBack verification remains pending.
+
+## Current UI
+
+The December 2026 [UI overhaul](ui-overhaul.md) supersedes the earlier setup and appearance layout, while retaining the practice, startup, profile and accessibility functionality described above.

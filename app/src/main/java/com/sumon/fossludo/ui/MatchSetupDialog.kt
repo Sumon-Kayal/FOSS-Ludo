@@ -92,7 +92,7 @@ internal class MatchSetupDialog(private val context:Context,private val cache:Sv
         fun ruleKey()="rulePreset"+ruleSlots.selectedItemPosition.coerceAtLeast(0)
         val toggles=listOf(block,capture,home,unusable,auto)
         advanced.addView(Button(ctx).apply{setText(R.string.save_rule_preset);isAllCaps=false;minHeight=dp(48);setOnClickListener{preferences.edit().putString(ruleKey(),selected(rules).toString()+"|"+toggles.joinToString(""){if(it.isChecked)"1" else "0"}).apply()}})
-        advanced.addView(Button(ctx).apply{setText(R.string.load_rule_preset);isAllCaps=false;minHeight=dp(48);setOnClickListener{val raw=preferences.getString(ruleKey(),null)?.split("|");val variant=raw?.getOrNull(0)?.toIntOrNull();val flags=raw?.getOrNull(1);if(variant!=null&&variant in 0..2&&flags!=null&&flags.length==5&&flags.all{it in "01"}){rules.check(rules.getChildAt(variant).id);toggles.forEachIndexed{i,box->box.isChecked=flags[i]==\'1\'};updateSummary()}}})
+        advanced.addView(Button(ctx).apply{setText(R.string.load_rule_preset);isAllCaps=false;minHeight=dp(48);setOnClickListener{val raw=preferences.getString(ruleKey(),null)?.split("|");val variant=raw?.getOrNull(0)?.toIntOrNull();val flags=raw?.getOrNull(1);if(variant!=null&&variant in 0..2&&flags!=null&&flags.length==5&&flags.all{it in "01"}){rules.check(rules.getChildAt(variant).id);toggles.forEachIndexed{i,box->box.isChecked=flags[i]=='1'};updateSummary()}}})
         toggles.forEach{it.setOnCheckedChangeListener{_,_->updateSummary()}}
         fun seatsChanged(){
             val n=selected(people)+2

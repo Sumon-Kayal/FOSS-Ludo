@@ -114,7 +114,7 @@ Persist the result and phase together before showing the dice animation. On resu
 
 Use the native Kotlin `DiceEngine` and `SecureRandom.nextInt(6) + 1`. Each face has probability 1/6. Natural streaks and repeating sequences are valid. No player-specific seeds, pity rolls, balancing, difficulty-based manipulation or post-generation rerolls are permitted.
 
-The current engine implements a nominal 1,200 ms cosmetic face animation and an atomic concurrency guard. It is a starting point, not yet a complete physics or persistence engine.
+The current renderer uses a nominal 1,500 ms outcome-constrained 3D animation with adjustable speed and optional 2D presentation. The result is persisted before playback; see [dice engine](realistic-dice-engine.md) and [stability](stability-pass.md).
 
 ### Input and animation
 
@@ -136,7 +136,7 @@ Accept only one throw per eligible roll phase. Shake and tilt are disabled by de
 | Maximum | Up to 3 s |
 | Reduced motion | Instant or brief fade |
 
-Future 3D rendering should model spin, gravity, bounce, friction and a bounded dice tray. The simulation is outcome-aware: it must settle on the previously committed face without visibly snapping or secretly rerolling. Opposite faces total seven (1/6, 2/5, 3/4). The existing SVG cube net and face textures support renderer development, but are not a 3D mesh.
+The 3D renderer models spin, gravity, bounce, friction and a bounded dice tray. The simulation is outcome-aware: it must settle on the previously committed face without visibly snapping or secretly rerolling. Opposite faces total seven (1/6, 2/5, 3/4). The existing SVG cube net and face textures support renderer development, but are not a 3D mesh.
 
 Start with a lightweight 2D/2.5D renderer using the existing assets; only add OpenGL ES or a physics dependency if measured quality and performance justify it. Offer animation skip/reduced-motion settings. Audio and haptics accompany visual impacts but must not block gameplay.
 
@@ -214,7 +214,7 @@ Use the existing original 145 runtime SVG files. See [asset catalog](assets.md) 
 
 Use a classic board layout, subtle shadows and readable native typography. Keep text localized in Android string resources; do not rely on baked SVG text for functional buttons. Add non-color player symbols or labels as part of the accessibility implementation. The existing SVG files are editable artwork; Android drawable conversion/rendering and actual launcher configuration remain integration tasks.
 
-Use light/dark surfaces, optional wood/felt backgrounds, selected and finished tokens, safe-square stars, turn rings, and legal-move overlays. Board coordinates must remain identical across themes. Check contrast, particularly yellow and green states.
+The current appearance studio provides 13 board palettes, eight pawn styles, eight dice materials, independent table backgrounds, and system/light/dark UI options. Selected and finished tokens, safe-square stars, turn rings and legal-move overlays remain visible. Board coordinates must remain identical across themes. Check contrast, particularly yellow and green states.
 
 ## 10. Sound and haptics
 

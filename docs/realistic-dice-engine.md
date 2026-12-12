@@ -12,9 +12,13 @@
 - 3D rigid-body style animation with gravity, spin, bounce and friction; visual outcome must agree with the committed RNG result.
 - Adaptive frame rate and optional OpenGL ES renderer. Proposed Android 7.0+.
 - Variable animation duration based on throw force, not outcome probabilities.
-- SoundPool dice audio and optional haptics; no audio files yet.
+- SoundPool plays bundled CC0 Kenney effects with optional haptics, volume and classic/wooden/silent selection.
 - Ludo rules, local multiplayer, computer opponent and accessible controls.
 - Server-authoritative rolls if competitive online play is added.
 
 ## Asset notes
 The board is a 15-by-15 layout with four colored homes, paths and marked safe squares. It is a visual asset, not a rules engine. The six dice faces are 2D SVGs suitable as artwork or textures, not a 3D mesh. The SVG pack uses a provisional classic red, green, yellow and blue palette.
+
+## Current presentation options
+
+Eight independent dice materials and a lightweight 2D renderer share the same committed face. Automatic rendering selects 2D on low-RAM devices; Economy always uses 2D, while Balanced and High retain 3D. High adds face lighting. None of these options changes the random outcome. See [UI overhaul](ui-overhaul.md).
