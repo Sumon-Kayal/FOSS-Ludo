@@ -125,18 +125,19 @@ internal class ProgressDialogs(private val context:Context,private val cache:Svg
         showDialog(builder.setTitle(R.string.history).setView(ScrollView(ctx).apply{addView(content)}).setPositiveButton(R.string.ok,null))
     }
     fun showAchievements(lifetime:LifetimeStats,s:LudoSession?){
-        val items=listOf(getString(R.string.first_roll) to ("first_roll" in lifetime.unlocked||lifetime.rolls>0||(s?.state?.rolls?:0)>0),getString(R.string.first_home) to ("first_home" in lifetime.unlocked||lifetime.matches>0||s?.state?.positions?.any{E.HOME in it}==true),getString(R.string.first_capture) to ("first_capture" in lifetime.unlocked||lifetime.captures>0),getString(R.string.match_completed) to ("match_completed" in lifetime.unlocked||lifetime.matches>0),getString(R.string.ten_matches) to ("ten_matches" in lifetime.unlocked||lifetime.matches>=10),getString(R.string.hundred_captures) to ("hundred_captures" in lifetime.unlocked||lifetime.captures>=100),getString(R.string.human_victory) to ("human_victory" in lifetime.unlocked||lifetime.humanWins>0))
+        val items=listOf(R.string.first_roll to ("first_roll" in lifetime.unlocked||lifetime.rolls>0||(s?.state?.rolls?:0)>0),R.string.first_home to ("first_home" in lifetime.unlocked||lifetime.matches>0||s?.state?.positions?.any{E.HOME in it}==true),R.string.first_capture to ("first_capture" in lifetime.unlocked||lifetime.captures>0),R.string.match_completed to ("match_completed" in lifetime.unlocked||lifetime.matches>0),R.string.ten_matches to ("ten_matches" in lifetime.unlocked||lifetime.matches>=10),R.string.hundred_captures to ("hundred_captures" in lifetime.unlocked||lifetime.captures>=100),R.string.human_victory to ("human_victory" in lifetime.unlocked||lifetime.humanWins>0))
         val builder=dialogBuilder();val ctx=builder.context
         val list=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(8),dp(16),dp(8))}
-        for((name,done) in items){
+        for((id,done) in items){
+            val name=getString(id)
             val line=LinearLayout(ctx).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;minimumHeight=dp(48)}
             // Tint the monochrome icon for the current dialog palette.
             val picture=ImageView(ctx).apply{setImageDrawable(cache.icon(if(done)"ui/icons/unlock.svg" else "ui/icons/lock.svg",dp(24),theme().text));importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO}
             line.addView(picture,LinearLayout.LayoutParams(dp(32),dp(32)))
             val details=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(8),dp(6),0,dp(6))}
             details.addView(TextView(ctx).apply{text=(if(done)getString(R.string.unlocked) else getString(R.string.locked))+name;textSize=16f})
-            val goal=when(name){getString(R.string.ten_matches)->10L;getString(R.string.hundred_captures)->100L;else->1L}
-            val current=if(done)goal else when(name){getString(R.string.ten_matches)->lifetime.matches.coerceIn(0,goal);getString(R.string.hundred_captures)->lifetime.captures.coerceIn(0,goal);else->0L}
+            val goal=when(id){R.string.ten_matches->10L;R.string.hundred_captures->100L;else->1L}
+            val current=if(done)goal else when(id){R.string.ten_matches->lifetime.matches.coerceIn(0,goal);R.string.hundred_captures->lifetime.captures.coerceIn(0,goal);else->0L}
             details.addView(TextView(ctx).apply{text="$current / $goal";textSize=13f;setTextColor(theme().muted)})
             details.addView(ProgressBar(ctx,null,android.R.attr.progressBarStyleHorizontal).apply{
                 max=goal.toInt();progress=current.toInt();progressTintList=android.content.res.ColorStateList.valueOf(theme().accent)

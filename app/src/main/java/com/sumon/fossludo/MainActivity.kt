@@ -111,6 +111,7 @@ class MainActivity:Activity(){
     private var homePage=false
     private enum class Destination { HOME, RECORDS, APPEARANCE, SETTINGS }
     private var destination=Destination.HOME
+    private var modernBack:android.window.OnBackInvokedCallback?=null
     private fun flatDice()=quality.flat((getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice)
     private fun recordEvent(text:String){
         if(matchEvents.size>=60)matchEvents.removeFirst()
@@ -177,6 +178,10 @@ class MainActivity:Activity(){
     }
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
+        if(Build.VERSION.SDK_INT>=33){
+            modernBack=android.window.OnBackInvokedCallback{handleBack()}
+            modernBack?.let{onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,it)}
+        }
         theme=runCatching{GameTheme.valueOf(prefs.getString("theme","LIGHT").orEmpty())}.getOrDefault(GameTheme.LIGHT)
         pawnStyle=choice(prefs.getString("pawnStyle",null),PawnStyle.CLASSIC)
         diceMaterial=DiceMaterial.entries.firstOrNull{it.name==prefs.getString("diceMaterial",null)}
@@ -260,7 +265,7 @@ class MainActivity:Activity(){
     override fun onSaveInstanceState(outState:Bundle){outState.putBoolean("playing",playing);outState.putString("destination",destination.name);outState.putBoolean("backupInterrupted",backupBusy);outState.putString("eventMatchId",eventMatchId);outState.putStringArrayList("matchEvents",ArrayList(matchEvents));outState.putStringArrayList("earnedThisMatch",ArrayList(earnedThisMatch));outState.putInt("pickerRequest",picker.request);outState.putString("pickerUri",picker.uri);outState.putString("timerKey",turnClock.key);outState.putLong("timerRemaining",turnClock.remaining());super.onSaveInstanceState(outState)}
     override fun onResume(){super.onResume();resumed=true;registerShake();render();schedule()}
     override fun onPause(){intro?.dismiss();intro=null;resumed=false;sensors.unregisterListener(shakeListener);stopPresentation();audio.pause();super.onPause()}
-    override fun onDestroy(){destroying=true;backupScope.cancel();intro?.dismiss();intro=null;handler.removeCallbacksAndMessages(null);dialog?.setOnDismissListener(null);dialog?.dismiss();audio.release();super.onDestroy()}
+    override fun onDestroy(){if(Build.VERSION.SDK_INT>=33)modernBack?.let{onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it)};modernBack=null;destroying=true;backupScope.cancel();intro?.dismiss();intro=null;handler.removeCallbacksAndMessages(null);dialog?.setOnDismissListener(null);dialog?.dismiss();audio.release();super.onDestroy()}
     private fun stopPresentation(){
         freezeTimer();generation++;handler.removeCallbacksAndMessages(null);rolling=false;moving=false
         displayFace=session?.pending?.takeIf{it!=0}?:displayFace
@@ -979,7 +984,7 @@ class MainActivity:Activity(){
         root.addView(actions,LinearLayout.LayoutParams(-1,-2))
     }
     private fun showAppearance(){
-        if(saving||loading||backupBusy||picker.busy||ioFailed)return
+        if(saving||loading||backupBusy||picker.busy||ioFailed||loadFailed)return
         val wasPlaying=playing
         val current=AppearanceSelection(theme,pawnStyle,diceMaterial?:if(theme.darkUi)DiceMaterial.EBONY else DiceMaterial.IVORY,tableBackground)
         val page:((LinearLayout,()->Unit)->Unit)?=if(wasPlaying)null else {fields,save->
@@ -1253,5 +1258,11 @@ class MainActivity:Activity(){
     @Deprecated("Legacy back navigation for API 24 compatibility")
     // Activity's legacy back callback is retained for API 28–32 and the existing modal/picker routing.
     @Suppress("DEPRECATION")
-    override fun onBackPressed(){if(backupBusy||saving||loading)return;if(picker.busy){picker.clear();showHome();return};if(intro?.visible==true){intro?.dismiss();intro=null;return};if(ioFailed&&playing)showHome() else if(playing)pauseMenu() else if(!homePage)showHome() else super.onBackPressed()}
+    override fun onBackPressed(){handleBack()}
+    private fun handleBack(){
+        if(backupBusy||saving||loading)return
+        if(picker.busy){picker.clear();showHome();return}
+        if(intro?.visible==true){intro?.dismiss();intro=null;return}
+        if(ioFailed&&playing)showHome() else if(playing)pauseMenu() else if(!homePage)showHome() else finishAfterTransition()
+    }
 }
