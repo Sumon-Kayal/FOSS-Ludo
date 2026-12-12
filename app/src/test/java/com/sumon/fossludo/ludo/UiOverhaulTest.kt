@@ -60,4 +60,16 @@ class UiOverhaulTest {
         assertEquals(1,BoardGeometry.activeDiceRow(E.Colour.BLUE,0))
         assertEquals(0,BoardGeometry.activeDiceRow(E.Colour.BLUE,1))
     }
+    @Test fun matchLayoutKeepsSquareUsableAcrossWindowSizes(){
+        for(width in listOf(320,360,411,720,960,1280))for(height in listOf(320,480,640,900))for(scale in listOf(1f,1.3f,2f)){
+            val split=width>=720||width>height
+            val plan=com.sumon.fossludo.ui.MatchLayout.plan(width,height,scale,split,width>=720,true)
+            assertTrue(plan.boardSize in 1..width)
+            assertTrue(plan.hudHeight>=74)
+            assertTrue(plan.timerWidth<=width/3)
+        }
+        val normal=com.sumon.fossludo.ui.MatchLayout.plan(393,720,1f,false,false,false)
+        assertTrue(normal.boardSize>=320)
+        assertEquals(normal,com.sumon.fossludo.ui.MatchLayout.plan(393,720,1f,false,false,false))
+    }
 }
