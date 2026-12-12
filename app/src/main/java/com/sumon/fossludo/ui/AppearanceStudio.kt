@@ -29,7 +29,7 @@ internal class AppearanceStudio(private val context:Context,private val cache:Sv
     private val prefs:SharedPreferences,private val builder:()->AlertDialog.Builder,
     private val present:(AlertDialog.Builder)->AlertDialog){
     private fun dp(n:Int)=(context.resources.displayMetrics.density*n+.5f).toInt()
-    fun show(initial:AppearanceSelection,page:((LinearLayout,()->Unit)->Unit)?=null,onApply:(AppearanceSelection)->Unit){
+    fun show(initial:AppearanceSelection,page:((LinearLayout,LinearLayout?,()->Unit)->Unit)?=null,onApply:(AppearanceSelection)->Unit){
         val b=builder();val ctx=b.context
         val content=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(8),dp(16),dp(8))}
         val preview=FrameLayout(ctx).apply{contentDescription=context.getString(R.string.appearance_preview)}
@@ -37,8 +37,14 @@ internal class AppearanceStudio(private val context:Context,private val cache:Sv
         val previewRow=LinearLayout(ctx).apply{orientation=LinearLayout.HORIZONTAL;gravity=android.view.Gravity.CENTER_VERTICAL}
         previewRow.addView(preview,LinearLayout.LayoutParams(0,dp(160),1f))
         previewRow.addView(dicePreview,LinearLayout.LayoutParams(dp(84),dp(84)))
-        content.addView(TextView(ctx).apply{setText(R.string.appearance_preview);textSize=16f;setAccessibilityHeading(true)})
-        content.addView(previewRow)
+        val previewPanel=LinearLayout(ctx).apply{
+            orientation=LinearLayout.VERTICAL;setPadding(dp(8),dp(4),dp(8),dp(4))
+            addView(TextView(ctx).apply{setText(R.string.appearance_preview);textSize=16f;setAccessibilityHeading(true)})
+            addView(previewRow)
+        }
+        val config=context.resources.configuration
+        val pinPreview=page!=null&&config.screenHeightDp>=720&&config.screenWidthDp>=360&&config.fontScale<=1.3f
+        if(!pinPreview)content.addView(previewPanel)
         var selection=initial
         var category=0
         var shown:AppearanceSelection?=null
@@ -134,7 +140,7 @@ internal class AppearanceStudio(private val context:Context,private val cache:Sv
         content.addView(action(R.string.cosmetic_save_preset){prefs.edit().putString(presetKey(),current().encode()).apply();refreshLoad()})
         content.addView(load);refreshLoad()
         refresh()
-        if(page!=null)page(content){onApply(current())}
+        if(page!=null)page(content,previewPanel.takeIf{pinPreview}){onApply(current())}
         else{
             val d=present(b.setTitle(R.string.appearance).setView(ScrollView(ctx).apply{addView(content)})
                 .setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.save){_,_->onApply(current())})

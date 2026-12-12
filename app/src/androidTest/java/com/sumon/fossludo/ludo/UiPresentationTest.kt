@@ -21,7 +21,7 @@ class UiPresentationTest {
     @Test fun allBoardThemesRenderAndLargeFontRowsHaveMinimumTouchHeight(){
         val inst=InstrumentationRegistry.getInstrumentation()
         val base=inst.targetContext
-        val directory=File(checkNotNull(base.getExternalFilesDir(null)),"ui-evidence").apply{mkdirs()}
+        val directory=File(base.filesDir,"ui-evidence").apply{mkdirs()}
         inst.runOnMainSync{
             val size=192
             val sheet=Bitmap.createBitmap(size*4,size*4,Bitmap.Config.ARGB_8888)

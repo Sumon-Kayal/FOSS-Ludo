@@ -38,3 +38,5 @@ The home screen uses a fixed native app header, primary game-mode cards and comp
 - The Android 10 automatic smoke test now renders all 13 board themes to a PNG contact sheet, checks list-row minimum touch size at normal and 200% fonts, and checks destination restoration. Evidence is collected with regression reports. The optional manual UI compatibility workflow tests additional API levels; it must be executed before claiming compatibility results.
 
 Remaining verification: review actual screenshots, physical-device and TalkBack sessions, real foldable posture/hinge behavior, rendering benchmarks, and full screenshot-baseline comparison. These cannot be inferred from a successful compile or a contact sheet. Advanced animation and navigation polish remains iterative.
+
+The pause menu uses native icon action rows, About displays the installed version and separate licence actions, and the appearance preview stays pinned above the gallery on tall normal-font windows. Short or large-font windows retain the scrollable preview to avoid crowding. Root Back behavior on Android 12+ returns the task to the background, while older versions finish the activity.

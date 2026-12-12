@@ -816,13 +816,27 @@ class MainActivity:Activity(){
     }
     private fun pauseMenu(){
         if(ioFailed||saving||loading)return
-        showDialog(dialogBuilder().setTitle(getString(R.string.paused)).setItems(arrayOf(getString(R.string.resume),getString(R.string.settings),getString(R.string.how_to_play),getString(R.string.restart),getString(R.string.home_keep),getString(R.string.appearance),getString(R.string.rotate_board),getString(R.string.match_events))){_,which->
-            when(which){
-                1->showSettings();2->showRules();3->confirmNew(session?.snapshot?.versusBots==true);4->showHome();5->showAppearance()
-                6->{if(!rolling&&!moving&&!saving){boardRotation=(boardRotation+1)%4;prefs.edit().putInt("boardRotation",boardRotation).apply();board.quarterTurns=boardRotation;render()}}
-                7->showMatchEvents()
+        val builder=dialogBuilder();val ctx=builder.context
+        val panel=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(12),dp(8),dp(12),dp(8))}
+        fun action(id:Int,art:String,run:()->Unit){
+            panel.addView(androidListAction(ctx,uiTheme,cache,getString(id),art){
+                dialog?.dismiss()
+                run()
+            },LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(4)})
+        }
+        action(R.string.settings,"settings",::showSettings)
+        action(R.string.appearance,"sun",::showAppearance)
+        action(R.string.rotate_board,"restart"){
+            if(!rolling&&!moving&&!saving){
+                boardRotation=(boardRotation+1)%4;prefs.edit().putInt("boardRotation",boardRotation).apply()
+                board.quarterTurns=boardRotation;render()
             }
-        }.setNegativeButton(getString(R.string.resume),null))
+        }
+        action(R.string.match_events,"clock",::showMatchEvents)
+        action(R.string.how_to_play,"help",::showRules)
+        action(R.string.restart,"restart"){confirmNew(session?.snapshot?.versusBots==true)}
+        action(R.string.home_keep,"home",::showHome)
+        showDialog(builder.setTitle(R.string.paused).setView(ScrollView(ctx).apply{addView(panel)}).setPositiveButton(R.string.resume,null))
     }
     /** Legacy saves may already exceed the profile cap. Never discard a named
      * player's record silently: cancellation leaves the entire slot unchanged.
@@ -987,10 +1001,12 @@ class MainActivity:Activity(){
         if(saving||loading||backupBusy||picker.busy||ioFailed||loadFailed)return
         val wasPlaying=playing
         val current=AppearanceSelection(theme,pawnStyle,diceMaterial?:if(theme.darkUi)DiceMaterial.EBONY else DiceMaterial.IVORY,tableBackground)
-        val page:((LinearLayout,()->Unit)->Unit)?=if(wasPlaying)null else {fields,save->
+        val page:((LinearLayout,LinearLayout?,()->Unit)->Unit)?=if(wasPlaying)null else {fields,pinned,save->
             stopPresentation();playing=false;destination=Destination.APPEARANCE
             val c=screen(true);c.setPadding(0,0,0,0)
-            destinationHeader(R.string.appearance);c.addView(fields,LinearLayout.LayoutParams(-1,-2))
+            destinationHeader(R.string.appearance)
+            pinned?.let{root.addView(it,2,LinearLayout.LayoutParams(-1,-2))}
+            c.addView(fields,LinearLayout.LayoutParams(-1,-2))
             pageActions(::showHome,save);homeNavigation(R.string.appearance)
         }
         AppearanceStudio(this,cache,prefs,::dialogBuilder,::showDialog).show(current,page){chosen->
@@ -1241,7 +1257,22 @@ class MainActivity:Activity(){
         }.setNegativeButton(getString(R.string.home)){_,_->showHome()}.setNeutralButton(getString(R.string.close),null))
     }
     private fun showAbout(){
-        showDialog(dialogBuilder().setTitle(getString(R.string.app_name)).setMessage(getString(R.string.about_body)).setNeutralButton(getString(R.string.licenses)){_,_->showDialog(dialogBuilder().setTitle(R.string.about).setItems(arrayOf("Chogan MIT","Apache-2.0")){_,which->showLicense(if(which==0)"Chogan-MIT.txt" else "Apache-2.0.txt")})}.setNegativeButton("GPLv3"){_,_->showLicense("GPL-3.0.txt")}.setPositiveButton(getString(R.string.ok),null))
+        val builder=dialogBuilder();val ctx=builder.context
+        val content=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(12),dp(16),dp(12))}
+        val branding=row()
+        branding.addView(icon("branding/app_icon.svg",56,56))
+        val copy=column().apply{setPaddingRelative(dp(12),0,0,0)}
+        copy.addView(label(getString(R.string.app_name),22f).apply{setTypeface(null,android.graphics.Typeface.BOLD)})
+        @Suppress("DEPRECATION")
+        val version=packageManager.getPackageInfo(packageName,0).versionName.orEmpty()
+        copy.addView(label(version,14f,true))
+        branding.addView(copy,LinearLayout.LayoutParams(0,-2,1f));content.addView(branding)
+        content.addView(label(getString(R.string.about_body),16f).apply{setPadding(0,dp(16),0,dp(8))})
+        androidSection(content,R.string.licenses,uiTheme)
+        for((title,file) in listOf("GPLv3" to "GPL-3.0.txt","Chogan MIT" to "Chogan-MIT.txt","Apache-2.0" to "Apache-2.0.txt")){
+            content.addView(androidListAction(ctx,uiTheme,cache,title,"info"){showLicense(file)})
+        }
+        showDialog(builder.setTitle(R.string.about).setView(ScrollView(ctx).apply{addView(content)}).setPositiveButton(R.string.ok,null))
     }
     private fun showLicense(file:String){
         require(file in setOf("GPL-3.0.txt","Chogan-MIT.txt","Apache-2.0.txt"))
@@ -1263,6 +1294,7 @@ class MainActivity:Activity(){
         if(backupBusy||saving||loading)return
         if(picker.busy){picker.clear();showHome();return}
         if(intro?.visible==true){intro?.dismiss();intro=null;return}
-        if(ioFailed&&playing)showHome() else if(playing)pauseMenu() else if(!homePage)showHome() else finishAfterTransition()
+        if(ioFailed&&playing)showHome() else if(playing)pauseMenu() else if(!homePage)showHome()
+        else if(Build.VERSION.SDK_INT>=31&&isTaskRoot)moveTaskToBack(false) else finishAfterTransition()
     }
 }
