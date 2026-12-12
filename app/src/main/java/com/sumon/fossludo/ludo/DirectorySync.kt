@@ -14,13 +14,14 @@ internal object DirectorySync {
     fun sync(directory:File){
         if(System.getProperty("java.vm.name")=="Dalvik"){
             try{
-                val fd=Os.open(directory.path,OsConstants.O_RDONLY or OsConstants.O_DIRECTORY,0)
+                if(!directory.isDirectory)throw IOException("Save parent is not a directory")
+                val fd=Os.open(directory.path,OsConstants.O_RDONLY,0)
                 try{Os.fsync(fd)}finally{Os.close(fd)}
             }catch(e:ErrnoException){throw IOException("Could not sync save directory",e)}
         }else syncJvm(directory)
     }
     // Only reached by host JVM tests, never Android (including API 24/25).
-    @Suppress("NewApi")
+    @android.annotation.SuppressLint("NewApi")
     private fun syncJvm(directory:File){
         FileChannel.open(directory.toPath(),StandardOpenOption.READ).use{it.force(true)}
     }
