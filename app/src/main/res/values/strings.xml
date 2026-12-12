@@ -205,4 +205,5 @@
     <string name="progress_continue_guests">Continue as guests</string>
     <string name="player_avatar_selection">Player %1$d avatar: %2$s</string>
     <string name="save_working">Saving or loading game data…</string>
+    <string name="license_read_error">Could not read the bundled license.</string>
 </resources>

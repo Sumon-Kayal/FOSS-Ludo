@@ -11,7 +11,7 @@ import org.json.JSONArray
 class MatchStore(file:File){
     private val atomic=AtomicRecordFile(file)
     fun read():MatchTransaction.Record? =
-        atomic.read()?.let{decode(it.toString(Charsets.UTF_8))}
+        atomic.read()?.let{decode(Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(it)).toString())}
     fun write(record:MatchTransaction.Record):Boolean =
         atomic.write(encode(record).toByteArray(Charsets.UTF_8))
     companion object {

@@ -205,4 +205,5 @@
     <string name="progress_continue_guests">অতিথি হিসেবে চালিয়ে যান</string>
     <string name="player_avatar_selection">খেলোয়াড় %1$d-এর অবতার: %2$s</string>
     <string name="save_working">খেলার তথ্য সংরক্ষণ বা লোড করা হচ্ছে…</string>
+    <string name="license_read_error">অন্তর্ভুক্ত লাইসেন্সটি পড়া যায়নি।</string>
 </resources>

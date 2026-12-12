@@ -24,14 +24,15 @@ internal class AtomicRecordFile(private val base:File){
     fun read():ByteArray?{
         recoverLegacy()
         if(!base.exists())return null
-        return base.readBytes()
+        return base.inputStream().use{readBounded(it,MAX_PRIVATE_RECORD_BYTES)}
     }
     fun write(bytes:ByteArray):Boolean{
         return try{
+            if(bytes.size>MAX_PRIVATE_RECORD_BYTES)throw IOException("Save exceeds size limit")
             recoverLegacy()
             FileOutputStream(staging).use{out->out.write(bytes);out.fd.sync()}
             // Verify before the commit point: a failure must leave the old base intact.
-            if(!staging.readBytes().contentEquals(bytes))throw IOException("Staged save verification failed")
+            if(!staging.inputStream().use{readBounded(it,bytes.size)}.contentEquals(bytes))throw IOException("Staged save verification failed")
             // renameTo on Android uses same-filesystem rename; old base survives a failed rename.
             if(!staging.renameTo(base))throw IOException("Could not replace save")
             true

@@ -22,6 +22,7 @@ import com.sumon.fossludo.ludo.AdvancedStats
 import com.sumon.fossludo.ludo.LifetimeStats
 import com.sumon.fossludo.ludo.MatchStore
 import com.sumon.fossludo.ludo.MatchTransaction
+import com.sumon.fossludo.ludo.readBounded
 import com.sumon.fossludo.ui.*
 import java.security.SecureRandom
 import android.hardware.Sensor
@@ -48,6 +49,7 @@ class MainActivity:Activity(){
     // Independent of gameplay Handler cancellation; closed when this activity is destroyed.
     private val backupScope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private var backupBusy=false
+    private var picker=DocumentPickerState()
     private var loading=false
     private var saveTask:Deferred<Boolean>?=null
     private val saving get()=saveTask!=null
@@ -143,7 +145,8 @@ class MainActivity:Activity(){
     }
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
-        theme=runCatching{GameTheme.valueOf(prefs.getString("theme","LIGHT")!!)}.getOrDefault(GameTheme.LIGHT)
+        theme=runCatching{GameTheme.valueOf(prefs.getString("theme","LIGHT").orEmpty())}.getOrDefault(GameTheme.LIGHT)
+        picker=DocumentPickerState(savedInstanceState?.getInt("pickerRequest")?:0,savedInstanceState?.getString("pickerUri"))
         sound=prefs.getBoolean("sound",true);haptics=prefs.getBoolean("haptics",true);reduced=prefs.getBoolean("reduced",false);shake=prefs.getBoolean("shake",false)
         tilt=prefs.getBoolean("tilt",false);symbols=prefs.getBoolean("symbols",false);preview=prefs.getBoolean("preview",true);animationScale=prefs.getFloat("animationScale",1f).coerceIn(.65f,1.5f)
         turnClock.restore(savedInstanceState?.getString("timerKey")?:"",savedInstanceState?.getLong("timerRemaining")?:0L)
@@ -153,8 +156,9 @@ class MainActivity:Activity(){
         fun finishStartup(){
             if(savedInstanceState?.getBoolean("backupInterrupted")==true&&retained?.task==null)
                 Toast.makeText(this,R.string.progress_file_error,Toast.LENGTH_LONG).show()
-            if((retained?.playing==true||savedInstanceState?.getBoolean("playing")==true)&&session!=null)showGame() else showHome()
-            if(savedInstanceState==null&&retained==null&&!playing&&!ioFailed&&!loadFailed&&!reduced&&
+            if(processPendingDocument())return
+            if(!picker.busy&&(retained?.playing==true||savedInstanceState?.getBoolean("playing")==true)&&session!=null)showGame() else showHome()
+            if(savedInstanceState==null&&retained==null&&!picker.busy&&!playing&&!ioFailed&&!loadFailed&&!reduced&&
                 StartupIntro.animationsEnabled(this)){
                 intro=StartupIntro(this,root,cache,theme,animationScale).also{it.show()}
             }
@@ -191,12 +195,15 @@ class MainActivity:Activity(){
                 lifetime=initial?.stats?:LifetimeStats()
                 loadFailed=false;ioFailed=false;message=""
             }catch(e:CancellationException){throw e}
-            catch(_:Exception){loadFailed=true;message=getString(R.string.load_error)}
+            catch(e:Exception){
+                // A corrupt record or storage failure must not be mistaken for a new game.
+                reportFailure("Load",e);loadFailed=true;message=getString(R.string.load_error)
+            }
             finally{loading=false}
             if(!destroying&&!isDestroyed&&!isFinishing)done()
         }
     }
-    override fun onSaveInstanceState(outState:Bundle){outState.putBoolean("playing",playing);outState.putBoolean("backupInterrupted",backupBusy);outState.putString("timerKey",turnClock.key);outState.putLong("timerRemaining",turnClock.remaining());super.onSaveInstanceState(outState)}
+    override fun onSaveInstanceState(outState:Bundle){outState.putBoolean("playing",playing);outState.putBoolean("backupInterrupted",backupBusy);outState.putInt("pickerRequest",picker.request);outState.putString("pickerUri",picker.uri);outState.putString("timerKey",turnClock.key);outState.putLong("timerRemaining",turnClock.remaining());super.onSaveInstanceState(outState)}
     override fun onResume(){super.onResume();resumed=true;registerShake();render();schedule()}
     override fun onPause(){intro?.dismiss();intro=null;resumed=false;sensors.unregisterListener(shakeListener);stopPresentation();audio.pause();super.onPause()}
     override fun onDestroy(){destroying=true;backupScope.cancel();intro?.dismiss();intro=null;handler.removeCallbacksAndMessages(null);dialog?.setOnDismissListener(null);dialog?.dismiss();audio.release();super.onDestroy()}
@@ -266,15 +273,15 @@ class MainActivity:Activity(){
         c.addView(icon("branding/app_icon.svg",92,92))
         add(c,label(getString(R.string.app_name),32f).apply{gravity=Gravity.CENTER;setTypeface(null,android.graphics.Typeface.BOLD)})
         add(c,label(getString(R.string.tagline),14f,true).apply{gravity=Gravity.CENTER})
-        if(backupBusy||saving||loading){
-            add(c,label(getString(if(backupBusy)R.string.progress_working else R.string.save_working),16f).apply{accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE})
+        if(backupBusy||picker.busy||saving||loading){
+            add(c,label(getString(if(backupBusy||picker.busy)R.string.progress_working else R.string.save_working),16f).apply{accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE})
             c.addView(ProgressBar(this),LinearLayout.LayoutParams(dp(48),dp(48)))
             return
         }
         if(loadFailed||ioFailed){
             add(c,label(message,15f,true))
             add(c,button(getString(R.string.retry_save),true){
-                if(loadFailed){loadMatch{showHome()}}else retryWrite()
+                if(loadFailed){loadMatch{if(!processPendingDocument())showHome()}}else retryWrite()
             })
             if(loadFailed&&!ioFailed)add(c,button(getString(R.string.progress_import)){confirmImport()})
             return
@@ -361,7 +368,7 @@ class MainActivity:Activity(){
         if(!playing||!::board.isInitialized)return
         val s=session?:return
         val st=s.state
-        val active=resumed&&!modal&&!rolling&&!moving&&!ioFailed&&!saving&&st.winner<0
+        val active=resumed&&!modal&&!rolling&&!moving&&!ioFailed&&!saving&&!loading&&!picker.busy&&st.winner<0
         val legal=if(active&&!s.isBot)s.legalMoves() else emptyList()
         val cardKey=st.turn.toString()+":"+st.winner+":"+st.positions+":"+theme+":"+s.snapshot.avatars
         if(lastCards!=cardKey){
@@ -431,7 +438,7 @@ class MainActivity:Activity(){
         ioFailed=false
     }
     private fun writeCandidate(candidate:LudoSession,done:(Boolean)->Unit){
-        if(backupBusy||saving||ioFailed||loadFailed||transaction.pending!=null){done(false);return}
+        if(backupBusy||picker.busy||loading||saving||ioFailed||loadFailed||transaction.pending!=null){done(false);return}
         transaction.stageSubmit(candidate.snapshot,lifetime)
         startSave(done)
     }
@@ -440,7 +447,10 @@ class MainActivity:Activity(){
         val candidate=checkNotNull(transaction.pending)
         val storage=store
         freezeTimer();handler.removeCallbacksAndMessages(null)
-        val task=diskScope.async{try{storage.write(candidate)}catch(e:CancellationException){throw e}catch(_:Exception){false}}
+        val task=diskScope.async{
+            try{storage.write(candidate)}catch(e:CancellationException){throw e}
+            catch(e:Exception){reportFailure("Save",e);false}
+        }
         saveTask=task
         if(playing)render() else showHome()
         awaitSave(task,candidate,done)
@@ -463,7 +473,7 @@ class MainActivity:Activity(){
             if(playing)showGame() else showHome()
         }
     }
-    private fun canAdvance()=playing&&resumed&&!modal&&!rolling&&!moving&&!ioFailed&&!backupBusy&&!saving
+    private fun canAdvance()=playing&&resumed&&!modal&&!rolling&&!moving&&!ioFailed&&!backupBusy&&!saving&&!loading&&!picker.busy
     private fun freezeTimer(){turnClock.pause();hudAvatars.values.forEach{it.fraction=-1f}}
     private fun timerPhase(s:LudoSession)=s.snapshot.matchId+":"+s.state.rolls+":"+s.state.turn+":"+s.pending
     private fun startTimer(s:LudoSession,ticket:Long){
@@ -719,27 +729,52 @@ class MainActivity:Activity(){
             })
     }
     private fun confirmImport(){
-        if(backupBusy||ioFailed||transaction.pending!=null)return
+        if(backupBusy||picker.busy||loading||saving||ioFailed||transaction.pending!=null)return
         showDialog(dialogBuilder().setTitle(R.string.progress_import).setMessage(R.string.progress_import_confirm)
             .setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.progress_import){_,_->launchBackup(true)})
     }
     private fun launchBackup(importing:Boolean){
-        if(backupBusy||ioFailed||transaction.pending!=null)return
+        if(backupBusy||picker.busy||loading||saving||ioFailed||transaction.pending!=null)return
+        if(!importing&&(loadFailed||transaction.committed==null))return
         val intent=android.content.Intent(if(importing)android.content.Intent.ACTION_OPEN_DOCUMENT else android.content.Intent.ACTION_CREATE_DOCUMENT).apply{
             addCategory(android.content.Intent.CATEGORY_OPENABLE);type="application/json"
             if(!importing)putExtra(android.content.Intent.EXTRA_TITLE,"FOSS-Ludo-progress.json")
         }
-        try{startActivityForResult(intent,if(importing)802 else 801)}
-        catch(_:android.content.ActivityNotFoundException){Toast.makeText(this,R.string.progress_file_error,Toast.LENGTH_LONG).show()}
+        val code=if(importing)DocumentPickerState.IMPORT else DocumentPickerState.EXPORT
+        picker.begin(code)
+        try{
+            startActivityForResult(intent,code)
+            showHome()
+        }catch(e:android.content.ActivityNotFoundException){
+            picker.clear();reportFailure("Picker",e)
+            Toast.makeText(this,R.string.progress_file_error,Toast.LENGTH_LONG).show()
+        }catch(e:SecurityException){
+            picker.clear();reportFailure("Picker",e)
+            Toast.makeText(this,R.string.progress_file_error,Toast.LENGTH_LONG).show()
+        }
     }
     @Deprecated("Activity result callback for the system document picker")
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:android.content.Intent?){
         super.onActivityResult(requestCode,resultCode,data)
-        if(requestCode !in 801..802||resultCode!=RESULT_OK||backupBusy||ioFailed||transaction.pending!=null)return
-        val uri=data?.data?:return
-        val exporting=requestCode==801
+        if(destroying||isFinishing||isDestroyed)return
+        val selected=data?.data?.takeIf{resultCode==RESULT_OK&&it.scheme=="content"&&!it.authority.isNullOrBlank()}
+        if(!picker.receive(requestCode,selected?.toString()))return
+        if(resultCode==RESULT_OK&&selected==null)
+            Toast.makeText(this,R.string.progress_file_error,Toast.LENGTH_LONG).show()
+        if(!processPendingDocument()&&!loading&&!saving&&!backupBusy)showHome()
+    }
+    /** Called from both result delivery and startup completion. */
+    private fun processPendingDocument():Boolean{
+        val selected=picker.takeIfReady(!loading&&!saving&&!backupBusy)?:return false
+        val uri=android.net.Uri.parse(selected.uri)
+        val exporting=selected.request==DocumentPickerState.EXPORT
         val exportRecord=transaction.committed
-        if(exporting&&exportRecord==null)return
+        if(ioFailed||transaction.pending!=null||(exporting&&(loadFailed||exportRecord==null))||
+            uri.scheme!="content"||uri.authority.isNullOrBlank()){
+            Toast.makeText(this,R.string.progress_file_error,Toast.LENGTH_LONG).show()
+            showHome()
+            return true
+        }
         backupBusy=true
         stopPresentation()
         dialog?.setOnDismissListener(null);dialog?.dismiss();dialog=null;modal=false
@@ -785,7 +820,8 @@ class MainActivity:Activity(){
                     Toast.makeText(this@MainActivity,R.string.progress_done,Toast.LENGTH_SHORT).show()
             }catch(e:CancellationException){
                 throw e
-            }catch(_:Exception){
+            }catch(e:Exception){
+                reportFailure("Backup",e)
                 if(!destroying&&!isDestroyed&&!isFinishing)
                     Toast.makeText(this@MainActivity,R.string.progress_file_error,Toast.LENGTH_LONG).show()
             }finally{
@@ -793,6 +829,7 @@ class MainActivity:Activity(){
                 if(!destroying&&!isDestroyed&&!isFinishing)showHome()
             }
         }
+        return true
     }
     private fun showAchievements(){progressDialogs.showAchievements(lifetime,session)}
     private fun shareResult(s:LudoSession){
@@ -870,8 +907,17 @@ class MainActivity:Activity(){
         showDialog(dialogBuilder().setTitle(getString(R.string.app_name)).setMessage(getString(R.string.about_body)).setNeutralButton(getString(R.string.licenses)){_,_->showDialog(dialogBuilder().setTitle(R.string.about).setItems(arrayOf("Chogan MIT","Apache-2.0")){_,which->showLicense(if(which==0)"Chogan-MIT.txt" else "Apache-2.0.txt")})}.setNegativeButton("GPLv3"){_,_->showLicense("GPL-3.0.txt")}.setPositiveButton(getString(R.string.ok),null))
     }
     private fun showLicense(file:String){
-        showDialog(dialogBuilder().setTitle(file).setMessage(assets.open("licenses/"+file).bufferedReader().use{it.readText()}).setPositiveButton(getString(R.string.ok),null))
+        require(file in setOf("GPL-3.0.txt","Chogan-MIT.txt","Apache-2.0.txt"))
+        try{
+            val license=assets.open("licenses/"+file).use{readBounded(it,64*1024)}.toString(Charsets.UTF_8)
+            showDialog(dialogBuilder().setTitle(file).setMessage(license).setPositiveButton(getString(R.string.ok),null))
+        }catch(e:java.io.IOException){
+            reportFailure("License",e)
+            Toast.makeText(this,R.string.license_read_error,Toast.LENGTH_LONG).show()
+        }
     }
+    // Log the failure category without exposing backup paths, names or document URIs.
+    private fun reportFailure(operation:String,error:Exception){android.util.Log.w("FOSSLudo","$operation failed: ${error.javaClass.simpleName}")}
     @Deprecated("Legacy back navigation for API 24 compatibility")
-    override fun onBackPressed(){if(backupBusy||saving||loading)return;if(intro?.visible==true){intro?.dismiss();intro=null;return};if(ioFailed&&playing)showHome() else if(playing)pauseMenu() else super.onBackPressed()}
+    override fun onBackPressed(){if(backupBusy||saving||loading)return;if(picker.busy){picker.clear();showHome();return};if(intro?.visible==true){intro?.dismiss();intro=null;return};if(ioFailed&&playing)showHome() else if(playing)pauseMenu() else super.onBackPressed()}
 }
