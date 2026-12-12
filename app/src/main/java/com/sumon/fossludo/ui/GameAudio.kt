@@ -25,7 +25,7 @@ class GameAudio(context:Context) {
             context.assets.openFd("audio/kenney/"+path).use{ids[key]=pool.load(it,1)}
         }
     }
-    fun play(key:String){val id=ids[key]?:return;if(!released&&id in ready)pool.play(id,.7f,.7f,1,0,1f)}
+    fun play(key:String,volume:Float=.7f,wooden:Boolean=false){val id=ids[key]?:return;if(!released&&id in ready)pool.play(id,volume.coerceIn(0f,1f),volume.coerceIn(0f,1f),1,0,if(wooden).85f else 1f)}
     fun pause(){if(!released)pool.autoPause()}
     fun release(){if(!released){released=true;pool.release();ready.clear()}}
 }

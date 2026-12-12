@@ -69,13 +69,16 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT,background:T
     private var destinations:List<Pair<BoardGeometry.Point,Boolean>> = emptyList()
     private var animator:ValueAnimator?=null
     private var transient:List<BoardGeometry.Spot>?=null
-    fun cancelMotion(){touch=null;val a=animator;animator=null;a?.cancel();transient=null;invalidate()}
+    private var moveTrail:List<BoardGeometry.Point> = emptyList()
+    private var trailUntil=0L
+    fun cancelMotion(){touch=null;val a=animator;animator=null;a?.cancel();transient=null;moveTrail=emptyList();invalidate()}
     fun animateMove(before:E.State,token:Int,move:E.Move,done:()->Unit){
         cancelMotion()
         update(before,emptyList())
         val seat=before.turn
         val from=BoardGeometry.spots(before,emptyList()).first{it.seat==seat&&it.token==token}
         val path=listOf(from.centre)+move.steps.map{BoardGeometry.point(before.colours[seat],token,it,before.tokenCount)}
+        if(effects){moveTrail=path;trailUntil=Long.MAX_VALUE}
         val initial=BoardGeometry.spots(before,emptyList())
         val target=BoardGeometry.spots(move.state,emptyList())
         val duration=move.steps.size*125L
@@ -101,7 +104,7 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT,background:T
         }
         a.addListener(object:AnimatorListenerAdapter(){override fun onAnimationEnd(animation:Animator){
             if(animator!==a)return
-            animator=null;transient=null;update(move.state,emptyList());done()
+            animator=null;transient=null;trailUntil=android.os.SystemClock.uptimeMillis()+1000L;update(move.state,emptyList());postInvalidateDelayed(1000L);done()
         }})
         a.start()
     }
@@ -190,6 +193,11 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT,background:T
                 val top=if(colour==E.Colour.YELLOW||colour==E.Colour.BLUE)9 else 0
                 canvas.drawRect(x+left*unit,y+top*unit,x+(left+6)*unit,y+(top+6)*unit,paint)
             }
+        }
+        if(effects&&android.os.SystemClock.uptimeMillis()<trailUntil){
+            paint.color=0xAAFFFFFF.toInt();paint.style=Paint.Style.STROKE;paint.strokeWidth=unit*.11f
+            for(i in 1 until moveTrail.size){val a=moveTrail[i-1];val b=moveTrail[i];canvas.drawLine(x+a.x*unit,y+a.y*unit,x+b.x*unit,y+b.y*unit,paint)}
+            paint.style=Paint.Style.FILL
         }
         // Blockades use the same coordinate map as move validation.
         for(index in blockadeCells){
