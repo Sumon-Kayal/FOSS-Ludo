@@ -14,17 +14,28 @@ import android.view.View
 import com.caverock.androidsvg.SVG
 import kotlin.math.hypot
 import com.sumon.fossludo.ui.GameTheme
+import com.sumon.fossludo.ui.PawnStyle
+import com.sumon.fossludo.ui.TableBackground
 import android.graphics.Color
 import com.sumon.fossludo.R
 import com.sumon.fossludo.ludo.LudoEngine as E
 
 /** Renders the editable FOSS Ludo SVG artwork, with game state supplied by Kotlin. */
-class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(context) {
+class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT,background:TableBackground=TableBackground.AUTO):View(context) {
+    var pawnStyle=PawnStyle.CLASSIC
+        set(value){field=value;invalidate()}
+    var quarterTurns=0
+        set(value){field=value.mod(4);touch=null;invalidate()}
+    var effects=true
+    var dimUnused=true
+    private val pawnPaint=Paint(Paint.ANTI_ALIAS_FLAG)
+    private val pawnPath=android.graphics.Path()
+    private val pawnColours=intArrayOf(0xFFDC393E.toInt(),0xFF24985B.toInt(),0xFFE8B523.toInt(),0xFF2876CB.toInt())
     private val board=SVG.getFromAsset(context.assets,when(theme){
         GameTheme.LIGHT->"svg/board/ludo_board.svg"
         else->"svg/board/ludo_board_"+theme.name.lowercase(java.util.Locale.ROOT)+".svg"
     }).renderToPicture()
-    private val texture=SVG.getFromAsset(context.assets,"svg/backgrounds/"+theme.name.lowercase(java.util.Locale.ROOT)+".svg").renderToPicture()
+    private val texture=SVG.getFromAsset(context.assets,"svg/"+background.path(theme)).renderToPicture()
     private val overlays=com.sumon.fossludo.ui.SvgAssetCache(context)
     private val rings=E.Colour.entries.associateWith{overlays.picture("board/overlays/"+it.name.lowercase(java.util.Locale.ROOT)+"_turn_ring.svg")}
     private val legalArt=E.Colour.entries.associateWith{overlays.picture("board/overlays/"+it.name.lowercase(java.util.Locale.ROOT)+"_legal_move.svg")}
@@ -166,9 +177,20 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
         val x=(width-size)/2;val y=(height-size)/2
         area.set(x,y,x+size,y+size)
         drawRect.set(0f,0f,width.toFloat(),height.toFloat());canvas.drawPicture(texture,drawRect)
+        val s=state
+        canvas.save()
+        canvas.rotate(quarterTurns*90f,area.centerX(),area.centerY())
         canvas.drawPicture(board,area)
-        val s=state?:return
+        if(s==null){canvas.restore();return}
         val unit=size/15
+        if(dimUnused){
+            paint.style=Paint.Style.FILL;paint.color=0x660F172A
+            for(colour in E.Colour.entries.filter{it !in s.colours}){
+                val left=if(colour==E.Colour.GREEN||colour==E.Colour.YELLOW)9 else 0
+                val top=if(colour==E.Colour.YELLOW||colour==E.Colour.BLUE)9 else 0
+                canvas.drawRect(x+left*unit,y+top*unit,x+(left+6)*unit,y+(top+6)*unit,paint)
+            }
+        }
         // Blockades use the same coordinate map as move validation.
         for(index in blockadeCells){
             val cell=E.track[index]
@@ -204,7 +226,9 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
                 paint.style=Paint.Style.FILL
             }
             val art=if(transient==null&&s.positions[t.seat][t.token]==E.HOME)finished else tokens
-            drawRect.set(px-r,py-r,px+r,py+r);canvas.drawPicture(checkNotNull(art[s.colours[t.seat]]),drawRect)
+            drawRect.set(px-r,py-r,px+r,py+r)
+            if(pawnStyle==PawnStyle.CLASSIC||(transient==null&&s.positions[t.seat][t.token]==E.HOME))canvas.drawPicture(checkNotNull(art[s.colours[t.seat]]),drawRect)
+            else drawPawn(canvas,px,py,r,pawnColours[s.colours[t.seat].ordinal])
             // Optional colour-independent markings; ordinary play uses direct touch.
             if(showSymbols&&r>=5f){
                 paint.style=Paint.Style.FILL;paint.color=Color.WHITE
@@ -235,12 +259,31 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT):View(contex
             paint.color=Color.WHITE;paint.textSize=unit*.28f;paint.textAlign=Paint.Align.CENTER;paint.typeface=android.graphics.Typeface.DEFAULT_BOLD
             canvas.drawText("×$count",px,py-(paint.ascent()+paint.descent())/2,paint)
         }
+        canvas.restore()
         if(pulse&&isShown)postInvalidateOnAnimation()
+    }
+    private fun drawPawn(c:Canvas,x:Float,y:Float,r:Float,colour:Int){
+        val p=pawnPaint;p.shader=null;p.style=Paint.Style.FILL;p.color=Color.BLACK
+        c.drawCircle(x,y,r,p)
+        p.color=colour
+        when(pawnStyle){
+            PawnStyle.PIN->{pawnPath.rewind();pawnPath.moveTo(x,y+r);pawnPath.lineTo(x-r*.7f,y);pawnPath.lineTo(x+r*.7f,y);pawnPath.close();c.drawPath(pawnPath,p);c.drawCircle(x,y-r*.18f,r*.72f,p)}
+            PawnStyle.GEM->{pawnPath.rewind();pawnPath.moveTo(x,y-r*.9f);pawnPath.lineTo(x+r*.9f,y);pawnPath.lineTo(x,y+r*.9f);pawnPath.lineTo(x-r*.9f,y);pawnPath.close();c.drawPath(pawnPath,p);p.color=0x88FFFFFF.toInt();c.drawLine(x,y-r*.7f,x,y+r*.7f,p)}
+            PawnStyle.NEON->{p.style=Paint.Style.STROKE;p.strokeWidth=r*.30f;c.drawCircle(x,y,r*.77f,p)}
+            else->{
+                if(pawnStyle==PawnStyle.WOODEN)p.shader=android.graphics.LinearGradient(x-r,y-r,x+r,y+r,intArrayOf(colour,0xFF81522B.toInt(),colour),null,android.graphics.Shader.TileMode.CLAMP)
+                c.drawCircle(x,y,r*.85f,p);p.shader=null
+                if(pawnStyle==PawnStyle.ROYAL||pawnStyle==PawnStyle.COIN){p.color=0xFFF8D780.toInt();p.style=Paint.Style.STROKE;p.strokeWidth=r*.14f;c.drawCircle(x,y,r*.56f,p);p.style=Paint.Style.FILL;if(pawnStyle==PawnStyle.ROYAL)c.drawRect(x-r*.32f,y-r*.15f,x+r*.32f,y+r*.30f,p)}
+                if(pawnStyle==PawnStyle.WOODEN){p.color=0x66FFFFFF;p.strokeWidth=r*.12f;c.drawLine(x-r*.4f,y-r*.35f,x+r*.4f,y+r*.35f,p)}
+            }
+        };p.style=Paint.Style.FILL
     }
     override fun onWindowFocusChanged(hasWindowFocus:Boolean){super.onWindowFocusChanged(hasWindowFocus);invalidate()}
     private fun hit(x:Float,y:Float):BoardGeometry.Spot?{
         if(animator!=null||area.width()<=0||!area.contains(x,y))return null
-        return BoardGeometry.hit(spots,(x-area.left)/area.width()*15,(y-area.top)/area.height()*15)
+        var px=(x-area.left)/area.width()*15;var py=(y-area.top)/area.height()*15
+        repeat(quarterTurns){val previous=px;px=py;py=15-previous}
+        return BoardGeometry.hit(spots,px,py)
     }
     override fun onTouchEvent(event:MotionEvent):Boolean{
         when(event.actionMasked){

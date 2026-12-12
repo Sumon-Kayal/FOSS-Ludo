@@ -40,6 +40,12 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
     var tiltY=0f
     var animationScale=1f
     private var downAt=0L
+    var material:DiceMaterial?=null
+        set(value){field=value;invalidate()}
+    var flat=false
+        set(value){field=value;invalidate()}
+    var trayColour=Color.TRANSPARENT
+        set(value){if(field!=value){field=value;invalidate()}}
     var dark=false
         set(value){field=value;invalidate()}
     var onThrow:((TrayPhysics.Throw)->Unit)?=null
@@ -95,6 +101,18 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
         if(width==0||height==0)return
         rect.set(0f,0f,width.toFloat(),height.toFloat())
         trayArt?.let{c.drawPicture(it,rect)}
+        if(trayColour!=Color.TRANSPARENT){paint.style=Paint.Style.STROKE;paint.strokeWidth=resources.displayMetrics.density*2;paint.color=trayColour;rect.inset(paint.strokeWidth,paint.strokeWidth);c.drawRoundRect(rect,12f,12f,paint);paint.style=Paint.Style.FILL}
+        val skin=material?:if(dark)DiceMaterial.EBONY else DiceMaterial.IVORY
+        if(flat){
+            val r=min(width,height)*.30f;val x=width/2f;val y=height/2f
+            val shown=if(fraction<1f)(target+(fraction*18).toInt())%6+1 else target
+            paint.style=Paint.Style.FILL;paint.color=skin.face
+            rect.set(x-r,y-r,x+r,y+r);c.drawRoundRect(rect,r*.20f,r*.20f,paint)
+            paint.color=skin.pip
+            val dots=pips[shown];var k=0
+            while(k<dots.size){c.drawCircle(x+dots[k]*r,y+dots[k+1]*r,r*.13f,paint);k+=2}
+            return
+        }
         val size=min(width,height)*.105f
         val cx=width/2f+motion.x*width
         val ground=height*.60f+motion.y*height
@@ -130,11 +148,11 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
             path.rewind()
             for(k in 0..3)point(f,corners[k*2],corners[k*2+1],cx,cy,size,k==0)
             path.close()
-            val shade=if(dark)(45+35*depth).toInt() else (195+55*depth).toInt()
-            paint.color=if(dark)Color.rgb(shade,shade+12,shade+30) else Color.rgb(shade,shade,shade-5)
+            val shade=(.68f+.32f*depth).coerceIn(.55f,1f)
+            paint.color=Color.rgb((Color.red(skin.face)*shade).toInt(),(Color.green(skin.face)*shade).toInt(),(Color.blue(skin.face)*shade).toInt())
             paint.style=Paint.Style.FILL;c.drawPath(path,paint)
             paint.style=Paint.Style.STROKE;paint.strokeWidth=max(1f,size*.055f);paint.color=0xFF172338.toInt();c.drawPath(path,paint)
-            paint.style=Paint.Style.FILL;paint.color=if(dark)Color.WHITE else 0xFF172338.toInt()
+            paint.style=Paint.Style.FILL;paint.color=skin.pip
             val dots=pips[f.number]
             var k=0
             while(k<dots.size){
