@@ -41,9 +41,16 @@ internal class ProgressDialogs(private val context:Context,private val cache:Svg
         }
         val builder=dialogBuilder();val ctx=builder.context
         val content=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(8),dp(16),dp(8))}
-        content.addView(TextView(ctx).apply{this.text=text;textSize=16f})
+        for(part in text.split("\n\n").filter{it.isNotBlank()}){
+            content.addView(TextView(ctx).apply{
+                this.text=part.trim();textSize=16f;setTextColor(theme().text)
+                setPadding(dp(12),dp(10),dp(12),dp(10));background=rounded(theme().surface,dp(12).toFloat())
+            },LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
+        }
         fun action(id:Int,enabled:Boolean=true,run:()->Unit){
-            content.addView(Button(ctx).apply{setText(id);isAllCaps=false;minHeight=dp(48);isEnabled=enabled;setOnClickListener{run()}})
+            val art=when(id){R.string.history->"clock";R.string.progress_profiles->"person";R.string.progress_export->"share";R.string.progress_import->"forward";else->"restart"}
+            content.addView(androidListAction(ctx,theme(),cache,getString(id),art,enabled=enabled,action=run),
+                LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(4)})
         }
         action(R.string.history){showHistory(lifetime)}
         action(R.string.progress_profiles){showProfiles(lifetime)}
@@ -80,7 +87,14 @@ internal class ProgressDialogs(private val context:Context,private val cache:Svg
             "$date\n$name"+getString(R.string.wins_suffix)+(if(h.ai)getString(R.string.ai_suffix) else "")+
                 "\n"+getString(R.string.players)+": "+h.players+" • "+getString(R.string.dice_prefix)+h.rolls+" • "+duration+"\n"+listOfNotNull(h.mode?.let{modeName(it)},h.difficulty?.let{difficultyName(it)},getString(R.string.progress_history_captures,h.captures)).joinToString(" • ")
         }
-        showDialog(dialogBuilder().setTitle(getString(R.string.history)).setMessage(text.ifBlank{getString(R.string.no_history)}).setPositiveButton(getString(R.string.ok),null))
+        val builder=dialogBuilder();val ctx=builder.context
+        val content=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(8),dp(16),dp(8))}
+        val entries=if(text.isBlank())listOf(getString(R.string.no_history)) else text.split("\n\n")
+        for(entry in entries)content.addView(TextView(ctx).apply{
+            this.text=entry;textSize=16f;setTextColor(theme().text);setPadding(dp(12),dp(12),dp(12),dp(12))
+            background=rounded(theme().surface,dp(10).toFloat())
+        },LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)}))
+        showDialog(builder.setTitle(R.string.history).setView(ScrollView(ctx).apply{addView(content)}).setPositiveButton(R.string.ok,null))
     }
     fun showAchievements(lifetime:LifetimeStats,s:LudoSession?){
         val items=listOf(getString(R.string.first_roll) to ("first_roll" in lifetime.unlocked||lifetime.rolls>0||(s?.state?.rolls?:0)>0),getString(R.string.first_home) to ("first_home" in lifetime.unlocked||lifetime.matches>0||s?.state?.positions?.any{E.HOME in it}==true),getString(R.string.first_capture) to ("first_capture" in lifetime.unlocked||lifetime.captures>0),getString(R.string.match_completed) to ("match_completed" in lifetime.unlocked||lifetime.matches>0),getString(R.string.ten_matches) to ("ten_matches" in lifetime.unlocked||lifetime.matches>=10),getString(R.string.hundred_captures) to ("hundred_captures" in lifetime.unlocked||lifetime.captures>=100),getString(R.string.human_victory) to ("human_victory" in lifetime.unlocked||lifetime.humanWins>0))

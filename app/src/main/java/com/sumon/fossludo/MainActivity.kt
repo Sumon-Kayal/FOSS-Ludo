@@ -338,9 +338,14 @@ class MainActivity:Activity(){
     private fun showHome(){
         stopPresentation();playing=false;registerShake()
         val c=screen(true);homePage=true;c.gravity=Gravity.CENTER_HORIZONTAL
-        c.addView(icon("branding/app_icon.svg",76,76))
-        add(c,label(getString(R.string.app_name),32f).apply{gravity=Gravity.CENTER;typeface=android.graphics.Typeface.create("sans-serif-condensed",android.graphics.Typeface.BOLD);letterSpacing=.035f})
-        add(c,label(getString(R.string.tagline),14f,true).apply{gravity=Gravity.CENTER})
+        val appBar=row().apply{minimumHeight=dp(56);setPadding(dp(4),0,dp(4),0)}
+        appBar.addView(icon("branding/app_icon.svg",40,40))
+        val titleGroup=column().apply{setPadding(dp(12),0,0,0)}
+        titleGroup.addView(label(getString(R.string.app_name),22f).apply{setTypeface(null,android.graphics.Typeface.BOLD)})
+        titleGroup.addView(label(getString(R.string.tagline),13f,true))
+        appBar.addView(titleGroup,LinearLayout.LayoutParams(0,-2,1f))
+        root.addView(appBar,0,LinearLayout.LayoutParams(-1,-2))
+        root.addView(androidSeparator(this,uiTheme.text),1,LinearLayout.LayoutParams(-1,dp(1)))
         if(backupBusy||picker.busy||saving||loading){
             add(c,label(getString(if(backupBusy||picker.busy)R.string.progress_working else R.string.save_working),16f).apply{accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE})
             c.addView(ProgressBar(this),LinearLayout.LayoutParams(dp(48),dp(48)))
@@ -365,13 +370,13 @@ class MainActivity:Activity(){
         }
         pair(modeCard(getString(R.string.local_multi),getString(R.string.pass_play),"ui/illustrations/pass_and_play.svg",wide,0xFF27476B.toInt()){confirmNew(false)},
             modeCard(getString(R.string.play_ai),getString(R.string.difficulty_summary),"ui/illustrations/computer_match.svg",wide,0xFF49365F.toInt()){confirmNew(true)})
-        pair(modeCard(getString(R.string.practice),getString(R.string.how_to_play),"ui/illustrations/quick_match.svg",wide,0xFF29384C.toInt()){showPractice()},
-            modeCard(getString(R.string.saved_games),getString(R.string.continue_game),"ui/illustrations/saved_match.svg",wide,0xFF29384C.toInt()){
+        add(c,androidListAction(this,uiTheme,cache,getString(R.string.practice),"play",getString(R.string.how_to_play)){showPractice()})
+        add(c,androidListAction(this,uiTheme,cache,getString(R.string.saved_games),"menu",getString(R.string.continue_game)){
                 if(transaction.committed?.saved?.isNotEmpty()==true)showSavedGames() else if(session!=null)showGame()
                 else Toast.makeText(this,R.string.no_saved_matches,Toast.LENGTH_SHORT).show()
             })
-        pair(button(getString(R.string.how_to_play),art="help"){showRules()},
-            button(getString(R.string.about),art="info"){showAbout()})
+        add(c,androidListAction(this,uiTheme,cache,getString(R.string.how_to_play),"help"){showRules()})
+        add(c,androidListAction(this,uiTheme,cache,getString(R.string.about),"info"){showAbout()})
         homeNavigation()
         if(message.isNotBlank())add(c,label(message,13f,true))
     }
@@ -403,10 +408,10 @@ class MainActivity:Activity(){
         if(loading||saving||backupBusy||picker.busy)return
         stopPresentation();playing=false
         val c=screen(true)
-        header(c,getString(R.string.records),::showHome)
-        add(c,button(getString(R.string.statistics),true,art="clock"){showStatistics()})
-        add(c,button(getString(R.string.achievements),art="trophy"){showAchievements()})
-        add(c,button(getString(R.string.saved_games),art="menu"){if(transaction.committed?.saved?.isNotEmpty()==true)showSavedGames() else Toast.makeText(this,R.string.no_saved_matches,Toast.LENGTH_SHORT).show()})
+        add(c,label(getString(R.string.records),24f).apply{setTypeface(null,android.graphics.Typeface.BOLD);setPadding(dp(4),dp(8),0,dp(12));accessibilityHeading=true})
+        add(c,androidListAction(this,uiTheme,cache,getString(R.string.statistics),"clock"){showStatistics()})
+        add(c,androidListAction(this,uiTheme,cache,getString(R.string.achievements),"trophy"){showAchievements()})
+        add(c,androidListAction(this,uiTheme,cache,getString(R.string.saved_games),"menu"){if(transaction.committed?.saved?.isNotEmpty()==true)showSavedGames() else Toast.makeText(this,R.string.no_saved_matches,Toast.LENGTH_SHORT).show()})
         homeNavigation(R.string.records)
     }
     private fun modeCard(title:String,subtitle:String,path:String,stacked:Boolean=false,fill:Int=uiTheme.surface,action:()->Unit):View=(if(stacked)column() else row()).apply{
@@ -848,25 +853,30 @@ class MainActivity:Activity(){
         val builder=dialogBuilder()
         val ctx=builder.context
         val fields=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL}.apply{setPadding(dp(16),dp(8),dp(16),dp(8))}
-        fun section(id:Int){fields.addView(TextView(ctx).apply{setText(id);textSize=18f;setTypeface(null,android.graphics.Typeface.BOLD);setPadding(0,dp(12),0,dp(4))})}
+        fun section(id:Int){androidSection(fields,id,uiTheme)}
+        fun toggle(id:Int,checked:Boolean)=Switch(ctx).apply{
+            setText(id);isChecked=checked;minHeight=dp(48);setPadding(0,dp(6),0,dp(6))
+            switchPadding=dp(12)
+        }
+        fun optionLabel(id:Int){fields.addView(TextView(ctx).apply{setText(id);textSize=14f;setPadding(0,dp(8),0,0)})}
         section(R.string.appearance)
-        fields.addView(Button(ctx).apply{setText(R.string.appearance);isAllCaps=false;minHeight=dp(48);setOnClickListener{showAppearance()}})
+        fields.addView(androidListAction(ctx,uiTheme,cache,getString(R.string.appearance),"sun"){showAppearance()})
         val chromePicker=Spinner(ctx).apply{adapter=ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,AppChrome.entries.map{getString(it.labelRes)});setSelection(chrome.ordinal);contentDescription=getString(R.string.app_chrome)}
-        fields.addView(TextView(ctx).apply{setText(R.string.app_chrome)});fields.addView(chromePicker)
-        fields.addView(TextView(ctx).apply{text=getString(R.string.app_language);textSize=16f})
+        optionLabel(R.string.app_chrome);chromePicker.minimumHeight=dp(48);fields.addView(chromePicker)
+        optionLabel(R.string.app_language)
         val language=Spinner(ctx).apply{
             adapter=ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,listOf(getString(R.string.system_language),"English","বাংলা","हिन्दी"))
             setSelection(AppLanguage.tags.indexOf(AppLanguage.current(this@MainActivity)).coerceAtLeast(0))
             contentDescription=getString(R.string.app_language)
         }
-        fields.addView(language)
-        val s=CheckBox(ctx).apply{text=getString(R.string.sound);isChecked=sound}
-        val h=CheckBox(ctx).apply{text=getString(R.string.haptics);isChecked=haptics}
-        val m=CheckBox(ctx).apply{text=getString(R.string.reduce_motion);isChecked=reduced}
-        val sh=CheckBox(ctx).apply{text=getString(R.string.shake_roll);isChecked=shake;isEnabled=sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)!=null}
-        val ti=CheckBox(ctx).apply{setText(R.string.tilt_tray);isChecked=tilt;isEnabled=sh.isEnabled}
-        val sy=CheckBox(ctx).apply{setText(R.string.symbols);isChecked=symbols}
-        val pr=CheckBox(ctx).apply{setText(R.string.preview);isChecked=preview}
+        language.minimumHeight=dp(48);fields.addView(language)
+        val s=toggle(R.string.sound,sound)
+        val h=toggle(R.string.haptics,haptics)
+        val m=toggle(R.string.reduce_motion,reduced)
+        val sh=toggle(R.string.shake_roll,shake).apply{isEnabled=sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)!=null}
+        val ti=toggle(R.string.tilt_tray,tilt).apply{isEnabled=sh.isEnabled}
+        val sy=toggle(R.string.symbols,symbols)
+        val pr=toggle(R.string.preview,preview)
         val speed=Spinner(ctx).apply{
             adapter=ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,listOf(getString(R.string.fast_motion),getString(R.string.normal_motion),getString(R.string.slow_motion)))
             setSelection(if(animationScale<.9f)0 else if(animationScale>1.1f)2 else 1)
@@ -875,18 +885,19 @@ class MainActivity:Activity(){
         section(R.string.settings_audio)
         fields.addView(s);fields.addView(h)
         val pack=Spinner(ctx).apply{adapter=ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,SoundPack.entries.map{getString(it.labelRes)});setSelection(soundPack.ordinal);contentDescription=getString(R.string.sound_pack)}
-        fields.addView(TextView(ctx).apply{setText(R.string.sound_pack)});fields.addView(pack)
-        fields.addView(TextView(ctx).apply{setText(R.string.sound_volume)})
+        optionLabel(R.string.sound_pack);pack.minimumHeight=dp(48);fields.addView(pack)
+        optionLabel(R.string.sound_volume)
         val volume=SeekBar(ctx).apply{max=100;progress=(soundVolume*100).toInt();contentDescription=getString(R.string.sound_volume)};fields.addView(volume)
         section(R.string.settings_display)
-        val full=CheckBox(ctx).apply{setText(R.string.immersive);isChecked=immersive}
-        val precise=CheckBox(ctx).apply{setText(R.string.precision_controls);isChecked=precision}
-        val fx=CheckBox(ctx).apply{setText(R.string.layout_effects);isChecked=movementEffects}
+        val full=toggle(R.string.immersive,immersive)
+        val precise=toggle(R.string.precision_controls,precision)
+        val fx=toggle(R.string.layout_effects,movementEffects)
         fields.addView(full);fields.addView(precise);fields.addView(fx)
-        fields.addView(m);fields.addView(sh);fields.addView(ti);fields.addView(sy);fields.addView(pr);fields.addView(speed)
+        fields.addView(m);fields.addView(sh);fields.addView(ti);fields.addView(sy);fields.addView(pr)
+        optionLabel(R.string.motion_speed);speed.minimumHeight=dp(48);fields.addView(speed)
         section(R.string.render_quality)
         val rendering=Spinner(ctx).apply{adapter=ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,RenderQuality.entries.map{getString(it.labelRes)});setSelection(quality.ordinal);contentDescription=getString(R.string.render_quality)}
-        fields.addView(rendering)
+        rendering.minimumHeight=dp(48);fields.addView(rendering)
         val settingsDialog=showDialog(builder.setTitle(getString(R.string.settings)).setView(ScrollView(ctx).apply{addView(fields)}).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.save)){_,_->
             chrome=AppChrome.entries[chromePicker.selectedItemPosition]
             immersive=full.isChecked;precision=precise.isChecked;movementEffects=fx.isChecked;quality=RenderQuality.entries[rendering.selectedItemPosition]

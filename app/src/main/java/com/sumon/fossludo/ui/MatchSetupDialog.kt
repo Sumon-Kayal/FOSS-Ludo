@@ -27,7 +27,7 @@ internal class MatchSetupDialog(private val context:Context,private val cache:Sv
         fun last(name:String,default:Int,range:IntRange)=preferences.getInt(key+name,default).coerceIn(range.first,range.last)
         val fields=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL}.apply{setPadding(dp(16),dp(8),dp(16),dp(8))}
         fun choices(title:String,labels:List<String>,selected:Int):RadioGroup{
-            fields.addView(TextView(ctx).apply{text=title;textSize=16f})
+            fields.addView(TextView(ctx).apply{text=title;textSize=16f;setTypeface(null,android.graphics.Typeface.BOLD);setPadding(0,dp(12),0,dp(4));accessibilityHeading=true})
             val g=RadioGroup(ctx).apply{orientation=if(labels.all{it.length<=4}&&context.resources.configuration.fontScale<=1.2f&&context.resources.configuration.screenWidthDp>=360)RadioGroup.HORIZONTAL else RadioGroup.VERTICAL}
             labels.forEachIndexed{i,value->g.addView(RadioButton(ctx).apply{id=View.generateViewId();text=value;tag=i;minHeight=dp(48)},if(g.orientation==RadioGroup.HORIZONTAL)RadioGroup.LayoutParams(0,-2,1f) else RadioGroup.LayoutParams(-1,-2))}
             g.check(g.getChildAt(selected).id);fields.addView(g);return g
@@ -68,21 +68,30 @@ internal class MatchSetupDialog(private val context:Context,private val cache:Sv
         home.isChecked=preferences.getBoolean(key+"home",home.isChecked);unusable.isChecked=preferences.getBoolean(key+"unusable",unusable.isChecked);auto.isChecked=preferences.getBoolean(key+"auto",false)
         fields.addView(TextView(ctx).apply{text=getString(R.string.player_names);textSize=16f})
         fields.addView(TextView(ctx).apply{setText(R.string.progress_profile_hint)})
-        val names=List(4){i->AutoCompleteTextView(ctx).apply{hint=getString(R.string.player_prefix)+(i+1);isSingleLine=true
+        val names=List(4){i->AutoCompleteTextView(ctx).apply{hint=getString(R.string.player_prefix)+(i+1);isSingleLine=true;minimumHeight=dp(48)
             setAdapter(ArrayAdapter(ctx,android.R.layout.simple_dropdown_item_1line,lifetime.advanced.profiles.values.map{it.name}.sortedBy{AdvancedStats.key(it)}));threshold=1
             filters=arrayOf(android.text.InputFilter.LengthFilter(40))
             setText(preferences.getString(key+"name"+i,session?.snapshot?.names?.getOrNull(i)?:"").orEmpty())
-            fields.addView(this)}}
-        val avatars=List(4){i->AvatarPicker(ctx,cache,i,choice(preferences.getString(key+"avatar"+i,null),session?.snapshot?.avatars?.getOrNull(i)?:PlayerAvatar.AUTO)).also{fields.addView(it)}}
+        }}
+        val avatars=List(4){i->AvatarPicker(ctx,cache,i,choice(preferences.getString(key+"avatar"+i,null),session?.snapshot?.avatars?.getOrNull(i)?:PlayerAvatar.AUTO))}
         names.forEachIndexed{i,name->name.setOnItemClickListener{_,_,_,_->
             lifetime.advanced.profiles[AdvancedStats.key(name.text.toString())]?.let{avatars[i].choose(it.avatar)}
         }}
-        val botsBySeat=List(3){i->CheckBox(ctx).apply{text=getString(R.string.player_prefix)+(i+2)+getString(R.string.computer_suffix);isChecked=preferences.getBoolean(key+"bot"+i,bots);fields.addView(this)}}
+        val botsBySeat=List(3){i->Switch(ctx).apply{text=getString(R.string.player_prefix)+(i+2)+getString(R.string.computer_suffix);isChecked=preferences.getBoolean(key+"bot"+i,bots);minHeight=dp(48)}}
         val levels=List(3){i->Spinner(ctx).apply{
             adapter=ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,listOf(getString(R.string.easy),getString(R.string.medium),getString(R.string.hard)))
             setSelection(last("level"+i,selected(difficulty),0..2));contentDescription=getString(R.string.player_prefix)+(i+2)+" • "+getString(R.string.difficulty)
-            fields.addView(this)
+            minimumHeight=dp(48)
         }}
+        val playerGroups=List(4){i->
+            LinearLayout(ctx).apply{
+                orientation=LinearLayout.VERTICAL;setPadding(dp(8),dp(8),dp(8),dp(8))
+                addView(TextView(ctx).apply{text=getString(R.string.player_prefix)+(i+1);textSize=16f;setTypeface(null,android.graphics.Typeface.BOLD);accessibilityHeading=true})
+                addView(names[i]);addView(avatars[i])
+                if(i>0){addView(botsBySeat[i-1]);addView(levels[i-1])}
+                fields.addView(this,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
+            }
+        }
         difficulty.setOnCheckedChangeListener{_,_->levels.forEach{it.setSelection(selected(difficulty))}}
         val seatsPreview=com.sumon.fossludo.ludo.LudoBoardView(ctx).apply{isEnabled=false;animateHints=false;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO}
         val seatCards=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL}
@@ -98,7 +107,7 @@ internal class MatchSetupDialog(private val context:Context,private val cache:Sv
         toggles.forEach{it.setOnCheckedChangeListener{_,_->updateSummary()}}
         fun seatsChanged(){
             val n=selected(people)+2
-            names.forEachIndexed{i,e->e.visibility=if(i<n)View.VISIBLE else View.GONE}
+            playerGroups.forEachIndexed{i,e->e.visibility=if(i<n)View.VISIBLE else View.GONE}
             val first=E.Colour.entries[selected(colour)]
             secondTitle.visibility=if(n==2)View.VISIBLE else View.GONE
             second.visibility=secondTitle.visibility
@@ -134,7 +143,7 @@ internal class MatchSetupDialog(private val context:Context,private val cache:Sv
         people.setOnCheckedChangeListener{_,_->if(selected(people)!=2&&selected(mode)==2)mode.check(mode.getChildAt(0).id);seatsChanged()};botsBySeat.forEach{it.setOnCheckedChangeListener{_,_->seatsChanged()}};colour.setOnCheckedChangeListener{_,_->seatsChanged()};second.setOnCheckedChangeListener{_,_->seatsChanged()};seatsChanged()
         pieces.setOnCheckedChangeListener{_,_->matchArt.asset=if(selected(pieces)==0)"ui/illustrations/quick_match.svg" else "ui/illustrations/full_match.svg";updateSummary()}
         rules.setOnCheckedChangeListener{_,_->preset();updateSummary()};timer.setOnCheckedChangeListener{_,_->updateSummary()}
-        val sc=ScrollView(ctx).apply{addView(fields)}
+        val sc=ScrollView(ctx).apply{isFillViewport=true;addView(fields)}
         val dialog=showDialog(builder.setTitle(if(bots)getString(R.string.play_ai) else getString(R.string.local_multi)).setView(sc)
             .setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.start),null))
         dialog.window?.setLayout(-1,-1)

@@ -33,9 +33,12 @@ internal class AppearanceStudio(private val context:Context,private val cache:Sv
         val b=builder();val ctx=b.context
         val content=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(8),dp(16),dp(8))}
         val preview=FrameLayout(ctx).apply{contentDescription=context.getString(R.string.appearance_preview)}
-        content.addView(preview,LinearLayout.LayoutParams(-1,dp(240)))
         val dicePreview=DiceMotionView(ctx,cache).apply{isEnabled=false;flat=true;showFace(5)}
-        content.addView(dicePreview,LinearLayout.LayoutParams(-1,dp(92)))
+        val previewRow=LinearLayout(ctx).apply{orientation=LinearLayout.HORIZONTAL;gravity=android.view.Gravity.CENTER_VERTICAL}
+        previewRow.addView(preview,LinearLayout.LayoutParams(0,dp(160),1f))
+        previewRow.addView(dicePreview,LinearLayout.LayoutParams(dp(84),dp(84)))
+        content.addView(TextView(ctx).apply{setText(R.string.appearance_preview);textSize=16f;accessibilityHeading=true})
+        content.addView(previewRow)
         var selection=initial
         var category=0
         var shown:AppearanceSelection?=null
@@ -118,6 +121,7 @@ internal class AppearanceStudio(private val context:Context,private val cache:Sv
         fun action(id:Int,run:()->Unit)=Button(ctx).apply{setText(id);isAllCaps=false;minimumHeight=dp(48);setOnClickListener{run()}}
         content.addView(action(R.string.cosmetic_random){choose(AppearanceSelection(GameTheme.entries.random(),PawnStyle.entries.random(),DiceMaterial.entries.random(),TableBackground.entries.random()))})
         content.addView(action(R.string.cosmetic_default){choose(AppearanceSelection())})
+        content.addView(TextView(ctx).apply{setText(R.string.cosmetic_save_preset);textSize=16f;setTypeface(null,android.graphics.Typeface.BOLD);accessibilityHeading=true;setPadding(0,dp(12),0,dp(4))})
         val slots=Spinner(ctx).apply{adapter=ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,(1..3).map{context.getString(R.string.preset_slot,it)});minimumHeight=dp(48);contentDescription=context.getString(R.string.cosmetic_save_preset)}
         content.addView(slots)
         fun presetKey()=if(slots.selectedItemPosition<=0)"appearancePreset" else "appearancePreset"+(slots.selectedItemPosition+1)
