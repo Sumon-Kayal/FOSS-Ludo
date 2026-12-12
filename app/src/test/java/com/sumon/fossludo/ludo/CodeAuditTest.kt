@@ -41,6 +41,32 @@ class CodeAuditTest{
         file.writeBytes(ByteArray(MAX_PRIVATE_RECORD_BYTES+1))
         assertTrue(runCatching{store.read()}.exceptionOrNull() is IOException)
     }
+    @Test fun directorySyncFailureDoesNotAcknowledgeAndCanRetry(){
+        val file=File(folder.root,"durable.json")
+        var calls=0
+        var fail=false
+        val store=AtomicRecordFile(file){dir->
+            assertEquals(file.parentFile,dir)
+            calls++
+            if(fail)throw IOException("Injected sync failure")
+            DirectorySync.sync(dir)
+        }
+        assertTrue(store.write("old".toByteArray()))
+        assertEquals(1,calls)
+        fail=true
+        assertFalse(store.write("new".toByteArray()))
+        assertEquals(2,calls)
+        // Rename already happened; retry the same bytes instead of rolling back.
+        assertArrayEquals("new".toByteArray(),store.read())
+        fail=false
+        assertTrue(store.write("new".toByteArray()))
+        assertEquals(3,calls)
+    }
+    @Test fun strictJsonBoundsAllValuesIncludingIgnoredFields(){
+        fun raw(n:Int)="{\"ignored\":["+List(n){"0"}.joinToString(",")+"]}"
+        assertEquals(StrictJson.MAX_VALUES-2,StrictJson.objectFrom(raw(StrictJson.MAX_VALUES-2)).getJSONArray("ignored").length())
+        assertTrue(runCatching{StrictJson.objectFrom(raw(StrictJson.MAX_VALUES-1))}.exceptionOrNull() is IllegalArgumentException)
+    }
     @Test fun boundedReadAcceptsExactLimitAndRejectsOverflow(){
         assertArrayEquals(byteArrayOf(1,2,3),readBounded(byteArrayOf(1,2,3).inputStream(),3))
         assertArrayEquals(byteArrayOf(),readBounded(byteArrayOf().inputStream(),0))

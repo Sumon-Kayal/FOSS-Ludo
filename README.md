@@ -95,7 +95,7 @@ The local debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Testing
 
-The Android debug build workflow runs static checks, JVM tests, Android Lint, Detekt reporting, focused Semgrep checks and Android 10 emulator instrumentation alongside APK assembly. It uploads regression and analysis evidence. Open pull requests normally take precedence over duplicate branch-push builds. The repository includes JVM tests for game rules, AI play, save migration, interrupted writes, statistics, dice motion and gameplay regressions. The regression bot checks 180 simulated matches, 12,000 dice rolls for valid face range, SVG inventory and XML integrity, translation parity and offline permission policy.
+The Android debug build workflow runs static checks, JVM tests, Android Lint, Detekt reporting, focused Semgrep checks and Android 10 emulator instrumentation alongside APK assembly. It uploads regression and analysis evidence. An open, mergeable PR with a confirmed workflow run for the same commit takes precedence over duplicate branch-push builds; uncertain eligibility keeps push checks enabled. APK artifacts are published only after instrumentation passes. The repository includes JVM tests for game rules, AI play, save migration, interrupted writes, statistics, dice motion and gameplay regressions. The regression bot checks 180 simulated matches, 12,000 dice rolls for valid face range, SVG inventory and XML integrity, translation parity and offline permission policy.
 
 ```sh
 python3 .github/scripts/regression_bot.py static

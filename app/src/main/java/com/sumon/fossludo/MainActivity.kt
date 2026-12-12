@@ -52,6 +52,8 @@ class MainActivity:Activity(){
     private var picker=DocumentPickerState()
     private var loading=false
     private var saveTask:Deferred<Boolean>?=null
+    private var saveOpensGame=false
+    private var handingOffSave=false
     private val saving get()=saveTask!=null
     // Process-wide queue: a recreated activity reads after outstanding disk writes.
     private companion object {
@@ -69,10 +71,14 @@ class MainActivity:Activity(){
     private val store by lazy{MatchStore(java.io.File(filesDir,"match-state.json"))}
     private var transaction=MatchTransaction()
     private var loadFailed=false
-    private data class Retained(val transaction:MatchTransaction,val playing:Boolean,val task:Deferred<Boolean>?)
+    private data class Retained(val transaction:MatchTransaction,val playing:Boolean,val task:Deferred<Boolean>?,val opensGame:Boolean)
     @Suppress("DEPRECATION")
-    override fun onRetainNonConfigurationInstance():Any? =
-        if(transaction.pending!=null)Retained(transaction,playing,saveTask) else null
+    override fun onRetainNonConfigurationInstance():Any? {
+        if(transaction.pending==null)return null
+        // Once handed off, only the recreated activity may acknowledge this candidate.
+        handingOffSave=true
+        return Retained(transaction,playing,saveTask,saveOpensGame)
+    }
     private var generation=0L
     private var resumed=false
     private var rolling=false
@@ -167,10 +173,13 @@ class MainActivity:Activity(){
             transaction=retained.transaction
             transaction.committed?.let{session=LudoSession(it.snapshot);lifetime=it.stats}
             saveTask=retained.task
+            saveOpensGame=retained.opensGame
             ioFailed=transaction.pending!=null&&!saving
             if(ioFailed)message=getString(R.string.save_error)
             finishStartup()
-            retained.task?.let{task->awaitSave(task,checkNotNull(transaction.pending)){if(playing)showGame() else showHome()}}
+            retained.task?.let{task->awaitSave(task,checkNotNull(transaction.pending)){ok->
+                if(if(ok)retained.opensGame else retained.playing)showGame() else showHome()
+            }}
         }else loadMatch{finishStartup()}
     }
     private fun loadMatch(done:()->Unit){
@@ -312,7 +321,7 @@ class MainActivity:Activity(){
         if(!saving&&!ioFailed&&current.state.winner<0&&AdvancedStats.overflowSeats(current.snapshot,lifetime.advanced.profiles).isNotEmpty()){
             showHome()
             confirmProfileCapacity(current.snapshot){candidate->
-                if(session?.snapshot==current.snapshot)writeCandidate(LudoSession(candidate)){ok->if(ok)showGame() else showHome()} else showHome()
+                if(session?.snapshot==current.snapshot)writeCandidate(LudoSession(candidate),opensGame=true){ok->if(ok)showGame() else showHome()} else showHome()
             }
             return
         }
@@ -437,13 +446,14 @@ class MainActivity:Activity(){
         lifetime=record.stats
         ioFailed=false
     }
-    private fun writeCandidate(candidate:LudoSession,done:(Boolean)->Unit){
+    private fun writeCandidate(candidate:LudoSession,opensGame:Boolean=playing,done:(Boolean)->Unit){
         if(backupBusy||picker.busy||loading||saving||ioFailed||loadFailed||transaction.pending!=null){done(false);return}
         transaction.stageSubmit(candidate.snapshot,lifetime)
-        startSave(done)
+        startSave(opensGame,done)
     }
-    private fun startSave(done:(Boolean)->Unit){
+    private fun startSave(opensGame:Boolean=playing,done:(Boolean)->Unit){
         check(!saving)
+        saveOpensGame=opensGame
         val candidate=checkNotNull(transaction.pending)
         val storage=store
         freezeTimer();handler.removeCallbacksAndMessages(null)
@@ -458,7 +468,7 @@ class MainActivity:Activity(){
     private fun awaitSave(task:Deferred<Boolean>,candidate:MatchTransaction.Record,done:(Boolean)->Unit){
         backupScope.launch{
             val ok=task.await()
-            if(destroying||isDestroyed||isFinishing)return@launch
+            if(handingOffSave||destroying||isDestroyed||isFinishing)return@launch
             check(saveTask===task)
             saveTask=null
             if(ok){transaction.acknowledge(candidate);publish()}
@@ -468,9 +478,9 @@ class MainActivity:Activity(){
     }
     private fun retryWrite(){
         if(!ioFailed||saving||transaction.pending==null)return
-        startSave{ok->
+        startSave(saveOpensGame){ok->
             if(ok){message="";displayFace=session?.pending?:0}
-            if(playing)showGame() else showHome()
+            if(if(ok)saveOpensGame else playing)showGame() else showHome()
         }
     }
     private fun canAdvance()=playing&&resumed&&!modal&&!rolling&&!moving&&!ioFailed&&!backupBusy&&!saving&&!loading&&!picker.busy
@@ -619,7 +629,7 @@ class MainActivity:Activity(){
                 .setPositiveButton(R.string.continue_game){_,_->
                     if(!ioFailed&&!loadFailed&&transaction.committed?.saved?.any{it.matchId==target.matchId}==true){
                         confirmProfileCapacity(target){candidate->
-                            if(transaction.committed?.saved?.any{it==target}==true)writeCandidate(LudoSession(candidate)){ok->if(ok){displayFace=candidate.pending;message="";showGame()}else showHome()}else showHome()
+                            if(transaction.committed?.saved?.any{it==target}==true)writeCandidate(LudoSession(candidate),opensGame=true){ok->if(ok){displayFace=candidate.pending;message="";showGame()}else showHome()}else showHome()
                         }
                     }
                 }.setNegativeButton(R.string.cancel,null).setNeutralButton(R.string.delete_game){_,_->
@@ -627,7 +637,7 @@ class MainActivity:Activity(){
                         .setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.delete_game){_,_->
                             if(!ioFailed&&!loadFailed&&transaction.pending==null){
                                 transaction.stageDelete(target.matchId)
-                                 startSave{showHome()}
+                                 startSave(false){showHome()}
                             }
                         })
                 })
@@ -644,7 +654,7 @@ class MainActivity:Activity(){
         {builder->showDialog(builder);checkNotNull(dialog)},::colourName)}
     private fun setup(bots:Boolean){
         matchSetup.show(bots,session,lifetime,transaction.committed?.reservedProfileKeys().orEmpty(),{!ioFailed&&!loadFailed&&transaction.pending==null}){candidate->
-            writeCandidate(candidate){ok->if(ok){displayFace=0;message="";showGame()} else if(playing)render() else showHome()}
+            writeCandidate(candidate,opensGame=true){ok->if(ok){displayFace=0;message="";showGame()} else if(playing)render() else showHome()}
         }
     }
     private fun showSettings(){
@@ -724,7 +734,7 @@ class MainActivity:Activity(){
             .setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.progress_reset){_,_->
                 if(!ioFailed&&!loadFailed&&transaction.pending==null&&transaction.committed!=null){
                     transaction.stageReset()
-                     startSave{ok->if(ok)Toast.makeText(this,R.string.progress_done,Toast.LENGTH_SHORT).show();showHome()}
+                     startSave(false){ok->if(ok)Toast.makeText(this,R.string.progress_done,Toast.LENGTH_SHORT).show();showHome()}
                 }
             })
     }
@@ -810,7 +820,7 @@ class MainActivity:Activity(){
                     turnClock.clear()
                     transaction.stageReplace(candidate)
                      loadFailed=false
-                     startSave{ok->
+                     startSave(false){ok->
                          if(ok){message="";displayFace=session?.pending?:0;Toast.makeText(this@MainActivity,R.string.progress_done,Toast.LENGTH_SHORT).show()}
                          showHome()
                      }
@@ -900,7 +910,7 @@ class MainActivity:Activity(){
             if(!AdvancedStats.canUse(candidate.snapshot.names.filterIndexed{i,_->i !in candidate.snapshot.botSeats},lifetime.advanced.profiles,transaction.committed?.reservedProfileKeys().orEmpty())){
                 Toast.makeText(this,R.string.progress_profile_limit,Toast.LENGTH_LONG).show()
                 setup(old.versusBots)
-            }else writeCandidate(candidate){ok->if(ok){displayFace=0;message="";showGame()}else render()}
+            }else writeCandidate(candidate,opensGame=true){ok->if(ok){displayFace=0;message="";showGame()}else render()}
         }.setNegativeButton(getString(R.string.home)){_,_->showHome()}.setNeutralButton(getString(R.string.close),null))
     }
     private fun showAbout(){

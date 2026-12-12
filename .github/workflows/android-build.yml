@@ -24,11 +24,13 @@ concurrency:
   cancel-in-progress: true
 jobs:
   plan:
+    name: Determine check eligibility
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: read
-      pull-requests: read
+      contents: read # Inspect the current PR head.
+      pull-requests: read # Verify mergeability.
+      actions: read # Confirm a replacement workflow exists.
     outputs:
       run_checks: ${{ steps.plan.outputs.run_checks }}
     steps:
@@ -40,15 +42,26 @@ jobs:
         run: |
           run_checks=true
           if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_NAME" != main ]]; then
-            if count=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
-              -f state=open -f "head=$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" --jq length); then
-              if [[ "$count" =~ ^[0-9]+$ ]] && (( count > 0 )); then
-                run_checks=false
-              fi
+            if numbers=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+              -f state=open -f "head=$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" --jq '.[].number'); then
+              for number in $numbers; do
+                [[ "$number" =~ ^[0-9]+$ ]] || continue
+                if eligible=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" \
+                  --jq '.mergeable == true and .state == "open"') && [[ "$eligible" == true ]]; then
+                  # Do not skip a push on conflicts, unknown mergeability, or a missing PR run.
+                  if covered=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/android-build.yml/runs" \
+                    -f event=pull_request -f "head_sha=$GITHUB_SHA" \
+                    --jq '.workflow_runs | any(.status != "completed" or .conclusion == "success")') && [[ "$covered" == true ]]; then
+                    run_checks=false
+                    break
+                  fi
+                fi
+              done
             fi
           fi
           echo "run_checks=$run_checks" >> "$GITHUB_OUTPUT"
   build:
+    name: Build and validate Android APK
     needs: plan
     if: needs.plan.outputs.run_checks == 'true'
     runs-on: ubuntu-latest
@@ -110,12 +123,6 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/FOSS-Ludo.apk
           cd dist
           sha256sum FOSS-Ludo.apk > SHA256SUMS
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: FOSS-Ludo-debug-${{ inputs.architecture || 'universal' }}
-          path: dist/
-          if-no-files-found: error
-          retention-days: 7
       - name: Enable KVM for Android emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -129,6 +136,12 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: ./gradlew --no-daemon -PtargetAbi=universal :app:connectedDebugAndroidTest
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: FOSS-Ludo-debug-${{ inputs.architecture || 'universal' }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload regression evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

@@ -8,12 +8,15 @@ import org.json.JSONObject
  * on Android and the JVM, rejecting duplicate keys and bounding recursion before
  * constructing any JSON containers. No coercing org.json getters are used. */
 internal object StrictJson {
+    // Includes containers and primitive values across all fields, even unknown ones.
+    internal const val MAX_VALUES=32_768
     fun objectFrom(raw:String):JSONObject {
         require(raw.length<=ProgressBackup.MAX_BYTES)
         return Parser(raw).parse()
     }
     private class Parser(private val raw:String) {
         private var pos=0
+        private var values=0
         private fun whitespace(){while(pos<raw.length&&raw[pos] in " \t\r\n")pos++}
         private fun take(c:Char):Boolean{whitespace();if(pos<raw.length&&raw[pos]==c){pos++;return true};return false}
         private fun expect(c:Char){require(take(c)){"Invalid JSON at $pos"}}
@@ -23,6 +26,7 @@ internal object StrictJson {
         }
         private fun value(depth:Int):Any {
             require(depth<=32){"JSON nesting limit exceeded"}
+            require(++values<=MAX_VALUES){"JSON value limit exceeded"}
             whitespace();require(pos<raw.length)
             return when(raw[pos]){
                 '{'->{
