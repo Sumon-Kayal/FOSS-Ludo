@@ -28,8 +28,8 @@ internal class MatchSetupDialog(private val context:Context,private val cache:Sv
         val fields=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL}.apply{setPadding(dp(16),dp(8),dp(16),dp(8))}
         fun choices(title:String,labels:List<String>,selected:Int):RadioGroup{
             fields.addView(TextView(ctx).apply{text=title;textSize=16f})
-            val g=RadioGroup(ctx).apply{orientation=RadioGroup.VERTICAL}
-            labels.forEachIndexed{i,value->g.addView(RadioButton(ctx).apply{id=View.generateViewId();text=value;tag=i;minHeight=dp(48)})}
+            val g=RadioGroup(ctx).apply{orientation=if(labels.all{it.length<=4}&&context.resources.configuration.fontScale<=1.2f&&context.resources.configuration.screenWidthDp>=360)RadioGroup.HORIZONTAL else RadioGroup.VERTICAL}
+            labels.forEachIndexed{i,value->g.addView(RadioButton(ctx).apply{id=View.generateViewId();text=value;tag=i;minHeight=dp(48)},if(g.orientation==RadioGroup.HORIZONTAL)RadioGroup.LayoutParams(0,-2,1f) else RadioGroup.LayoutParams(-1,-2))}
             g.check(g.getChildAt(selected).id);fields.addView(g);return g
         }
         fun selected(g:RadioGroup)=g.findViewById<RadioButton>(g.checkedRadioButtonId).tag as Int
@@ -85,7 +85,9 @@ internal class MatchSetupDialog(private val context:Context,private val cache:Sv
         }}
         difficulty.setOnCheckedChangeListener{_,_->levels.forEach{it.setSelection(selected(difficulty))}}
         val seatsPreview=com.sumon.fossludo.ludo.LudoBoardView(ctx).apply{isEnabled=false;animateHints=false;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO}
-        fields.addView(seatsPreview,0,LinearLayout.LayoutParams(-1,dp(190)))
+        val seatCards=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL}
+        fields.addView(seatCards,2)
+        fields.addView(seatsPreview,3,LinearLayout.LayoutParams(-1,dp(160)))
         val summary=TextView(ctx).apply{textSize=16f};fields.addView(summary)
         val ruleSlots=Spinner(ctx).apply{adapter=ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,(1..3).map{context.getString(R.string.preset_slot,it)});minimumHeight=dp(48);contentDescription=getString(R.string.advanced_rules)};advanced.addView(ruleSlots)
         fun updateSummary(){val enabled=listOf(block,capture,home,unusable,auto).filter{it.isChecked}.joinToString(" • "){it.text};summary.text=context.getString(R.string.rules_summary, (pieces.findViewById<RadioButton>(pieces.checkedRadioButtonId)).text,(rules.findViewById<RadioButton>(rules.checkedRadioButtonId)).text,(timer.findViewById<RadioButton>(timer.checkedRadioButtonId)).text)+(if(enabled.isBlank())"" else "\n"+enabled)}
@@ -104,6 +106,27 @@ internal class MatchSetupDialog(private val context:Context,private val cache:Sv
             E.Colour.entries.forEachIndexed{i,_->second.getChildAt(i).isEnabled=i!=first.ordinal}
             val previewState=E.newGame(n,2,colour=first,secondColour=selectedSecond(n));val seats=previewState.colours
             seatsPreview.update(previewState,emptyList());updateSummary()
+            seatCards.removeAllViews()
+            val palette=intArrayOf(0xFFDC393E.toInt(),0xFF24985B.toInt(),0xFFE8B523.toInt(),0xFF2876CB.toInt())
+            val columns=if(context.resources.configuration.fontScale>1.3f||context.resources.configuration.screenWidthDp<340)1 else 2
+            for(group in E.Colour.entries.chunked(columns)){
+                val line=LinearLayout(ctx).apply{orientation=LinearLayout.HORIZONTAL}
+                for(c in group){
+                    val seat=seats.indexOf(c)
+                    val card=LinearLayout(ctx).apply{
+                        orientation=LinearLayout.VERTICAL;setPadding(dp(10),dp(8),dp(10),dp(8))
+                        background=PremiumArt.card(0xFF26374C.toInt(),dp(12).toFloat(),if(seat>=0)palette[c.ordinal] else null)
+                    }
+                    card.addView(SvgView(ctx,cache).apply{asset="tokens/"+c.name.lowercase(java.util.Locale.ROOT)+"_flat.svg"},LinearLayout.LayoutParams(dp(32),dp(32)))
+                    card.addView(TextView(ctx).apply{text=colourName(c);setTextColor(android.graphics.Color.WHITE);textSize=16f})
+                    card.addView(TextView(ctx).apply{
+                        text=if(seat<0)"—" else getString(R.string.player_prefix)+(seat+1)+if(seat>0&&botsBySeat[seat-1].isChecked)getString(R.string.computer_suffix) else ""
+                        setTextColor(0xFFD7E1EF.toInt());textSize=13f
+                    })
+                    line.addView(card,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(3),dp(3),dp(3),dp(3))})
+                }
+                seatCards.addView(line)
+            }
             avatars.forEachIndexed{i,e->e.visibility=if(i<n)View.VISIBLE else View.GONE;if(i<n)e.colour=seats[i]}
             botsBySeat.forEachIndexed{i,e->e.visibility=if(i+1<n)View.VISIBLE else View.GONE}
             levels.forEachIndexed{i,e->e.visibility=if(i+1<n&&botsBySeat[i].isChecked)View.VISIBLE else View.GONE}
@@ -115,6 +138,9 @@ internal class MatchSetupDialog(private val context:Context,private val cache:Sv
         val dialog=showDialog(builder.setTitle(if(bots)getString(R.string.play_ai) else getString(R.string.local_multi)).setView(sc)
             .setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.start),null))
         dialog.window?.setLayout(-1,-1)
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).apply{
+            background=PremiumArt.card(0xFF246B4E.toInt(),dp(12).toFloat());setTextColor(android.graphics.Color.WHITE);minHeight=dp(48)
+        }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{
                 if(!canStart())return@setOnClickListener
                 val n=selected(people)+2;val count=if(selected(pieces)==0)2 else 4

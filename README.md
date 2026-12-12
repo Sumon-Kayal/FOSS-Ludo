@@ -137,7 +137,7 @@ third-party/          # Attribution and source assets
 | [Ludo rules](docs/ludo-rules-research.md) | Rule presets and gameplay research |
 | [Advanced gameplay](docs/advanced-gameplay.md) | Rankings, teams, timers, save slots and AI |
 | [Offline feature expansion](docs/offline-feature-expansion.md) | Customization, motion and progression |
-| [Native UI overhaul](docs/ui-overhaul.md) | Appearance studio, home, lobby and adaptive match presentation |
+| [Native UI overhaul](docs/ui-overhaul.md) | PDF-derived home, lobby, cosmetic gallery and match presentation |
 | [UI completion](docs/ui-completion.md) | Practice, layouts, startup and avatars |
 
 ### Engineering and distribution

@@ -36,35 +36,78 @@ internal class AppearanceStudio(private val context:Context,private val cache:Sv
         content.addView(preview,LinearLayout.LayoutParams(-1,dp(240)))
         val dicePreview=DiceMotionView(ctx,cache).apply{isEnabled=false;flat=true;showFace(5)}
         content.addView(dicePreview,LinearLayout.LayoutParams(-1,dp(92)))
-        fun select(title:Int,names:List<Int>,index:Int):Spinner{
-            content.addView(TextView(ctx).apply{setText(title);textSize=16f})
-            return Spinner(ctx).apply{
-                adapter=ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,names.map{context.getString(it)})
-                setSelection(index);contentDescription=context.getString(title);minimumHeight=dp(48);content.addView(this)
+        var selection=initial
+        var category=0
+        var shown:AppearanceSelection?=null
+        var boardPreview:LudoBoardView?=null
+        val categories=listOf(R.string.board_theme,R.string.pawn_style,R.string.dice_material,R.string.table_background)
+        val tabs=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL}
+        val gallery=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL}
+        content.addView(tabs);content.addView(gallery)
+        fun current()=selection
+        fun refresh(){
+            val value=current()
+            if(value==shown)return
+            if(shown?.theme!=value.theme||shown?.background!=value.background||boardPreview==null){
+                preview.removeAllViews()
+                boardPreview=LudoBoardView(ctx,value.theme,value.background).apply{
+                    showSymbols=value.theme==GameTheme.CONTRAST;animateHints=false
+                    isEnabled=false;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    update(LudoEngine.newGame(4,4),emptyList())
+                }
+                preview.addView(checkNotNull(boardPreview),FrameLayout.LayoutParams(-1,-1))
+            }
+            boardPreview?.pawnStyle=value.pawn
+            dicePreview.material=value.dice
+            shown=value
+        }
+        fun selected(index:Int)=when(category){0->index==selection.theme.ordinal;1->index==selection.pawn.ordinal;2->index==selection.dice.ordinal;else->index==selection.background.ordinal}
+        fun renderGallery(){
+            tabs.removeAllViews();gallery.removeAllViews()
+            for(group in categories.indices.chunked(2)){
+                val row=LinearLayout(ctx).apply{orientation=LinearLayout.HORIZONTAL}
+                for(i in group)row.addView(Button(ctx).apply{
+                    setText(categories[i]);isAllCaps=false;minHeight=dp(48);isSelected=i==category
+                    if(i==category){background=PremiumArt.card(0xFF246B4E.toInt(),dp(10).toFloat());setTextColor(android.graphics.Color.WHITE)}
+                    setOnClickListener{category=i;renderGallery()}
+                },LinearLayout.LayoutParams(0,-2,1f))
+                tabs.addView(row)
+            }
+            val labels=when(category){0->GameTheme.entries.map{it.labelRes};1->PawnStyle.entries.map{it.labelRes};2->DiceMaterial.entries.map{it.labelRes};else->TableBackground.entries.map{it.labelRes}}
+            val columns=if(context.resources.configuration.fontScale>1.3f||context.resources.configuration.screenWidthDp<340)1 else 2
+            for(group in labels.indices.chunked(columns)){
+                val row=LinearLayout(ctx).apply{orientation=LinearLayout.HORIZONTAL}
+                for(i in group){
+                    val chosen=selected(i)
+                    val card=LinearLayout(ctx).apply{
+                        orientation=LinearLayout.VERTICAL;gravity=android.view.Gravity.CENTER_HORIZONTAL
+                        setPadding(dp(8),dp(8),dp(8),dp(8))
+                        background=PremiumArt.card(if(chosen)0xFF246B4E.toInt() else 0xFF26374C.toInt(),dp(12).toFloat(),if(chosen)0xFFF8D780.toInt() else null)
+                        isFocusable=true;isClickable=true;isSelected=chosen;contentDescription=context.getString(labels[i])
+                    }
+                    val art:View=when(category){
+                        0->SvgView(ctx,cache).apply{asset=GameTheme.entries[i].boardAsset()}
+                        1->if(PawnStyle.entries[i]==PawnStyle.CLASSIC)SvgView(ctx,cache).apply{asset="tokens/red_flat.svg"} else PremiumSample(ctx,pawn=PawnStyle.entries[i])
+                        2->PremiumSample(ctx,dice=DiceMaterial.entries[i])
+                        else->SvgView(ctx,cache).apply{asset=TableBackground.entries[i].path(selection.theme)}
+                    }
+                    art.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    card.addView(art,LinearLayout.LayoutParams(-1,dp(76)))
+                    card.addView(TextView(ctx).apply{
+                        text=(if(chosen)"✓ " else "")+context.getString(labels[i]);gravity=android.view.Gravity.CENTER
+                        setTextColor(android.graphics.Color.WHITE);textSize=14f;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    },LinearLayout.LayoutParams(-1,-2))
+                    card.setOnClickListener{
+                        selection=when(category){0->selection.copy(theme=GameTheme.entries[i]);1->selection.copy(pawn=PawnStyle.entries[i]);2->selection.copy(dice=DiceMaterial.entries[i]);else->selection.copy(background=TableBackground.entries[i])}
+                        refresh();renderGallery()
+                    }
+                    row.addView(card,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(3),dp(3),dp(3),dp(3))})
+                }
+                gallery.addView(row)
             }
         }
-        val themes=select(R.string.board_theme,GameTheme.entries.map{it.labelRes},initial.theme.ordinal)
-        val pawns=select(R.string.pawn_style,PawnStyle.entries.map{it.labelRes},initial.pawn.ordinal)
-        val dice=select(R.string.dice_material,DiceMaterial.entries.map{it.labelRes},initial.dice.ordinal)
-        val backgrounds=select(R.string.table_background,TableBackground.entries.map{it.labelRes},initial.background.ordinal)
-        fun current()=AppearanceSelection(GameTheme.entries.getOrNull(themes.selectedItemPosition)?:initial.theme,PawnStyle.entries.getOrNull(pawns.selectedItemPosition)?:initial.pawn,DiceMaterial.entries.getOrNull(dice.selectedItemPosition)?:initial.dice,TableBackground.entries.getOrNull(backgrounds.selectedItemPosition)?:initial.background)
-        var shown:AppearanceSelection?=null
-        fun refresh(){
-            val value=current();if(value==shown)return;shown=value
-            preview.removeAllViews()
-            preview.addView(LudoBoardView(ctx,value.theme,value.background).apply{
-                pawnStyle=value.pawn;showSymbols=value.theme==GameTheme.CONTRAST;animateHints=false
-                isEnabled=false;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                update(LudoEngine.newGame(4,4),emptyList())
-            },FrameLayout.LayoutParams(-1,-1))
-            dicePreview.material=value.dice
-        }
-        val listener=object:AdapterView.OnItemSelectedListener{
-            override fun onNothingSelected(parent:AdapterView<*>?){}
-            override fun onItemSelected(parent:AdapterView<*>?,view:View?,position:Int,id:Long){refresh()}
-        }
-        listOf(themes,pawns,dice,backgrounds).forEach{it.onItemSelectedListener=listener}
-        fun choose(value:AppearanceSelection){themes.setSelection(value.theme.ordinal);pawns.setSelection(value.pawn.ordinal);dice.setSelection(value.dice.ordinal);backgrounds.setSelection(value.background.ordinal);refresh()}
+        fun choose(value:AppearanceSelection){selection=value;refresh();renderGallery()}
+        renderGallery()
         fun action(id:Int,run:()->Unit)=Button(ctx).apply{setText(id);isAllCaps=false;minimumHeight=dp(48);setOnClickListener{run()}}
         content.addView(action(R.string.cosmetic_random){choose(AppearanceSelection(GameTheme.entries.random(),PawnStyle.entries.random(),DiceMaterial.entries.random(),TableBackground.entries.random()))})
         content.addView(action(R.string.cosmetic_default){choose(AppearanceSelection())})
