@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.sumon.fossludo.ludo
+
+import com.sumon.fossludo.ui.*
+import com.sumon.fossludo.ludo.LudoEngine as E
+import org.junit.Assert.*
+import org.junit.Test
+
+class UiOverhaulTest {
+    @Test fun legacyThemesAndIndependentCosmeticsRemainCompatible(){
+        assertEquals(listOf("LIGHT","DARK","WOOD","FELT"),GameTheme.entries.take(4).map{it.name})
+        assertEquals(13,GameTheme.entries.size)
+        assertEquals(8,PawnStyle.entries.size)
+        assertEquals(8,DiceMaterial.entries.size)
+        for(theme in GameTheme.entries)for(pawn in PawnStyle.entries)for(dice in DiceMaterial.entries)for(background in TableBackground.entries){
+            val appearance=AppearanceSelection(theme,pawn,dice,background)
+            assertEquals(appearance,AppearanceSelection.decode(appearance.encode()))
+        }
+        assertNull(AppearanceSelection.decode("bad|CLASSIC|IVORY|AUTO"))
+        assertEquals(GameTheme.LIGHT,choice("unknown",GameTheme.LIGHT))
+        assertEquals("backgrounds/wood.svg",TableBackground.WOOD.path(GameTheme.NEON))
+        assertEquals(GameTheme.DARK,AppChrome.SYSTEM.resolve(GameTheme.WOOD,true))
+        assertEquals(GameTheme.WOOD,AppChrome.BOARD.resolve(GameTheme.WOOD,true))
+        assertTrue(RenderQuality.AUTO.flat(true))
+        assertFalse(RenderQuality.AUTO.flat(false))
+        assertFalse(RenderQuality.HIGH.flat(true))
+    }
+    @Test fun rotatedPawnTouchesAndHudCornersMatchBoardGeometry(){
+        val state=E.newGame(4,4)
+        val spots=BoardGeometry.spots(state,listOf(0,1,2,3))
+        for(rotation in -4..7)for(spot in spots){
+            val mapped=BoardGeometry.rotate(spot.centre,rotation)
+            val logical=BoardGeometry.unrotate(mapped,rotation)
+            assertEquals(spot.centre.x,logical.x,.0001f)
+            assertEquals(spot.centre.y,logical.y,.0001f)
+            assertEquals(spot.takeIf{it.movable},BoardGeometry.hit(spots,logical.x,logical.y))
+        }
+        assertEquals(listOf(E.Colour.RED,E.Colour.GREEN,E.Colour.BLUE,E.Colour.YELLOW),BoardGeometry.rotatedCorners(0))
+        assertEquals(listOf(E.Colour.BLUE,E.Colour.RED,E.Colour.YELLOW,E.Colour.GREEN),BoardGeometry.rotatedCorners(1))
+        for(rotation in 0..3)assertEquals(4,BoardGeometry.rotatedCorners(rotation).distinct().size)
+    }
+}

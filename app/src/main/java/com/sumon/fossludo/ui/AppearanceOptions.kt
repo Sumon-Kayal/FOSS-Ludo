@@ -35,3 +35,13 @@ enum class RenderQuality(val labelRes:Int){
 enum class SoundPack(val labelRes:Int){CLASSIC(R.string.sound_classic),WOODEN(R.string.sound_wooden),SILENT(R.string.sound_silent)}
 internal inline fun <reified T:Enum<T>> choice(value:String?,fallback:T):T=
     enumValues<T>().firstOrNull{it.name==value}?:fallback
+
+enum class AppChrome(val labelRes:Int){
+    BOARD(R.string.background_auto),SYSTEM(R.string.system_appearance),LIGHT(R.string.theme_light),DARK(R.string.theme_dark);
+    fun resolve(board:GameTheme,night:Boolean)=when(this){
+        BOARD->board
+        SYSTEM->if(night)GameTheme.DARK else GameTheme.LIGHT
+        LIGHT->GameTheme.LIGHT
+        DARK->GameTheme.DARK
+    }
+}

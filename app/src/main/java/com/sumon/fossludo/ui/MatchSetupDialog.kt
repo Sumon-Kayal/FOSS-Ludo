@@ -71,23 +71,29 @@ internal class MatchSetupDialog(private val context:Context,private val cache:Sv
         val names=List(4){i->AutoCompleteTextView(ctx).apply{hint=getString(R.string.player_prefix)+(i+1);isSingleLine=true
             setAdapter(ArrayAdapter(ctx,android.R.layout.simple_dropdown_item_1line,lifetime.advanced.profiles.values.map{it.name}.sortedBy{AdvancedStats.key(it)}));threshold=1
             filters=arrayOf(android.text.InputFilter.LengthFilter(40))
-            setText(session?.snapshot?.names?.getOrNull(i)?:"")
+            setText(preferences.getString(key+"name"+i,session?.snapshot?.names?.getOrNull(i)?:"").orEmpty())
             fields.addView(this)}}
-        val avatars=List(4){i->AvatarPicker(ctx,cache,i,session?.snapshot?.avatars?.getOrNull(i)?:PlayerAvatar.AUTO).also{fields.addView(it)}}
+        val avatars=List(4){i->AvatarPicker(ctx,cache,i,choice(preferences.getString(key+"avatar"+i,null),session?.snapshot?.avatars?.getOrNull(i)?:PlayerAvatar.AUTO)).also{fields.addView(it)}}
         names.forEachIndexed{i,name->name.setOnItemClickListener{_,_,_,_->
             lifetime.advanced.profiles[AdvancedStats.key(name.text.toString())]?.let{avatars[i].choose(it.avatar)}
         }}
-        val botsBySeat=List(3){i->CheckBox(ctx).apply{text=getString(R.string.player_prefix)+(i+2)+getString(R.string.computer_suffix);isChecked=bots;fields.addView(this)}}
+        val botsBySeat=List(3){i->CheckBox(ctx).apply{text=getString(R.string.player_prefix)+(i+2)+getString(R.string.computer_suffix);isChecked=preferences.getBoolean(key+"bot"+i,bots);fields.addView(this)}}
         val levels=List(3){i->Spinner(ctx).apply{
             adapter=ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,listOf(getString(R.string.easy),getString(R.string.medium),getString(R.string.hard)))
-            setSelection(selected(difficulty));contentDescription=getString(R.string.player_prefix)+(i+2)+" • "+getString(R.string.difficulty)
+            setSelection(last("level"+i,selected(difficulty),0..2));contentDescription=getString(R.string.player_prefix)+(i+2)+" • "+getString(R.string.difficulty)
             fields.addView(this)
         }}
         difficulty.setOnCheckedChangeListener{_,_->levels.forEach{it.setSelection(selected(difficulty))}}
         val seatsPreview=com.sumon.fossludo.ludo.LudoBoardView(ctx).apply{isEnabled=false;animateHints=false;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO}
         fields.addView(seatsPreview,0,LinearLayout.LayoutParams(-1,dp(190)))
         val summary=TextView(ctx).apply{textSize=16f};fields.addView(summary)
-        fun updateSummary(){summary.text=context.getString(R.string.rules_summary, (pieces.findViewById<RadioButton>(pieces.checkedRadioButtonId)).text,(rules.findViewById<RadioButton>(rules.checkedRadioButtonId)).text,(timer.findViewById<RadioButton>(timer.checkedRadioButtonId)).text)}
+        val ruleSlots=Spinner(ctx).apply{adapter=ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,(1..3).map{context.getString(R.string.preset_slot,it)});minimumHeight=dp(48);contentDescription=getString(R.string.advanced_rules)};advanced.addView(ruleSlots)
+        fun updateSummary(){val enabled=listOf(block,capture,home,unusable,auto).filter{it.isChecked}.joinToString(" • "){it.text};summary.text=context.getString(R.string.rules_summary, (pieces.findViewById<RadioButton>(pieces.checkedRadioButtonId)).text,(rules.findViewById<RadioButton>(rules.checkedRadioButtonId)).text,(timer.findViewById<RadioButton>(timer.checkedRadioButtonId)).text)+(if(enabled.isBlank())"" else "\n"+enabled)}
+        fun ruleKey()="rulePreset"+ruleSlots.selectedItemPosition.coerceAtLeast(0)
+        val toggles=listOf(block,capture,home,unusable,auto)
+        advanced.addView(Button(ctx).apply{setText(R.string.save_rule_preset);isAllCaps=false;minHeight=dp(48);setOnClickListener{preferences.edit().putString(ruleKey(),selected(rules).toString()+"|"+toggles.joinToString(""){if(it.isChecked)"1" else "0"}).apply()}})
+        advanced.addView(Button(ctx).apply{setText(R.string.load_rule_preset);isAllCaps=false;minHeight=dp(48);setOnClickListener{val raw=preferences.getString(ruleKey(),null)?.split("|");val variant=raw?.getOrNull(0)?.toIntOrNull();val flags=raw?.getOrNull(1);if(variant!=null&&variant in 0..2&&flags!=null&&flags.length==5&&flags.all{it in "01"}){rules.check(rules.getChildAt(variant).id);toggles.forEachIndexed{i,box->box.isChecked=flags[i]==\'1\'};updateSummary()}}})
+        toggles.forEach{it.setOnCheckedChangeListener{_,_->updateSummary()}}
         fun seatsChanged(){
             val n=selected(people)+2
             names.forEachIndexed{i,e->e.visibility=if(i<n)View.VISIBLE else View.GONE}
@@ -123,6 +129,7 @@ internal class MatchSetupDialog(private val context:Context,private val cache:Sv
                     E.Colour.entries[selected(colour)],E.HouseRules(block.isChecked,capture.isChecked,home.isChecked,unusable.isChecked),E.Mode.entries[selected(mode)],secondColour=selectedSecond(n)),versusBots=ai.isNotEmpty(),level=E.Level.entries[selected(difficulty)],
                     names=chosenNames,botSeats=ai,seatLevels=List(n){i->if(i==0)E.Level.entries[selected(difficulty)] else E.Level.entries[levels[i-1].selectedItemPosition]},autoMove=auto.isChecked,timerSeconds=listOf(0,15,30,60)[selected(timer)],avatars=avatars.take(n).map{it.selectedAvatar}))
                 preferences.edit().putInt(key+"people",selected(people)).putInt(key+"mode",selected(mode)).putInt(key+"timer",selected(timer)).putInt(key+"pieces",selected(pieces)).putInt(key+"difficulty",selected(difficulty)).putInt(key+"rules",selected(rules)).putInt(key+"colour",selected(colour)).putInt(key+"second",selected(second)).putBoolean(key+"block",block.isChecked).putBoolean(key+"capture",capture.isChecked).putBoolean(key+"home",home.isChecked).putBoolean(key+"unusable",unusable.isChecked).putBoolean(key+"auto",auto.isChecked).apply()
+                preferences.edit().apply{for(i in 0 until n){putString(key+"name"+i,chosenNames[i]);putString(key+"avatar"+i,avatars[i].selectedAvatar.name);if(i>0){putBoolean(key+"bot"+(i-1),botsBySeat[i-1].isChecked);putInt(key+"level"+(i-1),levels[i-1].selectedItemPosition)}}}.apply()
                 dialog.dismiss()
                 onStart(candidate)
             }

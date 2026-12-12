@@ -273,4 +273,10 @@
     <string name="theme_vintage">विंटेज पेपर</string>
     <string name="theme_casino">कैसीनो फेल्ट</string>
     <string name="theme_contrast">उच्च कंट्रास्ट</string>
+    <string name="no_saved_matches">अभी कोई सहेजा मैच नहीं है।</string>
+    <string name="system_appearance">सिस्टम के अनुसार</string>
+    <string name="app_chrome">ऐप का लाइट/डार्क मोड</string>
+    <string name="preset_slot">प्रीसेट %1$d</string>
+    <string name="save_rule_preset">नियम प्रीसेट सहेजें</string>
+    <string name="load_rule_preset">नियम प्रीसेट लोड करें</string>
 </resources>

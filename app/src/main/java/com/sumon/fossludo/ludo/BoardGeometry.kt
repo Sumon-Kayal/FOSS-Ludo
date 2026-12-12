@@ -29,6 +29,18 @@ object BoardGeometry {
         val cell=checkNotNull(E.cell(c,p))
         return Point(cell.x+.5f,cell.y+.5f)
     }
+    /** Clockwise rotation in the same 15-cell coordinate system used by the canvas. */
+    fun rotate(point:Point,quarterTurns:Int):Point{
+        var p=point
+        repeat(quarterTurns.mod(4)){p=Point(15f-p.y,p.x)}
+        return p
+    }
+    fun unrotate(point:Point,quarterTurns:Int)=rotate(point,-quarterTurns)
+    fun rotatedCorners(quarterTurns:Int):List<E.Colour>{
+        val base=listOf(E.Colour.RED,E.Colour.GREEN,E.Colour.BLUE,E.Colour.YELLOW)
+        val corners=listOf(Point(3f,3f),Point(12f,3f),Point(3f,12f),Point(12f,12f))
+        return corners.map{screen->base[corners.indexOf(unrotate(screen,quarterTurns))]}
+    }
     /** Nearest visible token wins hit testing, even when it is not movable.
      * Ambiguous exact ties and blank space are rejected.
      */

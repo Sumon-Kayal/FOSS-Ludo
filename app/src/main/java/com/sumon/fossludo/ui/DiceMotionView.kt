@@ -42,6 +42,8 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
     private var downAt=0L
     var material:DiceMaterial?=null
         set(value){field=value;invalidate()}
+    var enhancedLighting=false
+        set(value){field=value;invalidate()}
     var flat=false
         set(value){field=value;invalidate()}
     var trayColour=Color.TRANSPARENT
@@ -151,6 +153,7 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
             val shade=(.68f+.32f*depth).coerceIn(.55f,1f)
             paint.color=Color.rgb((Color.red(skin.face)*shade).toInt(),(Color.green(skin.face)*shade).toInt(),(Color.blue(skin.face)*shade).toInt())
             paint.style=Paint.Style.FILL;c.drawPath(path,paint)
+            if(enhancedLighting){paint.color=Color.argb((25*depth.coerceIn(0f,1f)).toInt(),255,255,255);c.drawPath(path,paint)}
             paint.style=Paint.Style.STROKE;paint.strokeWidth=max(1f,size*.055f);paint.color=0xFF172338.toInt();c.drawPath(path,paint)
             paint.style=Paint.Style.FILL;paint.color=skin.pip
             val dots=pips[f.number]

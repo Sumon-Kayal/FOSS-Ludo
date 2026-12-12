@@ -273,4 +273,10 @@
     <string name="theme_vintage">পুরোনো কাগজ</string>
     <string name="theme_casino">ক্যাসিনো ফেল্ট</string>
     <string name="theme_contrast">উচ্চ কনট্রাস্ট</string>
+    <string name="no_saved_matches">এখনও কোনো সংরক্ষিত ম্যাচ নেই।</string>
+    <string name="system_appearance">সিস্টেম অনুযায়ী</string>
+    <string name="app_chrome">অ্যাপের আলো/অন্ধকার মোড</string>
+    <string name="preset_slot">প্রিসেট %1$d</string>
+    <string name="save_rule_preset">নিয়মের প্রিসেট সংরক্ষণ</string>
+    <string name="load_rule_preset">নিয়মের প্রিসেট খুলুন</string>
 </resources>

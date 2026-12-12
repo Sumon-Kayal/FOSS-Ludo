@@ -47,7 +47,7 @@ internal class AppearanceStudio(private val context:Context,private val cache:Sv
         val pawns=select(R.string.pawn_style,PawnStyle.entries.map{it.labelRes},initial.pawn.ordinal)
         val dice=select(R.string.dice_material,DiceMaterial.entries.map{it.labelRes},initial.dice.ordinal)
         val backgrounds=select(R.string.table_background,TableBackground.entries.map{it.labelRes},initial.background.ordinal)
-        fun current()=AppearanceSelection(GameTheme.entries[themes.selectedItemPosition],PawnStyle.entries[pawns.selectedItemPosition],DiceMaterial.entries[dice.selectedItemPosition],TableBackground.entries[backgrounds.selectedItemPosition])
+        fun current()=AppearanceSelection(GameTheme.entries.getOrNull(themes.selectedItemPosition)?:initial.theme,PawnStyle.entries.getOrNull(pawns.selectedItemPosition)?:initial.pawn,DiceMaterial.entries.getOrNull(dice.selectedItemPosition)?:initial.dice,TableBackground.entries.getOrNull(backgrounds.selectedItemPosition)?:initial.background)
         var shown:AppearanceSelection?=null
         fun refresh(){
             val value=current();if(value==shown)return;shown=value
@@ -68,10 +68,17 @@ internal class AppearanceStudio(private val context:Context,private val cache:Sv
         fun action(id:Int,run:()->Unit)=Button(ctx).apply{setText(id);isAllCaps=false;minimumHeight=dp(48);setOnClickListener{run()}}
         content.addView(action(R.string.cosmetic_random){choose(AppearanceSelection(GameTheme.entries.random(),PawnStyle.entries.random(),DiceMaterial.entries.random(),TableBackground.entries.random()))})
         content.addView(action(R.string.cosmetic_default){choose(AppearanceSelection())})
-        val load=action(R.string.cosmetic_load_preset){AppearanceSelection.decode(prefs.getString("appearancePreset",null))?.let{choose(it)}}
-        load.isEnabled=AppearanceSelection.decode(prefs.getString("appearancePreset",null))!=null
-        content.addView(action(R.string.cosmetic_save_preset){prefs.edit().putString("appearancePreset",current().encode()).apply();load.isEnabled=true})
-        content.addView(load)
+        val slots=Spinner(ctx).apply{adapter=ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,(1..3).map{context.getString(R.string.preset_slot,it)});minimumHeight=dp(48);contentDescription=context.getString(R.string.cosmetic_save_preset)}
+        content.addView(slots)
+        fun presetKey()=if(slots.selectedItemPosition<=0)"appearancePreset" else "appearancePreset"+(slots.selectedItemPosition+1)
+        val load=action(R.string.cosmetic_load_preset){AppearanceSelection.decode(prefs.getString(presetKey(),null))?.let{choose(it)}}
+        fun refreshLoad(){load.isEnabled=AppearanceSelection.decode(prefs.getString(presetKey(),null))!=null}
+        slots.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{
+            override fun onNothingSelected(parent:AdapterView<*>?){}
+            override fun onItemSelected(parent:AdapterView<*>?,view:View?,position:Int,id:Long){refreshLoad()}
+        }
+        content.addView(action(R.string.cosmetic_save_preset){prefs.edit().putString(presetKey(),current().encode()).apply();refreshLoad()})
+        content.addView(load);refreshLoad()
         refresh()
         val d=present(b.setTitle(R.string.appearance).setView(ScrollView(ctx).apply{addView(content)})
             .setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.save){_,_->onApply(current())})

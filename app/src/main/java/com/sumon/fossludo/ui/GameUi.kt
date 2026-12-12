@@ -28,7 +28,7 @@ enum class GameTheme(val labelRes:Int,val background:Int,val surface:Int,val tex
     VINTAGE(R.string.theme_vintage,0xFFD8C4A1.toInt(),0xFFFFF2D8.toInt(),0xFF3C3022.toInt(),0xFF69573F.toInt(),0xFF795332.toInt()),
     CASINO(R.string.theme_casino,0xFF174C3B.toInt(),0xFFDDEFE3.toInt(),0xFF17382A.toInt(),0xFF405B4D.toInt(),0xFF236649.toInt()),
     CONTRAST(R.string.theme_contrast,0xFF080808.toInt(),0xFF222222.toInt(),0xFFFFFFFF.toInt(),0xFFE0E0E0.toInt(),0xFF2859A7.toInt());
-    val darkUi get()=Color.luminance(surface)<.35f
+    val darkUi get()=relativeLuminance(surface)<.35
 }
 class SvgAssetCache(private val context:Context) {
     private val pictures=mutableMapOf<String,Picture?>()
@@ -76,3 +76,12 @@ fun rounded(fill:Int,radius:Float,stroke:Int?=null):GradientDrawable=GradientDra
 }
 fun buttonBackground(fill:Int,radius:Float):Drawable=RippleDrawable(
     ColorStateList.valueOf(0x33FFFFFF),rounded(fill,radius),rounded(Color.WHITE,radius))
+
+/** Pure sRGB relative luminance; works in host regression tests as well as Android. */
+internal fun relativeLuminance(color:Int):Double{
+    fun channel(shift:Int):Double{
+        val value=((color ushr shift) and 255)/255.0
+        return if(value<=.04045)value/12.92 else Math.pow((value+.055)/1.055,2.4)
+    }
+    return .2126*channel(16)+.7152*channel(8)+.0722*channel(0)
+}

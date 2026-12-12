@@ -273,4 +273,10 @@
     <string name="theme_vintage">Vintage Paper</string>
     <string name="theme_casino">Casino Felt</string>
     <string name="theme_contrast">High Contrast</string>
+    <string name="no_saved_matches">No saved matches yet.</string>
+    <string name="system_appearance">Follow system</string>
+    <string name="app_chrome">App light/dark mode</string>
+    <string name="preset_slot">Preset %1$d</string>
+    <string name="save_rule_preset">Save rule preset</string>
+    <string name="load_rule_preset">Load rule preset</string>
 </resources>

@@ -27,6 +27,10 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT,background:T
     var quarterTurns=0
         set(value){field=value.mod(4);touch=null;invalidate()}
     var effects=true
+    var precisionMagnifier=false
+    private var magnifyAt:BoardGeometry.Point?=null
+    private val magnifyRect=RectF()
+    private var capturePoint:BoardGeometry.Point?=null
     var dimUnused=true
     private val pawnPaint=Paint(Paint.ANTI_ALIAS_FLAG)
     private val pawnPath=android.graphics.Path()
@@ -71,14 +75,14 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT,background:T
     private var transient:List<BoardGeometry.Spot>?=null
     private var moveTrail:List<BoardGeometry.Point> = emptyList()
     private var trailUntil=0L
-    fun cancelMotion(){touch=null;val a=animator;animator=null;a?.cancel();transient=null;moveTrail=emptyList();invalidate()}
+    fun cancelMotion(){touch=null;magnifyAt=null;capturePoint=null;val a=animator;animator=null;a?.cancel();transient=null;moveTrail=emptyList();invalidate()}
     fun animateMove(before:E.State,token:Int,move:E.Move,done:()->Unit){
         cancelMotion()
         update(before,emptyList())
         val seat=before.turn
         val from=BoardGeometry.spots(before,emptyList()).first{it.seat==seat&&it.token==token}
         val path=listOf(from.centre)+move.steps.map{BoardGeometry.point(before.colours[seat],token,it,before.tokenCount)}
-        if(effects){moveTrail=path;trailUntil=Long.MAX_VALUE}
+        if(effects){moveTrail=path;trailUntil=Long.MAX_VALUE;capturePoint=path.lastOrNull().takeIf{move.captured.isNotEmpty()}}
         val initial=BoardGeometry.spots(before,emptyList())
         val target=BoardGeometry.spots(move.state,emptyList())
         val duration=move.steps.size*125L
@@ -158,7 +162,7 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT,background:T
         return super.performAccessibilityAction(action,arguments)
     }
     fun update(s:E.State?,legal:List<Int>,face:Int=0){
-        touch=null
+        touch=null;magnifyAt=null
         if(state==s&&lastLegal==legal&&pendingFace==face&&lastPreview==showPreview){invalidate();return}
         if(state!=s)blockadeCells=s?.let{st->st.colours.indices.flatMap{E.blockades(st,it)}}?:emptyList()
         val actionsChanged=lastLegal!=legal||(legal.isNotEmpty()&&(state!=s||pendingFace!=face))
@@ -180,6 +184,21 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT,background:T
         val x=(width-size)/2;val y=(height-size)/2
         area.set(x,y,x+size,y+size)
         drawRect.set(0f,0f,width.toFloat(),height.toFloat());canvas.drawPicture(texture,drawRect)
+        drawBoard(canvas,size,x,y)
+        magnifyAt?.takeIf{precisionMagnifier}?.let{p->
+            val lens=minOf(size*.42f,resources.displayMetrics.density*160f)
+            if(lens>0f){
+                val left=if(p.x<area.centerX())area.right-lens else area.left
+                val top=if(p.y<area.centerY())area.bottom-lens else area.top
+                magnifyRect.set(left,top,left+lens,top+lens)
+                canvas.save();canvas.clipRect(magnifyRect);canvas.drawColor(Color.WHITE)
+                canvas.translate(magnifyRect.centerX(),magnifyRect.centerY());canvas.scale(2f,2f);canvas.translate(-p.x,-p.y)
+                drawBoard(canvas,size,x,y);canvas.restore()
+                paint.style=Paint.Style.STROKE;paint.strokeWidth=resources.displayMetrics.density*3;paint.color=Color.BLACK;canvas.drawRect(magnifyRect,paint);paint.style=Paint.Style.FILL
+            }
+        }
+    }
+    private fun drawBoard(canvas:Canvas,size:Float,x:Float,y:Float){
         val s=state
         canvas.save()
         canvas.rotate(quarterTurns*90f,area.centerX(),area.centerY())
@@ -195,8 +214,9 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT,background:T
             }
         }
         if(effects&&android.os.SystemClock.uptimeMillis()<trailUntil){
-            paint.color=0xAAFFFFFF.toInt();paint.style=Paint.Style.STROKE;paint.strokeWidth=unit*.11f
-            for(i in 1 until moveTrail.size){val a=moveTrail[i-1];val b=moveTrail[i];canvas.drawLine(x+a.x*unit,y+a.y*unit,x+b.x*unit,y+b.y*unit,paint)}
+            paint.style=Paint.Style.STROKE
+            for(i in 1 until moveTrail.size){val a=moveTrail[i-1];val b=moveTrail[i];paint.strokeWidth=unit*.16f;paint.color=0xB0000000.toInt();canvas.drawLine(x+a.x*unit,y+a.y*unit,x+b.x*unit,y+b.y*unit,paint);paint.strokeWidth=unit*.08f;paint.color=Color.WHITE;canvas.drawLine(x+a.x*unit,y+a.y*unit,x+b.x*unit,y+b.y*unit,paint)}
+            capturePoint?.let{p->if(animator==null){paint.strokeWidth=unit*.09f;paint.color=0xFFDC393E.toInt();canvas.drawCircle(x+p.x*unit,y+p.y*unit,unit*.60f,paint)}}
             paint.style=Paint.Style.FILL
         }
         // Blockades use the same coordinate map as move validation.
@@ -244,7 +264,7 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT,background:T
                 paint.typeface=android.graphics.Typeface.DEFAULT_BOLD
                 paint.setShadowLayer(1.5f,0f,0f,Color.BLACK)
                 val marker=symbolLabels[s.colours[t.seat].ordinal][t.token]
-                canvas.drawText(marker,px,py-(paint.ascent()+paint.descent())/2,paint)
+                canvas.save();canvas.rotate(-quarterTurns*90f,px,py);canvas.drawText(marker,px,py-(paint.ascent()+paint.descent())/2,paint);canvas.restore()
                 paint.clearShadowLayer()
             }
         }
@@ -265,7 +285,7 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT,background:T
             paint.style=Paint.Style.FILL;paint.color=0xFF172338.toInt()
             canvas.drawRoundRect(px-unit*.29f,py-unit*.19f,px+unit*.29f,py+unit*.19f,unit*.10f,unit*.10f,paint)
             paint.color=Color.WHITE;paint.textSize=unit*.28f;paint.textAlign=Paint.Align.CENTER;paint.typeface=android.graphics.Typeface.DEFAULT_BOLD
-            canvas.drawText("×$count",px,py-(paint.ascent()+paint.descent())/2,paint)
+            canvas.save();canvas.rotate(-quarterTurns*90f,px,py);canvas.drawText("×$count",px,py-(paint.ascent()+paint.descent())/2,paint);canvas.restore()
         }
         canvas.restore()
         if(pulse&&isShown)postInvalidateOnAnimation()
@@ -289,21 +309,20 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT,background:T
     override fun onWindowFocusChanged(hasWindowFocus:Boolean){super.onWindowFocusChanged(hasWindowFocus);invalidate()}
     private fun hit(x:Float,y:Float):BoardGeometry.Spot?{
         if(animator!=null||area.width()<=0||!area.contains(x,y))return null
-        var px=(x-area.left)/area.width()*15;var py=(y-area.top)/area.height()*15
-        repeat(quarterTurns){val previous=px;px=py;py=15-previous}
-        return BoardGeometry.hit(spots,px,py)
+        val point=BoardGeometry.unrotate(BoardGeometry.Point((x-area.left)/area.width()*15,(y-area.top)/area.height()*15),quarterTurns)
+        return BoardGeometry.hit(spots,point.x,point.y)
     }
     override fun onTouchEvent(event:MotionEvent):Boolean{
         when(event.actionMasked){
-            MotionEvent.ACTION_DOWN->{touch=hit(event.x,event.y);touchX=event.x;touchY=event.y;return true}
-            MotionEvent.ACTION_POINTER_DOWN,MotionEvent.ACTION_CANCEL->{touch=null;return true}
+            MotionEvent.ACTION_DOWN->{touch=hit(event.x,event.y);touchX=event.x;touchY=event.y;if(precisionMagnifier&&lastLegal.isNotEmpty()&&area.contains(event.x,event.y)){magnifyAt=BoardGeometry.Point(event.x,event.y);invalidate()};return true}
+            MotionEvent.ACTION_POINTER_DOWN,MotionEvent.ACTION_CANCEL->{touch=null;magnifyAt=null;invalidate();return true}
             MotionEvent.ACTION_MOVE->{
                 val slop=android.view.ViewConfiguration.get(context).scaledTouchSlop
-                if(hypot(event.x-touchX,event.y-touchY)>slop)touch=null
+                if(hypot(event.x-touchX,event.y-touchY)>slop){touch=null;magnifyAt=null;invalidate()}
                 return true
             }
             MotionEvent.ACTION_UP->{
-                val initial=touch;touch=null
+                val initial=touch;touch=null;magnifyAt=null;invalidate()
                 val selected=hit(event.x,event.y)
                 if(initial!=null&&initial==selected){performClick();onToken?.invoke(initial.token)}
                 return true
