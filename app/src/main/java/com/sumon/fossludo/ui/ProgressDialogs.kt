@@ -50,13 +50,13 @@ internal class ProgressDialogs(private val context:Context,private val cache:Svg
         val maxFace=lifetime.faces.maxOrNull()?.coerceAtLeast(1L)?:1L
         for((i,count) in lifetime.faces.withIndex()){
             val row=LinearLayout(ctx).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;minimumHeight=dp(40)}
-            row.addView(TextView(ctx).apply{text=(i+1).toString();setTextColor(theme().text);textSize=16f},LinearLayout.LayoutParams(dp(32),-2))
+            row.addView(TextView(ctx).apply{this.text=(i+1).toString();setTextColor(theme().text);textSize=16f},LinearLayout.LayoutParams(dp(32),-2))
             row.addView(ProgressBar(ctx,null,android.R.attr.progressBarStyleHorizontal).apply{
                 max=1000;progress=(count.toDouble()/maxFace*1000).toInt()
                 progressTintList=android.content.res.ColorStateList.valueOf(theme().accent)
                 importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },LinearLayout.LayoutParams(0,dp(12),1f))
-            row.addView(TextView(ctx).apply{text=count.toString();setTextColor(theme().text);setPadding(dp(8),0,0,0)},LinearLayout.LayoutParams(-2,-2))
+            row.addView(TextView(ctx).apply{this.text=count.toString();setTextColor(theme().text);setPadding(dp(8),0,0,0)},LinearLayout.LayoutParams(-2,-2))
             row.contentDescription="${i+1}: $count";row.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES
             content.addView(row)
         }
