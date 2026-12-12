@@ -144,6 +144,7 @@ third-party/          # Attribution and source assets
 | [Native port](docs/chogan-ludo-port.md) | Chogan-derived implementation and attribution |
 | [Dice engine](docs/realistic-dice-engine.md) | Outcome-constrained 3D dice design |
 | [Stability](docs/stability-pass.md) | Atomic persistence and lifecycle handling |
+| [UI overhaul](docs/ui-overhaul.md) | Appearance studio, home, lobby and adaptive match presentation |
 | [Technical optimization](docs/technical-optimization.md) | Rendering and performance engineering |
 | [Regression bot](docs/regression-bot.md) | Automated verification |
 | [Test releases](docs/test-release.md) | Debug signing, release workflow and migration precautions |

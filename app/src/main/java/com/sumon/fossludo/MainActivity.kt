@@ -14,6 +14,7 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.*
 import com.sumon.fossludo.ludo.LudoBoardView
+import com.sumon.fossludo.ludo.BoardGeometry
 import com.sumon.fossludo.ludo.LudoEngine as E
 import com.sumon.fossludo.ludo.LudoSession
 import com.sumon.fossludo.ludo.LudoSave
@@ -92,6 +93,27 @@ class MainActivity:Activity(){
     private var displayFace=0
     private var message=""
     private var theme=GameTheme.LIGHT
+    private var pawnStyle=PawnStyle.CLASSIC
+    private var diceMaterial:DiceMaterial?=null
+    private var tableBackground=TableBackground.AUTO
+    private var quality=RenderQuality.AUTO
+    private var chrome=AppChrome.BOARD
+    private val uiTheme get()=chrome.resolve(theme,resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK==Configuration.UI_MODE_NIGHT_YES)
+    private val earnedThisMatch=linkedSetOf<String>()
+    private var immersive=false
+    private var precision=false
+    private var movementEffects=true
+    private var boardRotation=0
+    private var soundPack=SoundPack.CLASSIC
+    private var soundVolume=.7f
+    private var eventMatchId:String?=null
+    private val matchEvents=ArrayDeque<String>()
+    private var homePage=false
+    private fun flatDice()=quality.flat((getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice)
+    private fun recordEvent(text:String){
+        if(matchEvents.size>=60)matchEvents.removeFirst()
+        matchEvents.addLast(text)
+    }
     private var sound=true
     private var haptics=true
     private var reduced=false
@@ -152,6 +174,17 @@ class MainActivity:Activity(){
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         theme=runCatching{GameTheme.valueOf(prefs.getString("theme","LIGHT").orEmpty())}.getOrDefault(GameTheme.LIGHT)
+        pawnStyle=choice(prefs.getString("pawnStyle",null),PawnStyle.CLASSIC)
+        diceMaterial=DiceMaterial.entries.firstOrNull{it.name==prefs.getString("diceMaterial",null)}
+        tableBackground=choice(prefs.getString("tableBackground",null),TableBackground.AUTO)
+        quality=choice(prefs.getString("renderQuality",null),RenderQuality.AUTO)
+        chrome=choice(prefs.getString("appChrome",null),AppChrome.BOARD)
+        eventMatchId=savedInstanceState?.getString("eventMatchId")
+        savedInstanceState?.getStringArrayList("matchEvents")?.takeLast(60)?.forEach{matchEvents.addLast(it)}
+        savedInstanceState?.getStringArrayList("earnedThisMatch")?.take(7)?.let{earnedThisMatch.addAll(it)}
+        immersive=prefs.getBoolean("immersive",false);precision=prefs.getBoolean("precision",false)
+        movementEffects=prefs.getBoolean("movementEffects",true);boardRotation=prefs.getInt("boardRotation",0).mod(4)
+        soundPack=choice(prefs.getString("soundPack",null),SoundPack.CLASSIC);soundVolume=prefs.getFloat("soundVolume",.7f).coerceIn(0f,1f)
         picker=DocumentPickerState(savedInstanceState?.getInt("pickerRequest")?:0,savedInstanceState?.getString("pickerUri"))
         sound=prefs.getBoolean("sound",true);haptics=prefs.getBoolean("haptics",true);reduced=prefs.getBoolean("reduced",false);shake=prefs.getBoolean("shake",false)
         tilt=prefs.getBoolean("tilt",false);symbols=prefs.getBoolean("symbols",false);preview=prefs.getBoolean("preview",true);animationScale=prefs.getFloat("animationScale",1f).coerceIn(.65f,1.5f)
@@ -166,7 +199,7 @@ class MainActivity:Activity(){
             if(!picker.busy&&(retained?.playing==true||savedInstanceState?.getBoolean("playing")==true)&&session!=null)showGame() else showHome()
             if(savedInstanceState==null&&retained==null&&!picker.busy&&!playing&&!ioFailed&&!loadFailed&&!reduced&&
                 StartupIntro.animationsEnabled(this)){
-                intro=StartupIntro(this,root,cache,theme,animationScale).also{it.show()}
+                intro=StartupIntro(this,root,cache,uiTheme,animationScale).also{it.show()}
             }
         }
         if(retained!=null){
@@ -212,7 +245,7 @@ class MainActivity:Activity(){
             if(!destroying&&!isDestroyed&&!isFinishing)done()
         }
     }
-    override fun onSaveInstanceState(outState:Bundle){outState.putBoolean("playing",playing);outState.putBoolean("backupInterrupted",backupBusy);outState.putInt("pickerRequest",picker.request);outState.putString("pickerUri",picker.uri);outState.putString("timerKey",turnClock.key);outState.putLong("timerRemaining",turnClock.remaining());super.onSaveInstanceState(outState)}
+    override fun onSaveInstanceState(outState:Bundle){outState.putBoolean("playing",playing);outState.putBoolean("backupInterrupted",backupBusy);outState.putString("eventMatchId",eventMatchId);outState.putStringArrayList("matchEvents",ArrayList(matchEvents));outState.putStringArrayList("earnedThisMatch",ArrayList(earnedThisMatch));outState.putInt("pickerRequest",picker.request);outState.putString("pickerUri",picker.uri);outState.putString("timerKey",turnClock.key);outState.putLong("timerRemaining",turnClock.remaining());super.onSaveInstanceState(outState)}
     override fun onResume(){super.onResume();resumed=true;registerShake();render();schedule()}
     override fun onPause(){intro?.dismiss();intro=null;resumed=false;sensors.unregisterListener(shakeListener);stopPresentation();audio.pause();super.onPause()}
     override fun onDestroy(){destroying=true;backupScope.cancel();intro?.dismiss();intro=null;handler.removeCallbacksAndMessages(null);dialog?.setOnDismissListener(null);dialog?.dismiss();audio.release();super.onDestroy()}
@@ -223,28 +256,29 @@ class MainActivity:Activity(){
         if(::die.isInitialized)die.stop()
     }
     private fun feedback(key:String,vibrate:Boolean=false){
-        if(sound)audio.play(key)
+        if(sound&&soundPack!=SoundPack.SILENT)audio.play(key,soundVolume,soundPack==SoundPack.WOODEN)
         if(vibrate&&haptics&&::root.isInitialized)root.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
     }
     private fun label(value:String,size:Float=16f,muted:Boolean=false)=TextView(this).apply{
-        text=value;textSize=size;setTextColor(if(muted)theme.muted else theme.text)
+        text=value;textSize=size;setTextColor(if(muted)uiTheme.muted else uiTheme.text)
     }
     private fun column()=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
     private fun row()=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
     private fun button(value:String,primary:Boolean=false,art:String?=null,action:()->Unit)=Button(this).apply{
         text=value;isAllCaps=false;minHeight=dp(48);minimumHeight=dp(48);textSize=15f
-        setTextColor(if(primary)Color.WHITE else theme.text)
-        background=buttonBackground(if(primary)theme.accent else theme.surface,dp(14).toFloat())
-        setPadding(dp(12),dp(4),dp(12),dp(4));art?.let{setCompoundDrawablesRelative(cache.icon("ui/icons/"+it+".svg",dp(22),if(primary)Color.WHITE else theme.text),null,null,null);compoundDrawablePadding=dp(8)};setOnClickListener{action()}
+        setTextColor(if(primary)Color.WHITE else uiTheme.text)
+        background=buttonBackground(if(primary)uiTheme.accent else uiTheme.surface,dp(14).toFloat())
+        setPadding(dp(12),dp(4),dp(12),dp(4));art?.let{setCompoundDrawablesRelative(cache.icon("ui/icons/"+it+".svg",dp(22),if(primary)Color.WHITE else uiTheme.text),null,null,null);compoundDrawablePadding=dp(8)};setOnClickListener{action()}
     }
     private fun add(parent:LinearLayout,v:View,h:Int=-2){parent.addView(v,LinearLayout.LayoutParams(-1,h).apply{bottomMargin=dp(6)})}
     private fun icon(path:String,w:Int,h:Int)=SvgView(this,cache).apply{asset=path;layoutParams=LinearLayout.LayoutParams(dp(w),dp(h))}
     private fun screen(scroll:Boolean):LinearLayout{
         intro?.dismiss();intro=null
-        root=column().apply{setBackgroundColor(theme.background)}
+        homePage=false
+        root=column().apply{setBackgroundColor(uiTheme.background)}
         val content=column().apply{setPadding(dp(12),dp(8),dp(12),dp(8))}
-        if(scroll)root.addView(ScrollView(this).apply{isFillViewport=true;addView(content)},LinearLayout.LayoutParams(-1,-1))
-        else root.addView(content,LinearLayout.LayoutParams(-1,-1))
+        if(scroll)root.addView(ScrollView(this).apply{isFillViewport=true;addView(content)},LinearLayout.LayoutParams(-1,0,1f))
+        else root.addView(content,LinearLayout.LayoutParams(-1,0,1f))
         // Native WindowInsets are available on all supported API levels.
         if(Build.VERSION.SDK_INT>=30)window.setDecorFitsSystemWindows(false)
         else window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
@@ -260,15 +294,30 @@ class MainActivity:Activity(){
         }
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility=window.decorView.systemUiVisibility and (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
-        if(theme!=GameTheme.DARK){
+        if(Color.luminance(uiTheme.background)>.45f){
             @Suppress("DEPRECATION")
             window.decorView.systemUiVisibility=window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
             if(Build.VERSION.SDK_INT>=26)window.decorView.systemUiVisibility=window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         }
         window.statusBarColor=Color.TRANSPARENT;window.navigationBarColor=if(Build.VERSION.SDK_INT<26)0xFF172338.toInt() else Color.TRANSPARENT
-        setContentView(root);root.requestApplyInsets()
+        setContentView(root);applyImmersive();root.requestApplyInsets()
         return content
     }
+    @Suppress("DEPRECATION")
+    private fun applyImmersive(){
+        val full=playing&&immersive
+        if(Build.VERSION.SDK_INT>=30){
+            window.insetsController?.let{controller->
+                controller.systemBarsBehavior=android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                if(full)controller.hide(android.view.WindowInsets.Type.systemBars()) else controller.show(android.view.WindowInsets.Type.systemBars())
+            }
+        }else{
+            val flags=View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            val old=window.decorView.systemUiVisibility
+            window.decorView.systemUiVisibility=if(full)old or flags else old and flags.inv()
+        }
+    }
+    override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus)applyImmersive()}
     private fun header(parent:LinearLayout,title:String,back:()->Unit,action:String?=null,onAction:()->Unit={}){
         val bar=row()
         bar.addView(button(getString(R.string.back),art="back",action=back),LinearLayout.LayoutParams(-2,dp(48)))
@@ -278,8 +327,8 @@ class MainActivity:Activity(){
     }
     private fun showHome(){
         stopPresentation();playing=false;registerShake()
-        val c=screen(true);c.gravity=Gravity.CENTER_HORIZONTAL
-        c.addView(icon("branding/app_icon.svg",92,92))
+        val c=screen(true);homePage=true;c.gravity=Gravity.CENTER_HORIZONTAL
+        c.addView(icon("branding/app_icon.svg",76,76))
         add(c,label(getString(R.string.app_name),32f).apply{gravity=Gravity.CENTER;setTypeface(null,android.graphics.Typeface.BOLD)})
         add(c,label(getString(R.string.tagline),14f,true).apply{gravity=Gravity.CENTER})
         if(backupBusy||picker.busy||saving||loading){
@@ -298,22 +347,58 @@ class MainActivity:Activity(){
         session?.let{s->add(c,modeCard(if(s.state.winner>=0)getString(R.string.last_match) else getString(R.string.continue_game),
             getString(R.string.players)+": "+s.state.colours.size+" • "+getString(if(s.state.tokenCount==2)R.string.quick else R.string.full),
             "ui/illustrations/saved_match.svg"){showGame()})}
-        if(transaction.committed?.saved?.isNotEmpty()==true)add(c,button(getString(R.string.saved_games),art="menu"){showSavedGames()})
-        add(c,modeCard(getString(R.string.local_multi),getString(R.string.pass_play),"ui/illustrations/pass_and_play.svg"){confirmNew(false)})
-        add(c,modeCard(getString(R.string.play_ai),getString(R.string.difficulty_summary),"ui/illustrations/computer_match.svg"){confirmNew(true)})
-        add(c,button(getString(R.string.statistics),art="clock"){showStatistics()})
-        add(c,button(getString(R.string.achievements),art="trophy"){showAchievements()})
-        add(c,button(getString(R.string.settings),art="settings"){showSettings()})
+        val wide=resources.configuration.screenWidthDp>=340&&resources.configuration.fontScale<=1.2f
+        fun pair(first:View,second:View){
+            if(!wide){add(c,first);add(c,second);return}
+            val r=row();r.addView(first,LinearLayout.LayoutParams(0,-2,1f))
+            r.addView(second,LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=dp(8)});add(c,r)
+        }
+        pair(modeCard(getString(R.string.local_multi),getString(R.string.pass_play),"ui/illustrations/pass_and_play.svg",wide){confirmNew(false)},
+            modeCard(getString(R.string.play_ai),getString(R.string.difficulty_summary),"ui/illustrations/computer_match.svg",wide){confirmNew(true)})
+        pair(modeCard(getString(R.string.practice),getString(R.string.how_to_play),"ui/illustrations/quick_match.svg",wide){showPractice()},
+            modeCard(getString(R.string.saved_games),getString(R.string.continue_game),"ui/illustrations/saved_match.svg",wide){
+                if(transaction.committed?.saved?.isNotEmpty()==true)showSavedGames() else if(session!=null)showGame()
+                else Toast.makeText(this,R.string.no_saved_matches,Toast.LENGTH_SHORT).show()
+            })
         add(c,button(getString(R.string.how_to_play),art="help"){showRules()})
-        add(c,button(getString(R.string.practice),art="dice"){showPractice()})
         add(c,button(getString(R.string.about),art="info"){showAbout()})
+        homeNavigation()
         if(message.isNotBlank())add(c,label(message,13f,true))
     }
-    private fun modeCard(title:String,subtitle:String,path:String,action:()->Unit):View=row().apply{
-        background=rounded(theme.surface,dp(16).toFloat());setPadding(dp(10),dp(8),dp(10),dp(8))
-        addView(icon(path,88,64))
-        val t=column();t.addView(label(title,19f));t.addView(label(subtitle,13f,true))
-        addView(t,LinearLayout.LayoutParams(0,-2,1f));isClickable=true;isFocusable=true
+    private fun homeNavigation(selected:Int=R.string.home){
+        val nav=row().apply{background=rounded(uiTheme.surface,dp(16).toFloat());setPadding(dp(2),dp(2),dp(2),dp(2))}
+        val items=listOf(R.string.home to {showHome()},R.string.appearance to {showAppearance()},
+            R.string.records to {showRecords()},R.string.settings to {showSettings()})
+        if(resources.configuration.fontScale>1.3f||resources.configuration.screenWidthDp<340){
+            val panel=column()
+            for(group in items.chunked(2)){
+                val line=row()
+                for((id,action) in group)line.addView(button(getString(id),id==selected,action=action),LinearLayout.LayoutParams(0,-2,1f))
+                panel.addView(line)
+            }
+            root.addView(panel,LinearLayout.LayoutParams(-1,-2))
+        }else{
+            for((id,action) in items)nav.addView(button(getString(id),id==selected,action=action).apply{textSize=12f;setPadding(dp(2),dp(4),dp(2),dp(4))},LinearLayout.LayoutParams(0,-2,1f))
+            root.addView(nav,LinearLayout.LayoutParams(-1,-2))
+        }
+    }
+    private fun showRecords(){
+        if(loading||saving||backupBusy||picker.busy)return
+        stopPresentation();playing=false
+        val c=screen(true)
+        header(c,getString(R.string.records),::showHome)
+        add(c,button(getString(R.string.statistics),true,art="clock"){showStatistics()})
+        add(c,button(getString(R.string.achievements),art="trophy"){showAchievements()})
+        add(c,button(getString(R.string.saved_games),art="menu"){if(transaction.committed?.saved?.isNotEmpty()==true)showSavedGames() else Toast.makeText(this,R.string.no_saved_matches,Toast.LENGTH_SHORT).show()})
+        homeNavigation(R.string.records)
+    }
+    private fun modeCard(title:String,subtitle:String,path:String,stacked:Boolean=false,action:()->Unit):View=(if(stacked)column() else row()).apply{
+        gravity=Gravity.CENTER_VERTICAL
+        
+        background=rounded(uiTheme.surface,dp(16).toFloat());setPadding(dp(10),dp(8),dp(10),dp(8))
+        addView(icon(path,if(stacked)76 else 88,64).apply{if(stacked)(layoutParams as LinearLayout.LayoutParams).gravity=Gravity.CENTER_HORIZONTAL})
+        val t=column();t.addView(label(title,if(stacked)17f else 19f).apply{setTypeface(null,android.graphics.Typeface.BOLD)});t.addView(label(subtitle,13f,true))
+        addView(t,if(stacked)LinearLayout.LayoutParams(-1,-2) else LinearLayout.LayoutParams(0,-2,1f));isClickable=true;isFocusable=true
         contentDescription=title+". "+subtitle;setOnClickListener{feedback("click");action()}
     }
     private fun showGame(){
@@ -338,10 +423,11 @@ class MainActivity:Activity(){
         val controls=column()
         cards=row();bottomCards=row()
         status=label("",15f).apply{gravity=Gravity.CENTER;accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE;setPadding(0,dp(3),0,dp(3))}
-        timerLabel=label("",14f).apply{gravity=Gravity.CENTER;visibility=View.GONE;setCompoundDrawablesRelative(cache.icon("ui/icons/timer.svg",dp(18),theme.text),null,null,null);compoundDrawablePadding=dp(6)}
-        board=LudoBoardView(this,theme).apply{onToken={choose(it)};showSymbols=symbols;showPreview=preview;animateHints=!reduced;animationScale=this@MainActivity.animationScale}
+        timerLabel=label("",14f).apply{gravity=Gravity.CENTER;visibility=View.GONE;setCompoundDrawablesRelative(cache.icon("ui/icons/timer.svg",dp(18),uiTheme.text),null,null,null);compoundDrawablePadding=dp(6)}
+        board=LudoBoardView(this,theme,tableBackground).apply{onToken={choose(it)};showSymbols=symbols||theme==GameTheme.CONTRAST;showPreview=preview;animateHints=!reduced&&quality!=RenderQuality.ECONOMY;effects=movementEffects;precisionMagnifier=precision;quarterTurns=boardRotation;animationScale=this@MainActivity.animationScale}
         val bar=row()
-        die=DiceMotionView(this,cache).apply{dark=theme==GameTheme.DARK;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES;onThrow={if(roll.isEnabled)throwDie(it.force,it.dx,it.dy)};animationScale=this@MainActivity.animationScale}
+        die=DiceMotionView(this,cache).apply{dark=theme.darkUi;material=diceMaterial;flat=flatDice();enhancedLighting=quality==RenderQuality.HIGH;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES;onThrow={if(roll.isEnabled)throwDie(it.force,it.dx,it.dy)};animationScale=this@MainActivity.animationScale}
+        board.pawnStyle=pawnStyle
         bar.addView(die,LinearLayout.LayoutParams(dp(if(wide)140 else 94),dp(if(wide)112 else 76)))
         roll=button(getString(R.string.roll_dice),true,art="dice"){throwDie()}
         bar.addView(roll,LinearLayout.LayoutParams(0,dp(54),1f).apply{leftMargin=dp(8)})
@@ -364,6 +450,11 @@ class MainActivity:Activity(){
             body.addView(controls,LinearLayout.LayoutParams(-1,-2))
         }
         add(controls,status);add(controls,timerLabel);add(controls,bar);add(controls,moves);add(controls,result)
+        val utilities=row()
+        utilities.addView(button(getString(R.string.rotate_board)){if(!rolling&&!moving&&!saving){boardRotation=(boardRotation+1)%4;prefs.edit().putInt("boardRotation",boardRotation).apply();board.quarterTurns=boardRotation;render()}},LinearLayout.LayoutParams(0,-2,1f))
+        utilities.addView(button(getString(R.string.match_events)){showMatchEvents()},LinearLayout.LayoutParams(0,-2,1f))
+        add(controls,utilities)
+        if(eventMatchId!=current.snapshot.matchId){eventMatchId=current.snapshot.matchId;matchEvents.clear();earnedThisMatch.clear()}
         displayFace=session?.pending?.takeIf{it!=0}?:displayFace
         render();schedule()
     }
@@ -379,7 +470,7 @@ class MainActivity:Activity(){
         val st=s.state
         val active=resumed&&!modal&&!rolling&&!moving&&!ioFailed&&!saving&&!loading&&!picker.busy&&st.winner<0
         val legal=if(active&&!s.isBot)s.legalMoves() else emptyList()
-        val cardKey=st.turn.toString()+":"+st.winner+":"+st.positions+":"+theme+":"+s.snapshot.avatars
+        val cardKey=st.turn.toString()+":"+st.winner+":"+st.positions+":"+theme+":"+boardRotation+":"+s.snapshot.avatars
         if(lastCards!=cardKey){
             lastCards=cardKey;cards.removeAllViews();bottomCards.removeAllViews();hudAvatars.clear()
             fun corner(line:LinearLayout,colour:E.Colour){
@@ -388,7 +479,7 @@ class MainActivity:Activity(){
                 if(i<0){line.addView(View(this),LinearLayout.LayoutParams(0,1,1f));return}
                 val col=colours[colour.ordinal]
                 val card=row().apply{
-                    background=rounded(theme.surface,dp(12).toFloat(),if(i==st.turn&&st.winner<0)col else null)
+                    background=rounded(uiTheme.surface,dp(12).toFloat(),if(i==st.turn&&st.winner<0)col else null)
                     setPadding(dp(6),dp(4),dp(6),dp(4))
                 }
                 val avatarSize=if(resources.configuration.fontScale>1.3f||resources.configuration.screenWidthDp<360)24 else 32
@@ -405,7 +496,7 @@ class MainActivity:Activity(){
                 val dots=row().apply{importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS}
                 repeat(st.tokenCount){k->
                     val filled=k<st.positions[i].count{it==E.HOME}
-                    dots.addView(View(this).apply{background=rounded(if(filled)col else theme.surface,dp(4).toFloat(),col)},
+                    dots.addView(View(this).apply{background=rounded(if(filled)col else uiTheme.surface,dp(4).toFloat(),col)},
                         LinearLayout.LayoutParams(dp(8),dp(8)).apply{rightMargin=dp(4)})
                 }
                 t.addView(dots)
@@ -415,11 +506,12 @@ class MainActivity:Activity(){
                 card.addView(t,LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(4)})
                 line.addView(card,params)
             }
-            corner(cards,E.Colour.RED);corner(cards,E.Colour.GREEN)
-            corner(bottomCards,E.Colour.BLUE);corner(bottomCards,E.Colour.YELLOW)
+            val corners=BoardGeometry.rotatedCorners(boardRotation)
+            corner(cards,corners[0]);corner(cards,corners[1])
+            corner(bottomCards,corners[2]);corner(bottomCards,corners[3])
         }
         val title=if(st.winner>=0)E.winners(st).joinToString(" & "){playerName(s,it)}+getString(R.string.wins_suffix) else playerName(s,st.turn)+getString(R.string.turn_name_suffix)
-        val hint=when{saving->getString(R.string.save_working);ioFailed->message;rolling->getString(R.string.rolling);moving->getString(R.string.moving);s.pending!=0&&s.dead()==null&&!s.isBot->getString(R.string.choose_token);message.isNotBlank()->message;s.isBot->getString(R.string.thinking);else->getString(R.string.roll_hint)}
+        val hint=when{saving->getString(R.string.save_working);ioFailed->message;rolling->getString(R.string.rolling);moving->getString(R.string.moving);s.pending!=0&&s.dead()!=null->getString(R.string.no_move_explanation);s.pending!=0&&!s.isBot->getString(R.string.choose_token);message.isNotBlank()->message;s.isBot->getString(R.string.thinking);else->getString(R.string.roll_hint)}
         val line=title+"\n"+hint+if(!rolling&&s.pending!=0)" • "+getString(R.string.dice_prefix)+s.pending else ""
         if(status.text.toString()!=line)status.text=line
         if(!moving)board.update(st,legal,s.pending)
@@ -429,19 +521,45 @@ class MainActivity:Activity(){
         roll.text=if(rolling)getString(R.string.rolling) else getString(R.string.roll_dice)
         val face=displayFace.takeIf{it in 1..6}?:1
         if(!rolling)die.showFace(face)
+        die.trayColour=colours[st.colours[st.turn].ordinal]
         die.isEnabled=roll.isEnabled
         die.contentDescription=if(rolling)getString(R.string.dice_rolling) else if(displayFace==0)getString(R.string.dice_ready) else getString(R.string.dice_prefix)+displayFace
         result.visibility=if(st.winner>=0&&!moving&&!ioFailed&&!saving)View.VISIBLE else View.GONE
-        val moveKey=legal.toString()+":"+ioFailed
+        val moveKey=legal.toString()+":"+ioFailed+":"+precision
         if(lastMoves!=moveKey){
             lastMoves=moveKey;moves.removeAllViews()
             if(ioFailed)moves.addView(button(getString(R.string.retry_save),true){retryWrite()},LinearLayout.LayoutParams(-1,dp(48)))
+            else if(precision)for(token in legal)moves.addView(button(getString(R.string.token_prefix)+(token+1)){choose(token)},LinearLayout.LayoutParams(0,-2,1f))
         }
-        moves.visibility=if(ioFailed)View.VISIBLE else View.GONE
+        moves.visibility=if(ioFailed||(precision&&legal.isNotEmpty()))View.VISIBLE else View.GONE
     }
     private fun publish(){
         val record=checkNotNull(transaction.committed)
-        turnClock.afterCommit(session?.snapshot,record.snapshot)
+        val previous=session
+        val next=record.snapshot
+        if(eventMatchId!=next.matchId){eventMatchId=next.matchId;matchEvents.clear();earnedThisMatch.clear()}
+        if(previous?.snapshot?.matchId==next.matchId){
+            val old=previous.snapshot
+            if(old.pending==0&&next.pending in 1..6&&old.seatRolls!=next.seatRolls)
+                recordEvent(getString(R.string.event_roll,playerName(previous,old.state.turn),next.pending))
+            else if(old.pending>0&&next.pending==0&&old.state.positions!=next.state.positions){
+                val seat=old.state.turn
+                val moved=old.state.positions[seat].indices.firstOrNull{old.state.positions[seat][it]!=next.state.positions[seat][it]}
+                if(moved!=null){
+                    val captures=(next.captures[seat]-old.captures[seat]).coerceAtLeast(0)
+                    val extra=when{
+                        captures>0->getString(R.string.capture_prefix)+captures+getString(R.string.capture_suffix)
+                        next.state.positions[seat][moved]==E.HOME->getString(R.string.token_home)
+                        next.state.winner>=0->getString(R.string.match_complete)
+                        next.state.turn==seat->getString(R.string.roll_again)
+                        else->""
+                    }
+                    recordEvent(getString(R.string.event_move,playerName(previous,seat),moved+1)+(if(extra.isBlank())"" else " • "+extra))
+                }
+            }
+            earnedThisMatch.addAll(record.stats.unlocked-lifetime.unlocked)
+        }
+        turnClock.afterCommit(previous?.snapshot,next)
         session=LudoSession(record.snapshot)
         lifetime=record.stats
         ioFailed=false
@@ -575,29 +693,36 @@ class MainActivity:Activity(){
                 render();schedule()
             }
             if(!playing||!resumed||modal){render();schedule();return@writeCandidate}
-            if(reduced||(Build.VERSION.SDK_INT>=26&&!android.animation.ValueAnimator.areAnimatorsEnabled())){done();return@writeCandidate}
+            if(reduced||!movementEffects||(Build.VERSION.SDK_INT>=26&&!android.animation.ValueAnimator.areAnimatorsEnabled())){done();return@writeCandidate}
             moving=true;render()
             board.animateMove(before,k,r){if(playing&&resumed&&!modal&&session===committed&&ticket==generation)done()}
         }
     }
-    private fun dialogBuilder()=AlertDialog.Builder(this,when(theme){
-        GameTheme.DARK->R.style.GameDialogDark
-        GameTheme.WOOD->R.style.GameDialogWood
-        GameTheme.FELT->R.style.GameDialogFelt
-        GameTheme.LIGHT->R.style.GameDialogLight
+    private fun showMatchEvents(){
+        if(rolling||moving||saving||loading||ioFailed)return
+        showDialog(dialogBuilder().setTitle(R.string.match_events)
+            .setMessage(matchEvents.joinToString("\n\n").ifBlank{getString(R.string.event_empty)})
+            .setPositiveButton(R.string.done,null))
+    }
+    private fun dialogBuilder()=AlertDialog.Builder(this,when{
+        uiTheme.darkUi->R.style.GameDialogDark
+        uiTheme==GameTheme.WOOD||uiTheme==GameTheme.ROSEWOOD->R.style.GameDialogWood
+        uiTheme==GameTheme.FELT||uiTheme==GameTheme.CASINO->R.style.GameDialogFelt
+        else->R.style.GameDialogLight
     })
-    private fun showDialog(builder:AlertDialog.Builder){
+    private fun showDialog(builder:AlertDialog.Builder):AlertDialog{
         stopPresentation();modal=true;render()
         dialog?.setOnDismissListener(null);dialog?.dismiss()
         val d=builder.create();dialog=d
         d.setOnDismissListener{if(dialog===d){dialog=null;modal=false;render();schedule()}}
         d.show()
-        d.window?.setBackgroundDrawable(android.graphics.drawable.InsetDrawable(rounded(theme.surface,dp(18).toFloat()),dp(12)))
+        d.window?.setBackgroundDrawable(android.graphics.drawable.InsetDrawable(rounded(uiTheme.surface,dp(18).toFloat()),dp(12)))
+        return d
     }
     private fun pauseMenu(){
         if(ioFailed||saving||loading)return
-        showDialog(dialogBuilder().setTitle(getString(R.string.paused)).setItems(arrayOf(getString(R.string.resume),getString(R.string.settings),getString(R.string.how_to_play),getString(R.string.restart),getString(R.string.home_keep))){_,which->
-            when(which){1->showSettings();2->showRules();3->confirmNew(session?.snapshot?.versusBots==true);4->showHome()}
+        showDialog(dialogBuilder().setTitle(getString(R.string.paused)).setItems(arrayOf(getString(R.string.resume),getString(R.string.settings),getString(R.string.how_to_play),getString(R.string.restart),getString(R.string.home_keep),getString(R.string.appearance))){_,which->
+            when(which){1->showSettings();2->showRules();3->confirmNew(session?.snapshot?.versusBots==true);4->showHome();5->showAppearance()}
         }.setNegativeButton(getString(R.string.resume),null))
     }
     /** Legacy saves may already exceed the profile cap. Never discard a named
@@ -661,15 +786,11 @@ class MainActivity:Activity(){
         val builder=dialogBuilder()
         val ctx=builder.context
         val fields=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL}.apply{setPadding(dp(16),dp(8),dp(16),dp(8))}
-        val group=RadioGroup(ctx)
-        GameTheme.entries.forEach{t->group.addView(RadioButton(ctx).apply{id=View.generateViewId();text=getString(t.labelRes);tag=t;minHeight=dp(48)})}
-        group.check(group.getChildAt(theme.ordinal).id)
-        fields.addView(group)
-        val themeArt=SvgView(ctx,cache).apply{asset=theme.boardAsset()}
-        fields.addView(themeArt,LinearLayout.LayoutParams(-1,dp(180)))
-        group.setOnCheckedChangeListener{g,id->
-            (g.findViewById<RadioButton>(id)?.tag as? GameTheme)?.let{themeArt.asset=it.boardAsset()}
-        }
+        fun section(id:Int){fields.addView(TextView(ctx).apply{setText(id);textSize=18f;setTypeface(null,android.graphics.Typeface.BOLD);setPadding(0,dp(12),0,dp(4))})}
+        section(R.string.appearance)
+        fields.addView(Button(ctx).apply{setText(R.string.appearance);isAllCaps=false;minHeight=dp(48);setOnClickListener{showAppearance()}})
+        val chromePicker=Spinner(ctx).apply{adapter=ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,AppChrome.entries.map{getString(it.labelRes)});setSelection(chrome.ordinal);contentDescription=getString(R.string.app_chrome)}
+        fields.addView(TextView(ctx).apply{setText(R.string.app_chrome)});fields.addView(chromePicker)
         fields.addView(TextView(ctx).apply{text=getString(R.string.app_language);textSize=16f})
         val language=Spinner(ctx).apply{
             adapter=ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,listOf(getString(R.string.system_language),"English","বাংলা","हिन्दी"))
@@ -689,17 +810,44 @@ class MainActivity:Activity(){
             setSelection(if(animationScale<.9f)0 else if(animationScale>1.1f)2 else 1)
             contentDescription=getString(R.string.motion_speed)
         }
-        fields.addView(s);fields.addView(h);fields.addView(m);fields.addView(sh);fields.addView(ti);fields.addView(sy);fields.addView(pr);fields.addView(speed)
-        showDialog(builder.setTitle(getString(R.string.settings)).setView(ScrollView(ctx).apply{addView(fields)}).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.save)){_,_->
-            theme=group.findViewById<RadioButton>(group.checkedRadioButtonId)?.tag as? GameTheme?:theme
+        section(R.string.settings_audio)
+        fields.addView(s);fields.addView(h)
+        val pack=Spinner(ctx).apply{adapter=ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,SoundPack.entries.map{getString(it.labelRes)});setSelection(soundPack.ordinal);contentDescription=getString(R.string.sound_pack)}
+        fields.addView(TextView(ctx).apply{setText(R.string.sound_pack)});fields.addView(pack)
+        fields.addView(TextView(ctx).apply{setText(R.string.sound_volume)})
+        val volume=SeekBar(ctx).apply{max=100;progress=(soundVolume*100).toInt();contentDescription=getString(R.string.sound_volume)};fields.addView(volume)
+        section(R.string.settings_display)
+        val full=CheckBox(ctx).apply{setText(R.string.immersive);isChecked=immersive}
+        val precise=CheckBox(ctx).apply{setText(R.string.precision_controls);isChecked=precision}
+        val fx=CheckBox(ctx).apply{setText(R.string.layout_effects);isChecked=movementEffects}
+        fields.addView(full);fields.addView(precise);fields.addView(fx)
+        fields.addView(m);fields.addView(sh);fields.addView(ti);fields.addView(sy);fields.addView(pr);fields.addView(speed)
+        section(R.string.render_quality)
+        val rendering=Spinner(ctx).apply{adapter=ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,RenderQuality.entries.map{getString(it.labelRes)});setSelection(quality.ordinal);contentDescription=getString(R.string.render_quality)}
+        fields.addView(rendering)
+        val settingsDialog=showDialog(builder.setTitle(getString(R.string.settings)).setView(ScrollView(ctx).apply{addView(fields)}).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.save)){_,_->
+            chrome=AppChrome.entries[chromePicker.selectedItemPosition]
+            immersive=full.isChecked;precision=precise.isChecked;movementEffects=fx.isChecked;quality=RenderQuality.entries[rendering.selectedItemPosition]
+            soundPack=SoundPack.entries[pack.selectedItemPosition];soundVolume=volume.progress/100f
             sound=s.isChecked;haptics=h.isChecked;reduced=m.isChecked;shake=sh.isChecked&&sh.isEnabled;tilt=ti.isChecked&&ti.isEnabled;symbols=sy.isChecked;preview=pr.isChecked;animationScale=listOf(.65f,1f,1.5f)[speed.selectedItemPosition]
-            prefs.edit().putString("theme",theme.name).putBoolean("sound",sound).putBoolean("haptics",haptics).putBoolean("reduced",reduced).putBoolean("shake",shake).putBoolean("tilt",tilt).putBoolean("symbols",symbols).putBoolean("preview",preview).putFloat("animationScale",animationScale).apply()
+            prefs.edit().putString("theme",theme.name).putBoolean("sound",sound).putBoolean("haptics",haptics).putBoolean("reduced",reduced).putBoolean("shake",shake).putBoolean("tilt",tilt).putBoolean("symbols",symbols).putBoolean("preview",preview).putFloat("animationScale",animationScale).putBoolean("immersive",immersive).putBoolean("precision",precision).putBoolean("movementEffects",movementEffects).putString("renderQuality",quality.name).putString("soundPack",soundPack.name).putFloat("soundVolume",soundVolume).putString("appChrome",chrome.name).apply()
             val chosen=AppLanguage.tags[language.selectedItemPosition]
             if(chosen!=AppLanguage.current(this)){
                 stopPresentation()
                 AppLanguage.select(this,chosen)
             }else if(playing)showGame() else showHome()
         })
+        settingsDialog.window?.setLayout(-1,-1)
+    }
+    private fun showAppearance(){
+        if(saving||loading||backupBusy||picker.busy||ioFailed)return
+        val wasPlaying=playing
+        val current=AppearanceSelection(theme,pawnStyle,diceMaterial?:if(theme.darkUi)DiceMaterial.EBONY else DiceMaterial.IVORY,tableBackground)
+        AppearanceStudio(this,cache,prefs,::dialogBuilder,::showDialog).show(current){chosen->
+            theme=chosen.theme;pawnStyle=chosen.pawn;diceMaterial=chosen.dice;tableBackground=chosen.background
+            prefs.edit().putString("theme",theme.name).putString("pawnStyle",pawnStyle.name).putString("diceMaterial",chosen.dice.name).putString("tableBackground",tableBackground.name).apply()
+            if(wasPlaying)showGame() else showHome()
+        }
     }
     private fun showRules(){
         val builder=dialogBuilder()
@@ -723,7 +871,7 @@ class MainActivity:Activity(){
         val practice=PracticeView(builder.context,theme,symbols,preview)
         showDialog(builder.setTitle(R.string.practice).setView(ScrollView(builder.context).apply{addView(practice)}).setPositiveButton(R.string.done,null))
     }
-    private val progressDialogs by lazy{ProgressDialogs(this,cache,{theme},::dialogBuilder,::showDialog,::playerName,::colourName)}
+    private val progressDialogs by lazy{ProgressDialogs(this,cache,{uiTheme},::dialogBuilder,::showDialog,::playerName,::colourName)}
     private fun showStatistics(){
         val ready=transaction.pending==null&&!ioFailed&&!loadFailed&&transaction.committed!=null
         progressDialogs.showStatistics(lifetime,session,ready,!ioFailed&&transaction.pending==null,
@@ -848,7 +996,22 @@ class MainActivity:Activity(){
             appendLine(getString(R.string.app_name))
             appendLine(getString(when(s.state.mode){E.Mode.CLASSIC->R.string.mode_classic;E.Mode.RANKED->R.string.mode_ranked;E.Mode.TEAMS->R.string.mode_teams}))
             appendLine(E.winners(s.state).joinToString(" & "){playerName(s,it)}+getString(R.string.winner_rolls)+s.state.rolls)
-            if(s.state.mode==E.Mode.RANKED)s.state.order.forEachIndexed{i,seat->appendLine(getString(R.string.rank_number,i+1,playerName(s,seat)))}
+            // Only ranked mode has an actual complete finishing order.
+        if(s.state.mode==E.Mode.RANKED&&s.state.order.size>=3&&resources.configuration.fontScale<=1.3f){
+            val podium=row().apply{gravity=Gravity.BOTTOM}
+            for(rank in listOf(1,0,2)){
+                val seat=s.state.order[rank]
+                val block=column().apply{gravity=Gravity.CENTER_HORIZONTAL}
+                block.addView(icon(s.snapshot.avatars[seat].asset(s.state.colours[seat]),38,38))
+                block.addView(label(playerName(s,seat),13f).apply{gravity=Gravity.CENTER})
+                block.addView(label((rank+1).toString(),24f).apply{
+                    gravity=Gravity.CENTER;setTextColor(Color.WHITE);background=rounded(listOf(0xFF8A651C.toInt(),0xFF546779.toInt(),0xFF895334.toInt())[rank],dp(8).toFloat())
+                },LinearLayout.LayoutParams(-1,dp(listOf(72,54,40)[rank])))
+                podium.addView(block,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(3),0,dp(3),0)})
+            }
+            c.addView(podium,LinearLayout.LayoutParams(-1,-2))
+        }
+        if(s.state.mode==E.Mode.RANKED)s.state.order.forEachIndexed{i,seat->appendLine(getString(R.string.rank_number,i+1,playerName(s,seat)))}
             if(s.snapshot.startedAt>0&&s.snapshot.finishedAt>=s.snapshot.startedAt)appendLine(getString(R.string.match_duration,(s.snapshot.finishedAt-s.snapshot.startedAt)/1000))
             appendLine(getString(R.string.players)+": "+s.state.colours.size)
         }.trim()
@@ -875,6 +1038,12 @@ class MainActivity:Activity(){
         celebration.addView(trophy,FrameLayout.LayoutParams(dp(112),dp(112),Gravity.CENTER))
         c.addView(celebration,LinearLayout.LayoutParams(-1,dp(150)))
         if(s.state.mode!=E.Mode.RANKED)c.addView(icon("results/medal_1.svg",52,52))
+        if(s.snapshot.startedAt>0&&s.snapshot.finishedAt>=s.snapshot.startedAt){
+            val elapsed=(s.snapshot.finishedAt-s.snapshot.startedAt)/1000L
+            c.addView(label(getString(R.string.victory_duration,elapsed/60,elapsed%60),16f))
+        }
+        c.addView(label(getString(R.string.victory_sixes,s.snapshot.faces[5]),16f))
+        c.addView(label(getString(R.string.victory_captures,s.snapshot.captures.sumOf{it.toLong()}),16f))
         if(!reduced&&(Build.VERSION.SDK_INT<26||android.animation.ValueAnimator.areAnimatorsEnabled())){
             confetti.alpha=0f;confetti.translationY=-dp(18).toFloat()
             confetti.animate().alpha(1f).translationY(0f).setDuration((550*animationScale).toLong()).start()
@@ -889,7 +1058,7 @@ class MainActivity:Activity(){
         val standings=if(s.state.mode==E.Mode.RANKED)s.state.order else (E.winners(s.state)+s.state.colours.indices).distinct()
         for(seat in standings){
             val details=column().apply{
-                background=rounded(theme.surface,dp(12).toFloat(),colours[s.state.colours[seat].ordinal])
+                background=rounded(uiTheme.surface,dp(12).toFloat(),colours[s.state.colours[seat].ordinal])
                 setPadding(dp(10),dp(8),dp(10),dp(8))
             }
             val heading=row()
@@ -901,6 +1070,11 @@ class MainActivity:Activity(){
                 getString(R.string.home_bullet)+s.snapshot.seatRolls[seat]+getString(R.string.rolls_bullet)+
                 s.snapshot.captures[seat]+getString(R.string.captures_suffix),14f,true))
             c.addView(details,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(6)})
+        }
+        if(eventMatchId==s.snapshot.matchId&&earnedThisMatch.isNotEmpty()){
+            val labels=mapOf("first_roll" to R.string.first_roll,"first_home" to R.string.first_home,"first_capture" to R.string.first_capture,"match_completed" to R.string.match_completed,"ten_matches" to R.string.ten_matches,"hundred_captures" to R.string.hundred_captures,"human_victory" to R.string.human_victory)
+            c.addView(label(getString(R.string.achievements),18f))
+            earnedThisMatch.mapNotNull{labels[it]}.forEach{c.addView(label(getString(R.string.unlocked)+getString(it),14f))}
         }
         c.addView(Button(ctx).apply{setText(R.string.share_result);isAllCaps=false;minHeight=dp(48);setOnClickListener{shareResult(s)}},LinearLayout.LayoutParams(-1,-2))
         showDialog(builder.setTitle(getString(R.string.match_complete)).setView(ScrollView(ctx).apply{addView(c)}).setPositiveButton(getString(R.string.rematch)){_,_->
@@ -929,5 +1103,5 @@ class MainActivity:Activity(){
     // Log the failure category without exposing backup paths, names or document URIs.
     private fun reportFailure(operation:String,error:Exception){android.util.Log.w("FOSSLudo","$operation failed: ${error.javaClass.simpleName}")}
     @Deprecated("Legacy back navigation for API 24 compatibility")
-    override fun onBackPressed(){if(backupBusy||saving||loading)return;if(picker.busy){picker.clear();showHome();return};if(intro?.visible==true){intro?.dismiss();intro=null;return};if(ioFailed&&playing)showHome() else if(playing)pauseMenu() else super.onBackPressed()}
+    override fun onBackPressed(){if(backupBusy||saving||loading)return;if(picker.busy){picker.clear();showHome();return};if(intro?.visible==true){intro?.dismiss();intro=null;return};if(ioFailed&&playing)showHome() else if(playing)pauseMenu() else if(!homePage)showHome() else super.onBackPressed()}
 }

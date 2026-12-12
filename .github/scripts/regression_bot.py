@@ -62,7 +62,7 @@ def static_checks():
         return [(e.tag, tuple(sorted((k, v) for k, v in e.attrib.items()
                                       if k not in {"fill", "stroke"}))) for e in tree.iter()]
     original = geometry(assets / "board/ludo_board.svg")
-    for theme in ("dark", "wood", "felt"):
+    for theme in ("dark", "wood", "felt", "ivory", "slate", "neon", "rosewood", "marble", "pastel", "vintage", "casino", "contrast"):
         check(geometry(assets / f"board/ludo_board_{theme}.svg") == original,
               f"Board geometry changed in {theme} theme")
     translations = {}
