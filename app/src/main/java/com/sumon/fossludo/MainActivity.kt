@@ -109,6 +109,8 @@ class MainActivity:Activity(){
     private var eventMatchId:String?=null
     private val matchEvents=ArrayDeque<String>()
     private var homePage=false
+    private enum class Destination { HOME, RECORDS, APPEARANCE, SETTINGS }
+    private var destination=Destination.HOME
     private fun flatDice()=quality.flat((getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice)
     private fun recordEvent(text:String){
         if(matchEvents.size>=60)matchEvents.removeFirst()
@@ -198,8 +200,16 @@ class MainActivity:Activity(){
             if(savedInstanceState?.getBoolean("backupInterrupted")==true&&retained?.task==null)
                 Toast.makeText(this,R.string.progress_file_error,Toast.LENGTH_LONG).show()
             if(processPendingDocument())return
-            if(!picker.busy&&(retained?.playing==true||savedInstanceState?.getBoolean("playing")==true)&&session!=null)showGame() else showHome()
-            if(savedInstanceState==null&&retained==null&&!picker.busy&&!playing&&!ioFailed&&!loadFailed&&!reduced&&
+            if(!picker.busy&&(retained?.playing==true||savedInstanceState?.getBoolean("playing")==true)&&session!=null)showGame()
+            else if(!picker.busy&&!saving&&!loading&&!ioFailed&&!loadFailed){
+                when(choice(savedInstanceState?.getString("destination"),Destination.HOME)){
+                    Destination.HOME->showHome()
+                    Destination.RECORDS->showRecords()
+                    Destination.APPEARANCE->showAppearance()
+                    Destination.SETTINGS->showSettings()
+                }
+            }else showHome()
+            if(savedInstanceState==null&&retained==null&&!picker.busy&&!playing&&!ioFailed&&!loadFailed&&!reduced&&destination==Destination.HOME&&
                 StartupIntro.animationsEnabled(this)){
                 intro=StartupIntro(this,root,cache,uiTheme,animationScale).also{it.show()}
             }
@@ -247,7 +257,7 @@ class MainActivity:Activity(){
             if(!destroying&&!isDestroyed&&!isFinishing)done()
         }
     }
-    override fun onSaveInstanceState(outState:Bundle){outState.putBoolean("playing",playing);outState.putBoolean("backupInterrupted",backupBusy);outState.putString("eventMatchId",eventMatchId);outState.putStringArrayList("matchEvents",ArrayList(matchEvents));outState.putStringArrayList("earnedThisMatch",ArrayList(earnedThisMatch));outState.putInt("pickerRequest",picker.request);outState.putString("pickerUri",picker.uri);outState.putString("timerKey",turnClock.key);outState.putLong("timerRemaining",turnClock.remaining());super.onSaveInstanceState(outState)}
+    override fun onSaveInstanceState(outState:Bundle){outState.putBoolean("playing",playing);outState.putString("destination",destination.name);outState.putBoolean("backupInterrupted",backupBusy);outState.putString("eventMatchId",eventMatchId);outState.putStringArrayList("matchEvents",ArrayList(matchEvents));outState.putStringArrayList("earnedThisMatch",ArrayList(earnedThisMatch));outState.putInt("pickerRequest",picker.request);outState.putString("pickerUri",picker.uri);outState.putString("timerKey",turnClock.key);outState.putLong("timerRemaining",turnClock.remaining());super.onSaveInstanceState(outState)}
     override fun onResume(){super.onResume();resumed=true;registerShake();render();schedule()}
     override fun onPause(){intro?.dismiss();intro=null;resumed=false;sensors.unregisterListener(shakeListener);stopPresentation();audio.pause();super.onPause()}
     override fun onDestroy(){destroying=true;backupScope.cancel();intro?.dismiss();intro=null;handler.removeCallbacksAndMessages(null);dialog?.setOnDismissListener(null);dialog?.dismiss();audio.release();super.onDestroy()}
@@ -336,9 +346,10 @@ class MainActivity:Activity(){
         add(parent,bar)
     }
     private fun showHome(){
+        destination=Destination.HOME
         stopPresentation();playing=false;registerShake()
         val c=screen(true);homePage=true;c.gravity=Gravity.CENTER_HORIZONTAL
-        val appBar=row().apply{minimumHeight=dp(56);setPadding(dp(4),0,dp(4),0)}
+        val appBar=row().apply{minimumHeight=dp(56);setPadding(dp(16),dp(4),dp(16),dp(4))}
         appBar.addView(icon("branding/app_icon.svg",40,40))
         val titleGroup=column().apply{setPadding(dp(12),0,0,0)}
         titleGroup.addView(label(getString(R.string.app_name),22f).apply{setTypeface(null,android.graphics.Typeface.BOLD)})
@@ -380,15 +391,22 @@ class MainActivity:Activity(){
         homeNavigation()
         if(message.isNotBlank())add(c,label(message,13f,true))
     }
+    private fun destinationHeader(title:Int){
+        root.addView(label(getString(title),24f).apply{
+            minimumHeight=dp(56);gravity=Gravity.CENTER_VERTICAL;setPadding(dp(16),dp(8),dp(16),dp(8))
+            setTypeface(null,android.graphics.Typeface.BOLD);setAccessibilityHeading(true)
+        },0,LinearLayout.LayoutParams(-1,-2))
+        root.addView(androidSeparator(this,uiTheme.text),1,LinearLayout.LayoutParams(-1,dp(1)))
+    }
     private fun homeNavigation(selected:Int=R.string.home){
         val nav=row().apply{background=rounded(uiTheme.surface,dp(16).toFloat());setPadding(dp(2),dp(2),dp(2),dp(2))}
-        val items=listOf(R.string.home to {showHome()},R.string.appearance to {showAppearance()},
-            R.string.records to {showRecords()},R.string.settings to {showSettings()})
+        val items=listOf(R.string.home to {if(selected!=R.string.home)showHome()},R.string.appearance to {if(selected!=R.string.appearance)showAppearance()},
+            R.string.records to {if(selected!=R.string.records)showRecords()},R.string.settings to {if(selected!=R.string.settings)showSettings()})
         if(resources.configuration.fontScale>1.3f||resources.configuration.screenWidthDp<340){
             val panel=column()
             for(group in items.chunked(2)){
                 val line=row()
-                for((id,action) in group)line.addView(button(getString(id),id==selected,action=action),LinearLayout.LayoutParams(0,-2,1f))
+                for((id,action) in group)line.addView(button(getString(id),id==selected,action=action).apply{isSelected=id==selected;tag="nav_$id"},LinearLayout.LayoutParams(0,-2,1f))
                 panel.addView(line)
             }
             root.addView(panel,LinearLayout.LayoutParams(-1,-2))
@@ -396,7 +414,7 @@ class MainActivity:Activity(){
             for((id,action) in items){
                 val art=when(id){R.string.home->"home";R.string.appearance->"sun";R.string.records->"trophy";else->"settings"}
                 nav.addView(button(getString(id),id==selected,action=action).apply{
-                    textSize=12f;minHeight=dp(56);setPadding(dp(2),dp(6),dp(2),dp(4))
+                    textSize=12f;minHeight=dp(56);tag="nav_$id";setPadding(dp(2),dp(6),dp(2),dp(4))
                     setCompoundDrawablesRelative(null,cache.icon("ui/icons/"+art+".svg",dp(22),if(id==selected)Color.WHITE else uiTheme.text),null,null)
                     compoundDrawablePadding=dp(4);isSelected=id==selected
                 },LinearLayout.LayoutParams(0,-2,1f))
@@ -408,7 +426,8 @@ class MainActivity:Activity(){
         if(loading||saving||backupBusy||picker.busy)return
         stopPresentation();playing=false
         val c=screen(true)
-        add(c,label(getString(R.string.records),24f).apply{setTypeface(null,android.graphics.Typeface.BOLD);setPadding(dp(4),dp(8),0,dp(12));setAccessibilityHeading(true)})
+        destination=Destination.RECORDS
+        destinationHeader(R.string.records)
         add(c,androidListAction(this,uiTheme,cache,getString(R.string.statistics),"clock"){showStatistics()})
         add(c,androidListAction(this,uiTheme,cache,getString(R.string.achievements),"trophy"){showAchievements()})
         add(c,androidListAction(this,uiTheme,cache,getString(R.string.saved_games),"menu"){if(transaction.committed?.saved?.isNotEmpty()==true)showSavedGames() else Toast.makeText(this,R.string.no_saved_matches,Toast.LENGTH_SHORT).show()})
@@ -857,6 +876,8 @@ class MainActivity:Activity(){
         }
     }
     private fun showSettings(){
+        if(saving||loading||backupBusy||picker.busy||ioFailed||loadFailed)return
+        val inMatch=playing
         val builder=dialogBuilder()
         val ctx=builder.context
         val fields=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL}.apply{setPadding(dp(16),dp(8),dp(16),dp(8))}
@@ -905,7 +926,7 @@ class MainActivity:Activity(){
         section(R.string.render_quality)
         val rendering=Spinner(ctx).apply{adapter=ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,RenderQuality.entries.map{getString(it.labelRes)});setSelection(quality.ordinal);contentDescription=getString(R.string.render_quality)}
         rendering.minimumHeight=dp(48);fields.addView(rendering)
-        val settingsDialog=showDialog(builder.setTitle(getString(R.string.settings)).setView(ScrollView(ctx).apply{addView(fields)}).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.save)){_,_->
+        fun saveSettings(){
             chrome=AppChrome.entries[chromePicker.selectedItemPosition]
             immersive=full.isChecked;precision=precise.isChecked;movementEffects=fx.isChecked;quality=RenderQuality.entries[rendering.selectedItemPosition]
             soundPack=SoundPack.entries[pack.selectedItemPosition];soundVolume=volume.progress/100f
@@ -915,18 +936,40 @@ class MainActivity:Activity(){
             if(chosen!=AppLanguage.current(this)){
                 stopPresentation()
                 AppLanguage.select(this,chosen)
-            }else if(playing)showGame() else showHome()
-        })
-        settingsDialog.window?.setLayout(-1,-1)
+            }else if(inMatch)showGame() else showSettings()
+        }
+        if(inMatch){
+            val settingsDialog=showDialog(builder.setTitle(getString(R.string.settings)).setView(ScrollView(ctx).apply{addView(fields)})
+                .setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.save)){_,_->saveSettings()})
+            settingsDialog.window?.setLayout(-1,-1)
+        }else{
+            stopPresentation();playing=false;destination=Destination.SETTINGS
+            val c=screen(true);c.setPadding(0,0,0,0)
+            destinationHeader(R.string.settings);c.addView(fields,LinearLayout.LayoutParams(-1,-2))
+            pageActions(::showHome,::saveSettings)
+            homeNavigation(R.string.settings)
+        }
+    }
+    private fun pageActions(cancel:()->Unit,save:()->Unit){
+        val actions=row().apply{setPadding(dp(12),dp(4),dp(12),dp(4))}
+        actions.addView(button(getString(R.string.cancel),action=cancel),LinearLayout.LayoutParams(0,-2,1f))
+        actions.addView(button(getString(R.string.save),true,action=save),LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=dp(8)})
+        root.addView(actions,LinearLayout.LayoutParams(-1,-2))
     }
     private fun showAppearance(){
         if(saving||loading||backupBusy||picker.busy||ioFailed)return
         val wasPlaying=playing
         val current=AppearanceSelection(theme,pawnStyle,diceMaterial?:if(theme.darkUi)DiceMaterial.EBONY else DiceMaterial.IVORY,tableBackground)
-        AppearanceStudio(this,cache,prefs,::dialogBuilder,::showDialog).show(current){chosen->
+        val page:((LinearLayout,()->Unit)->Unit)?=if(wasPlaying)null else {fields,save->
+            stopPresentation();playing=false;destination=Destination.APPEARANCE
+            val c=screen(true);c.setPadding(0,0,0,0)
+            destinationHeader(R.string.appearance);c.addView(fields,LinearLayout.LayoutParams(-1,-2))
+            pageActions(::showHome,save);homeNavigation(R.string.appearance)
+        }
+        AppearanceStudio(this,cache,prefs,::dialogBuilder,::showDialog).show(current,page){chosen->
             theme=chosen.theme;pawnStyle=chosen.pawn;diceMaterial=chosen.dice;tableBackground=chosen.background
             prefs.edit().putString("theme",theme.name).putString("pawnStyle",pawnStyle.name).putString("diceMaterial",chosen.dice.name).putString("tableBackground",tableBackground.name).apply()
-            if(wasPlaying)showGame() else showHome()
+            if(wasPlaying)showGame() else showAppearance()
         }
     }
     private fun showRules(){

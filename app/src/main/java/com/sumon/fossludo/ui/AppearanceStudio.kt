@@ -29,7 +29,7 @@ internal class AppearanceStudio(private val context:Context,private val cache:Sv
     private val prefs:SharedPreferences,private val builder:()->AlertDialog.Builder,
     private val present:(AlertDialog.Builder)->AlertDialog){
     private fun dp(n:Int)=(context.resources.displayMetrics.density*n+.5f).toInt()
-    fun show(initial:AppearanceSelection,onApply:(AppearanceSelection)->Unit){
+    fun show(initial:AppearanceSelection,page:((LinearLayout,()->Unit)->Unit)?=null,onApply:(AppearanceSelection)->Unit){
         val b=builder();val ctx=b.context
         val content=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(8),dp(16),dp(8))}
         val preview=FrameLayout(ctx).apply{contentDescription=context.getString(R.string.appearance_preview)}
@@ -134,8 +134,11 @@ internal class AppearanceStudio(private val context:Context,private val cache:Sv
         content.addView(action(R.string.cosmetic_save_preset){prefs.edit().putString(presetKey(),current().encode()).apply();refreshLoad()})
         content.addView(load);refreshLoad()
         refresh()
-        val d=present(b.setTitle(R.string.appearance).setView(ScrollView(ctx).apply{addView(content)})
-            .setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.save){_,_->onApply(current())})
-        d.window?.setLayout(-1,-1)
+        if(page!=null)page(content){onApply(current())}
+        else{
+            val d=present(b.setTitle(R.string.appearance).setView(ScrollView(ctx).apply{addView(content)})
+                .setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.save){_,_->onApply(current())})
+            d.window?.setLayout(-1,-1)
+        }
     }
 }

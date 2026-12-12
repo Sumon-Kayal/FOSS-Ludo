@@ -30,7 +30,9 @@ internal fun androidListAction(context:Context,theme:GameTheme,cache:SvgAssetCac
     return LinearLayout(context).apply{
         orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL
         minimumHeight=dp(56);setPadding(dp(12),dp(8),dp(12),dp(8))
-        background=buttonBackground(theme.surface,dp(10).toFloat())
+        background=android.content.res.ColorStateList.valueOf(if(theme.darkUi)0x33FFFFFF else 0x22000000).let{ripple->
+            android.graphics.drawable.RippleDrawable(ripple,rounded(theme.surface,dp(10).toFloat()),rounded(android.graphics.Color.WHITE,dp(10).toFloat()))
+        }
         isEnabled=enabled;isClickable=enabled;isFocusable=enabled;alpha=if(enabled)1f else .55f
         contentDescription=listOfNotNull(title,subtitle).joinToString(". ")
         importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES
@@ -40,7 +42,7 @@ internal fun androidListAction(context:Context,theme:GameTheme,cache:SvgAssetCac
         }
         addView(glyph(art),LinearLayout.LayoutParams(dp(32),dp(32)))
         val labels=LinearLayout(context).apply{
-            orientation=LinearLayout.VERTICAL;setPadding(dp(12),0,dp(8),0)
+            orientation=LinearLayout.VERTICAL;setPaddingRelative(dp(12),0,dp(8),0)
             importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             addView(TextView(context).apply{text=title;textSize=16f;setTextColor(theme.text)})
             if(subtitle!=null)addView(TextView(context).apply{text=subtitle;textSize=13f;setTextColor(theme.muted)})
