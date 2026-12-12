@@ -7,7 +7,7 @@
 <p align="center">A free, open-source, entirely offline Ludo game for Android, built with native Kotlin.</p>
 
 <p align="center">
-  <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml?query=branch%3Amain"><img alt="Android build and regression tests" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/build-test.yml?query=branch%3Amain"><img alt="Android build and regression tests" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/build-test.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/codeql.yml?query=branch%3Amain"><img alt="CodeQL" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/codeql.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="GPL v3" src="https://img.shields.io/badge/license-GPLv3-blue.svg"></a>
   <img alt="Android 9.0+" src="https://img.shields.io/badge/Android-9.0%2B-3DDC84">
@@ -22,7 +22,7 @@ FOSS Ludo brings the traditional physical-board experience to Android without re
 
 The application is written in Kotlin with native Android views, editable SVG artwork and a software-rendered 3D die. It does not use a WebView or an embedded browser game.
 
-**Development status:** Dev / pre-alpha (`0.1.0-dev`). Debug builds and automated tests are available. The current distribution scope is debug-signed test prereleases only; production signing and F-Droid distribution are deferred. Physical-device verification is pending.
+**Development status:** Dev / pre-alpha (`0.1.0-dev`). Debug builds and automated tests are available. The current distribution scope is manual debug-signed APK artifacts only; production signing and F-Droid distribution are deferred. Physical-device verification is pending.
 
 ## Features
 
@@ -43,28 +43,21 @@ The game intentionally has no online, LAN or Bluetooth multiplayer. All gameplay
 
 ## Download
 
-Development APKs are available from [GitHub Actions](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml?query=branch%3Amain).
+Use the manual [Android debug APK workflow](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml).
 
-1. Open a successful **Android debug build** for `main` that contains the universal artifact (an automatic run or a manual run with the `universal` ABI).
-2. Download the **FOSS-Ludo-debug-universal** artifact (GitHub sign-in may be required). Manual builds use `FOSS-Ludo-debug-<abi>`; older runs may use `FOSS-Ludo-debug`.
-3. Extract the archive to obtain `FOSS-Ludo.apk` and `SHA256SUMS`.
-4. Install the APK on Android 9.0 or later.
-
-On Linux, verify the downloaded file from the extracted directory:
+1. Choose **Run workflow**, select the source branch using GitHub's native branch selector and choose an ABI (`universal`, `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`).
+2. Open the successful run and download `FOSS-Ludo-debug-<abi>.tar.gz` (GitHub sign-in may be required).
+3. Extract the archive to obtain `FOSS-Ludo.apk`, `SHA256SUMS`, `signing-info.txt` and `build-info.txt`.
+4. Verify and install the APK on Android 9.0 or later.
 
 ```sh
+tar -xzf FOSS-Ludo-debug-universal.tar.gz
 sha256sum -c SHA256SUMS
 ```
 
-> These APKs are debug-signed development builds, not stable production releases. Android may require permission to install apps from the selected file manager. CI artifacts expire after seven days.
+APK artifacts expire after seven days. No tag, GitHub release or production signing credentials are created. Automatic Build and test runs publish regression evidence only. Kotlin-only APKs remain ABI-neutral.
 
-For a manual debug build, select the source branch and architecture in the Android debug build workflow. Choices are `universal` (default), `arm64-v8a`, `armeabi-v7a`, `x86` and `x86_64`. The filter applies to native libraries if present; Kotlin-only APKs remain ABI-neutral.
-
-### Test releases
-
-Use the manual [Debug-signed test release workflow](https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/test-release.yml) from GitHub Actions. Select the source branch and target ABI, then enter a unique tag such as `test-0.1.0-01` (1–64 ASCII letters, digits, dots, underscores or hyphens after `test-`, starting with a letter or digit and satisfying Git ref-name rules). The workflow runs the static checks and JVM tests, assembles the debug APK, verifies its signature and publishes a GitHub prerelease containing `FOSS-Ludo.apk`, `SHA256SUMS` and `signing-info.txt`. GitHub supplies the corresponding source archives. No production signing credentials are required.
-
-Debug keys generated on fresh CI runners may differ. If Android rejects an update because the certificates differ, **do not uninstall until you have a supported and verified progress migration method**. Update00 and older builds without progress export also disable Android backup; uninstalling those builds can permanently erase progress. Keep the installed app and seek a compatible signing key or another supported migration method. For builds with progress export, export and verify the backup before uninstalling, then import it after installation. Do not use these APKs for production distribution. See [test release instructions](docs/test-release.md).
+Debug keys generated on fresh CI runners may differ. If Android rejects an update because the certificates differ, **do not uninstall until you have a supported and verified progress migration method**. Update00 and older builds without progress export also disable Android backup; uninstalling those builds can permanently erase progress. Keep the installed app and seek a compatible signing key or another supported migration method. For builds with progress export, export and verify the backup before uninstalling, then import it after installation. Do not use these APKs for production distribution. See [manual debug build instructions](docs/test-release.md).
 
 > The application ID changed in update05 to `com.sumon.fossludo`. Android treats earlier development builds as separate apps, and their backups are intentionally unsupported. Start fresh in update05. Backups exported by the corrected application ID include game progress and statistics, not app preferences. Export success requires reading back the exact bytes written; if an operation is interrupted or the provider cannot verify the file, export again.
 
@@ -98,7 +91,7 @@ The local debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Testing
 
-The Android debug build workflow runs static checks, JVM tests, Android Lint, Detekt reporting, focused Semgrep checks and Android 10 emulator instrumentation alongside APK assembly. It uploads regression and analysis evidence. An open, mergeable PR with a confirmed workflow run for the same commit takes precedence over duplicate branch-push builds; uncertain eligibility keeps push checks enabled. APK artifacts are published only after instrumentation passes. The repository includes JVM tests for game rules, AI play, save migration, interrupted writes, statistics, dice motion and gameplay regressions. The regression bot checks 180 simulated matches, 12,000 dice rolls for valid face range, SVG inventory and XML integrity, translation parity and offline permission policy.
+The Build and test workflow runs on every branch push and pull request, or manually on the selected branch. It runs static checks, JVM tests, Android Lint, Detekt reporting, focused Semgrep and Android 10 instrumentation, and uploads regression evidence. The manual Android debug APK workflow reuses the same checks and uploads a signed, checksummed tar.gz only after success. The repository includes JVM tests for game rules, AI play, save migration, interrupted writes, statistics, dice motion and gameplay regressions. The regression bot checks 180 simulated matches, 12,000 dice rolls for valid face range, SVG inventory and XML integrity, translation parity and offline permission policy.
 
 ```sh
 python3 .github/scripts/regression_bot.py static
@@ -149,7 +142,7 @@ third-party/          # Attribution and source assets
 | [Stability](docs/stability-pass.md) | Atomic persistence and lifecycle handling |
 | [Technical optimization](docs/technical-optimization.md) | Rendering and performance engineering |
 | [Regression bot](docs/regression-bot.md) | Automated verification |
-| [Test releases](docs/test-release.md) | Debug signing, release workflow and migration precautions |
+| [Manual debug builds](docs/test-release.md) | Debug signing, artifact download and migration precautions |
 | [Asset catalog](docs/assets.md) | Runtime SVG integration and inventory |
 | [Third-party assets](THIRD_PARTY_ASSETS.md) | Asset provenance and licensing |
 
@@ -168,7 +161,7 @@ Some engineering documents describe earlier development phases; the README summa
 - Verify all 13 board themes, rotated touch, magnifier, large fonts, low-RAM rendering and the full-screen lobby on physical devices.
 - Consider foldable posture awareness, animated backgrounds, music and individual haptic settings; these are not implemented.
 - Add original recorded sound effects.
-- Validate debug-signed test prereleases, instrumentation coverage, lint, dependency notices and device compatibility. Production signing and F-Droid packaging are out of scope for this phase.
+- Validate debug-signed APK artifacts, instrumentation coverage, lint, dependency notices and device compatibility. Production signing and F-Droid packaging are out of scope for this phase.
 
 Network multiplayer is outside the project scope.
 

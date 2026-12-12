@@ -279,29 +279,36 @@ class MainActivity:Activity(){
         val content=column().apply{setPadding(dp(12),dp(8),dp(12),dp(8))}
         if(scroll)root.addView(ScrollView(this).apply{isFillViewport=true;addView(content)},LinearLayout.LayoutParams(-1,0,1f))
         else root.addView(content,LinearLayout.LayoutParams(-1,0,1f))
-        // Native WindowInsets are available on all supported API levels.
-        if(Build.VERSION.SDK_INT>=30)window.setDecorFitsSystemWindows(false)
-        else window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-        root.setOnApplyWindowInsetsListener{v,i->
-            if(Build.VERSION.SDK_INT>=30){
-                val safe=i.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
-                v.setPadding(safe.left,safe.top,safe.right,safe.bottom)
-            }else{
-                @Suppress("DEPRECATION")
-                v.setPadding(i.systemWindowInsetLeft,i.systemWindowInsetTop,i.systemWindowInsetRight,i.systemWindowInsetBottom)
-            }
-            i
-        }
-        @Suppress("DEPRECATION")
-        window.decorView.systemUiVisibility=window.decorView.systemUiVisibility and (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
-        if(Color.luminance(uiTheme.background)>.45f){
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility=window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-            if(Build.VERSION.SDK_INT>=26)window.decorView.systemUiVisibility=window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        }
-        window.statusBarColor=Color.TRANSPARENT;window.navigationBarColor=if(Build.VERSION.SDK_INT<26)0xFF172338.toInt() else Color.TRANSPARENT
+        configureWindowInsets()
         setContentView(root);applyImmersive();root.requestApplyInsets()
         return content
+    }
+    /** Android 9–10 require legacy flags; Android 11–14 still require explicit edge-to-edge.
+     * Android 15 enforces edge-to-edge for target 35. Deprecated APIs are confined here. */
+    @Suppress("DEPRECATION")
+    private fun configureWindowInsets(){
+        if(Build.VERSION.SDK_INT in 30..34)window.setDecorFitsSystemWindows(false)
+        else if(Build.VERSION.SDK_INT<30)window.decorView.systemUiVisibility=
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        root.setOnApplyWindowInsetsListener{v,insets->
+            if(Build.VERSION.SDK_INT>=30){
+                val safe=insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+                v.setPadding(safe.left,safe.top,safe.right,safe.bottom)
+            }else v.setPadding(insets.systemWindowInsetLeft,insets.systemWindowInsetTop,insets.systemWindowInsetRight,insets.systemWindowInsetBottom)
+            insets
+        }
+        val light=Color.luminance(uiTheme.background)>.45f
+        if(Build.VERSION.SDK_INT>=30){
+            val mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if(light)mask else 0,mask)
+        }else{
+            val mask=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            window.decorView.systemUiVisibility=(window.decorView.systemUiVisibility and mask.inv()) or (if(light)mask else 0)
+        }
+        if(Build.VERSION.SDK_INT<35){
+            window.statusBarColor=Color.TRANSPARENT
+            window.navigationBarColor=Color.TRANSPARENT
+        }
     }
     @Suppress("DEPRECATION")
     private fun applyImmersive(){
@@ -1128,5 +1135,7 @@ class MainActivity:Activity(){
     // Log the failure category without exposing backup paths, names or document URIs.
     private fun reportFailure(operation:String,error:Exception){android.util.Log.w("FOSSLudo","$operation failed: ${error.javaClass.simpleName}")}
     @Deprecated("Legacy back navigation for API 24 compatibility")
+    // Activity's legacy back callback is retained for API 28–32 and the existing modal/picker routing.
+    @Suppress("DEPRECATION")
     override fun onBackPressed(){if(backupBusy||saving||loading)return;if(picker.busy){picker.clear();showHome();return};if(intro?.visible==true){intro?.dismiss();intro=null;return};if(ioFailed&&playing)showHome() else if(playing)pauseMenu() else if(!homePage)showHome() else super.onBackPressed()}
 }
