@@ -1,8 +1,5 @@
-name: Android debug build
+name: Android debug APK
 on:
-  push:
-    branches: [main, 'Update*', 'update*']
-  pull_request:
   workflow_dispatch:
     inputs:
       architecture:
@@ -18,141 +15,10 @@ on:
           - x86_64
 permissions:
   contents: read
-concurrency:
-  # Manual requests are independent, even when they target the same branch.
-  group: android-build-${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
-  cancel-in-progress: true
 jobs:
-  plan:
-    name: Determine check eligibility
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read # Inspect the current PR head.
-      pull-requests: read # Verify mergeability.
-      actions: read # Confirm a replacement workflow exists.
-    outputs:
-      run_checks: ${{ steps.plan.outputs.run_checks }}
-    steps:
-      - name: Avoid duplicate push builds when an open PR covers the branch
-        id: plan
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          run_checks=true
-          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_NAME" != main ]]; then
-            if numbers=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
-              -f state=open -f "head=$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" --jq '.[].number'); then
-              for number in $numbers; do
-                [[ "$number" =~ ^[0-9]+$ ]] || continue
-                if eligible=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" \
-                  --jq '.mergeable == true and .state == "open"') && [[ "$eligible" == true ]]; then
-                  # Do not skip a push on conflicts, unknown mergeability, or a missing PR run.
-                  if covered=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/android-build.yml/runs" \
-                    -f event=pull_request -f "head_sha=$GITHUB_SHA" \
-                    --jq '.workflow_runs | any(.status != "completed" or .conclusion == "success")') && [[ "$covered" == true ]]; then
-                    run_checks=false
-                    break
-                  fi
-                fi
-              done
-            fi
-          fi
-          echo "run_checks=$run_checks" >> "$GITHUB_OUTPUT"
-  build:
-    name: Build and validate Android APK
-    needs: plan
-    if: needs.plan.outputs.run_checks == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 50
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: Check offline policy, SVGs and translations
-        run: python3 .github/scripts/regression_bot.py static
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-        with:
-          gradle-version: '8.10.2'
-      - name: Install Android SDK
-        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
-        with:
-          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
-      - name: Compile and test
-        env:
-          TARGET_ABI: ${{ inputs.architecture || 'universal' }}
-        run: ./gradlew --no-daemon "-PtargetAbi=$TARGET_ABI" :app:testDebugUnitTest :app:assembleDebug
-      - name: Report regression results
-        if: always()
-        run: python3 .github/scripts/regression_bot.py report
-      - name: Android Lint
-        run: ./gradlew --no-daemon :app:lintDebug
-      - name: Detekt Kotlin analysis (report findings)
-        shell: bash
-        run: |
-          mkdir -p analysis-reports
-          jar="$RUNNER_TEMP/detekt-cli-1.23.8-all.jar"
-          curl --fail --silent --show-error --location --retry 3 \
-            https://repo.maven.apache.org/maven2/io/gitlab/arturbosch/detekt/detekt-cli/1.23.8/detekt-cli-1.23.8-all.jar -o "$jar"
-          result=0
-          java -jar "$jar" --input app/src/main/java --report sarif:analysis-reports/detekt.sarif || result=$?
-          # Existing style findings are informational; tool/configuration errors fail CI.
-          if [[ "$result" == 2 ]]; then
-            echo "::warning::Detekt findings are available in the analysis report"
-          elif [[ "$result" != 0 ]]; then
-            exit "$result"
-          fi
-      - name: Semgrep backup and persistence safeguards
-        shell: bash
-        run: |
-          mkdir -p analysis-reports
-          python3 -m venv "$RUNNER_TEMP/semgrep"
-          "$RUNNER_TEMP/semgrep/bin/pip" install --disable-pip-version-check semgrep==1.189.0
-          "$RUNNER_TEMP/semgrep/bin/semgrep" scan --config .github/semgrep.yml --metrics=off --error \
-            --sarif --output analysis-reports/semgrep.sarif app/src/main/java
-      - name: Prepare APK
-        run: |
-          mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/FOSS-Ludo.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/FOSS-Ludo.apk
-          cd dist
-          sha256sum FOSS-Ludo.apk > SHA256SUMS
-      - name: Enable KVM for Android emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Android 10 instrumentation tests
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        with:
-          api-level: 29
-          target: google_apis
-          arch: x86_64
-          disable-animations: true
-          script: ./gradlew --no-daemon -PtargetAbi=universal :app:connectedDebugAndroidTest
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: FOSS-Ludo-debug-${{ inputs.architecture || 'universal' }}
-          path: dist/
-          if-no-files-found: error
-          retention-days: 7
-      - name: Upload regression evidence
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: regression-reports
-          path: |
-            app/build/test-results/testDebugUnitTest/
-            app/build/reports/tests/testDebugUnitTest/
-            app/build/reports/lint-results-debug.*
-            app/build/reports/androidTests/
-            app/build/outputs/androidTest-results/
-            analysis-reports/
-          if-no-files-found: ignore
-          retention-days: 14
+  debug:
+    name: Verify and package debug APK
+    uses: $/.github/workflows/build-test.yml
+    with:
+      package_apk: true
+      architecture: ${{ inputs.architecture }}

@@ -279,29 +279,37 @@ class MainActivity:Activity(){
         val content=column().apply{setPadding(dp(12),dp(8),dp(12),dp(8))}
         if(scroll)root.addView(ScrollView(this).apply{isFillViewport=true;addView(content)},LinearLayout.LayoutParams(-1,0,1f))
         else root.addView(content,LinearLayout.LayoutParams(-1,0,1f))
-        // Native WindowInsets are available on all supported API levels.
-        if(Build.VERSION.SDK_INT>=30)window.setDecorFitsSystemWindows(false)
-        else window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-        root.setOnApplyWindowInsetsListener{v,i->
-            if(Build.VERSION.SDK_INT>=30){
-                val safe=i.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
-                v.setPadding(safe.left,safe.top,safe.right,safe.bottom)
-            }else{
-                @Suppress("DEPRECATION")
-                v.setPadding(i.systemWindowInsetLeft,i.systemWindowInsetTop,i.systemWindowInsetRight,i.systemWindowInsetBottom)
-            }
-            i
-        }
-        @Suppress("DEPRECATION")
-        window.decorView.systemUiVisibility=window.decorView.systemUiVisibility and (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
-        if(Color.luminance(uiTheme.background)>.45f){
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility=window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-            if(Build.VERSION.SDK_INT>=26)window.decorView.systemUiVisibility=window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        }
-        window.statusBarColor=Color.TRANSPARENT;window.navigationBarColor=if(Build.VERSION.SDK_INT<26)0xFF172338.toInt() else Color.TRANSPARENT
-        setContentView(root);applyImmersive();root.requestApplyInsets()
+        // Initialize PhoneWindow decor before obtaining its insets controller (API 30).
+        setContentView(root)
+        configureWindowInsets();applyImmersive();root.requestApplyInsets()
         return content
+    }
+    /** Android 9–10 require legacy flags; Android 11–14 still require explicit edge-to-edge.
+     * Android 15 enforces edge-to-edge for target 35. Deprecated APIs are confined here. */
+    @Suppress("DEPRECATION")
+    private fun configureWindowInsets(){
+        if(Build.VERSION.SDK_INT in 30..34)window.setDecorFitsSystemWindows(false)
+        else if(Build.VERSION.SDK_INT<30)window.decorView.systemUiVisibility=
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        root.setOnApplyWindowInsetsListener{v,insets->
+            if(Build.VERSION.SDK_INT>=30){
+                val safe=insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+                v.setPadding(safe.left,safe.top,safe.right,safe.bottom)
+            }else v.setPadding(insets.systemWindowInsetLeft,insets.systemWindowInsetTop,insets.systemWindowInsetRight,insets.systemWindowInsetBottom)
+            insets
+        }
+        val light=Color.luminance(uiTheme.background)>.45f
+        if(Build.VERSION.SDK_INT>=30){
+            val mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if(light)mask else 0,mask)
+        }else{
+            val mask=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            window.decorView.systemUiVisibility=(window.decorView.systemUiVisibility and mask.inv()) or (if(light)mask else 0)
+        }
+        if(Build.VERSION.SDK_INT<35){
+            window.statusBarColor=Color.TRANSPARENT
+            window.navigationBarColor=Color.TRANSPARENT
+        }
     }
     @Suppress("DEPRECATION")
     private fun applyImmersive(){
@@ -329,7 +337,7 @@ class MainActivity:Activity(){
         stopPresentation();playing=false;registerShake()
         val c=screen(true);homePage=true;c.gravity=Gravity.CENTER_HORIZONTAL
         c.addView(icon("branding/app_icon.svg",76,76))
-        add(c,label(getString(R.string.app_name),32f).apply{gravity=Gravity.CENTER;setTypeface(null,android.graphics.Typeface.BOLD)})
+        add(c,label(getString(R.string.app_name),32f).apply{gravity=Gravity.CENTER;typeface=android.graphics.Typeface.create("sans-serif-condensed",android.graphics.Typeface.BOLD);letterSpacing=.035f})
         add(c,label(getString(R.string.tagline),14f,true).apply{gravity=Gravity.CENTER})
         if(backupBusy||picker.busy||saving||loading){
             add(c,label(getString(if(backupBusy||picker.busy)R.string.progress_working else R.string.save_working),16f).apply{accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE})
@@ -346,17 +354,17 @@ class MainActivity:Activity(){
         }
         session?.let{s->add(c,modeCard(if(s.state.winner>=0)getString(R.string.last_match) else getString(R.string.continue_game),
             getString(R.string.players)+": "+s.state.colours.size+" • "+getString(if(s.state.tokenCount==2)R.string.quick else R.string.full),
-            "ui/illustrations/saved_match.svg"){showGame()})}
+            "ui/illustrations/saved_match.svg",fill=0xFF246B4E.toInt()){showGame()})}
         val wide=resources.configuration.screenWidthDp>=340&&resources.configuration.fontScale<=1.2f
         fun pair(first:View,second:View){
             if(!wide){add(c,first);add(c,second);return}
             val r=row();r.addView(first,LinearLayout.LayoutParams(0,-2,1f))
             r.addView(second,LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=dp(8)});add(c,r)
         }
-        pair(modeCard(getString(R.string.local_multi),getString(R.string.pass_play),"ui/illustrations/pass_and_play.svg",wide){confirmNew(false)},
-            modeCard(getString(R.string.play_ai),getString(R.string.difficulty_summary),"ui/illustrations/computer_match.svg",wide){confirmNew(true)})
-        pair(modeCard(getString(R.string.practice),getString(R.string.how_to_play),"ui/illustrations/quick_match.svg",wide){showPractice()},
-            modeCard(getString(R.string.saved_games),getString(R.string.continue_game),"ui/illustrations/saved_match.svg",wide){
+        pair(modeCard(getString(R.string.local_multi),getString(R.string.pass_play),"ui/illustrations/pass_and_play.svg",wide,0xFF27476B.toInt()){confirmNew(false)},
+            modeCard(getString(R.string.play_ai),getString(R.string.difficulty_summary),"ui/illustrations/computer_match.svg",wide,0xFF49365F.toInt()){confirmNew(true)})
+        pair(modeCard(getString(R.string.practice),getString(R.string.how_to_play),"ui/illustrations/quick_match.svg",wide,0xFF29384C.toInt()){showPractice()},
+            modeCard(getString(R.string.saved_games),getString(R.string.continue_game),"ui/illustrations/saved_match.svg",wide,0xFF29384C.toInt()){
                 if(transaction.committed?.saved?.isNotEmpty()==true)showSavedGames() else if(session!=null)showGame()
                 else Toast.makeText(this,R.string.no_saved_matches,Toast.LENGTH_SHORT).show()
             })
@@ -378,7 +386,14 @@ class MainActivity:Activity(){
             }
             root.addView(panel,LinearLayout.LayoutParams(-1,-2))
         }else{
-            for((id,action) in items)nav.addView(button(getString(id),id==selected,action=action).apply{textSize=12f;setPadding(dp(2),dp(4),dp(2),dp(4))},LinearLayout.LayoutParams(0,-2,1f))
+            for((id,action) in items){
+                val art=when(id){R.string.home->"home";R.string.appearance->"sun";R.string.records->"trophy";else->"settings"}
+                nav.addView(button(getString(id),id==selected,action=action).apply{
+                    textSize=12f;minHeight=dp(56);setPadding(dp(2),dp(6),dp(2),dp(4))
+                    setCompoundDrawablesRelative(null,cache.icon("ui/icons/"+art+".svg",dp(22),if(id==selected)Color.WHITE else uiTheme.text),null,null)
+                    compoundDrawablePadding=dp(4);isSelected=id==selected
+                },LinearLayout.LayoutParams(0,-2,1f))
+            }
             root.addView(nav,LinearLayout.LayoutParams(-1,-2))
         }
     }
@@ -392,14 +407,20 @@ class MainActivity:Activity(){
         add(c,button(getString(R.string.saved_games),art="menu"){if(transaction.committed?.saved?.isNotEmpty()==true)showSavedGames() else Toast.makeText(this,R.string.no_saved_matches,Toast.LENGTH_SHORT).show()})
         homeNavigation(R.string.records)
     }
-    private fun modeCard(title:String,subtitle:String,path:String,stacked:Boolean=false,action:()->Unit):View=(if(stacked)column() else row()).apply{
+    private fun modeCard(title:String,subtitle:String,path:String,stacked:Boolean=false,fill:Int=uiTheme.surface,action:()->Unit):View=(if(stacked)column() else row()).apply{
         gravity=Gravity.CENTER_VERTICAL
-        
-        background=rounded(uiTheme.surface,dp(16).toFloat());setPadding(dp(10),dp(8),dp(10),dp(8))
+        val dark=relativeLuminance(fill)<.35
+        background=PremiumArt.card(fill,dp(16).toFloat())
+        setPadding(dp(12),dp(10),dp(12),dp(10));minimumHeight=dp(88)
         addView(icon(path,if(stacked)76 else 88,64).apply{if(stacked)(layoutParams as LinearLayout.LayoutParams).gravity=Gravity.CENTER_HORIZONTAL})
-        val t=column();t.addView(label(title,if(stacked)17f else 19f).apply{setTypeface(null,android.graphics.Typeface.BOLD)});t.addView(label(subtitle,13f,true))
-        addView(t,if(stacked)LinearLayout.LayoutParams(-1,-2) else LinearLayout.LayoutParams(0,-2,1f));isClickable=true;isFocusable=true
-        contentDescription=title+". "+subtitle;setOnClickListener{feedback("click");action()}
+        val t=column()
+        t.addView(label(title,if(stacked)17f else 19f).apply{setTypeface(null,android.graphics.Typeface.BOLD);setTextColor(if(dark)Color.WHITE else uiTheme.text)})
+        t.addView(label(subtitle,13f,true).apply{setTextColor(if(dark)0xFFE0E8F1.toInt() else uiTheme.muted)})
+        addView(t,if(stacked)LinearLayout.LayoutParams(-1,-2) else LinearLayout.LayoutParams(0,-2,1f))
+        isClickable=true;isFocusable=true;contentDescription=title+". "+subtitle
+        importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        t.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        setOnClickListener{feedback("click");action()}
     }
     private fun showGame(){
         val current=session?:run{showHome();return}
@@ -417,7 +438,10 @@ class MainActivity:Activity(){
         val wide=config.screenWidthDp>=720&&config.screenHeightDp>=480
         val split=landscape||wide
         val c=screen(compact&&!split)
-        header(c,getString(R.string.app_name),{pauseMenu()},getString(R.string.pause)){pauseMenu()}
+        val matchHeader=row()
+        matchHeader.addView(label(getString(R.string.app_name),20f).apply{setTypeface(null,android.graphics.Typeface.BOLD)},LinearLayout.LayoutParams(0,-2,1f))
+        matchHeader.addView(button(getString(R.string.pause),art="pause"){pauseMenu()},LinearLayout.LayoutParams(-2,dp(48)))
+        add(c,matchHeader)
         val body=if(split)row() else column()
         c.addView(body,if(compact&&!split)LinearLayout.LayoutParams(-1,-2) else LinearLayout.LayoutParams(-1,0,1f))
         val controls=column()
@@ -1031,8 +1055,13 @@ class MainActivity:Activity(){
             val elapsed=(s.snapshot.finishedAt-s.snapshot.startedAt)/1000L
             c.addView(label(getString(R.string.victory_duration,elapsed/60,elapsed%60),16f))
         }
-        c.addView(label(getString(R.string.victory_sixes,s.snapshot.faces[5]),16f))
-        c.addView(label(getString(R.string.victory_captures,s.snapshot.captures.sumOf{it.toLong()}),16f))
+        val totals=listOf(getString(R.string.dice_prefix)+s.state.rolls,
+            getString(R.string.victory_sixes,s.snapshot.faces[5]),
+            getString(R.string.victory_captures,s.snapshot.captures.sumOf{it.toLong()}))
+        for(value in totals)c.addView(label(value,16f).apply{
+            gravity=Gravity.CENTER_VERTICAL;setPadding(dp(12),dp(8),dp(12),dp(8))
+            background=PremiumArt.card(uiTheme.surface,dp(10).toFloat());setTypeface(null,android.graphics.Typeface.BOLD)
+        },LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(5)})
         if(!reduced&&(Build.VERSION.SDK_INT<26||android.animation.ValueAnimator.areAnimatorsEnabled())){
             confetti.alpha=0f;confetti.translationY=-dp(18).toFloat()
             confetti.animate().alpha(1f).translationY(0f).setDuration((550*animationScale).toLong()).start()
@@ -1107,5 +1136,7 @@ class MainActivity:Activity(){
     // Log the failure category without exposing backup paths, names or document URIs.
     private fun reportFailure(operation:String,error:Exception){android.util.Log.w("FOSSLudo","$operation failed: ${error.javaClass.simpleName}")}
     @Deprecated("Legacy back navigation for API 24 compatibility")
+    // Activity's legacy back callback is retained for API 28–32 and the existing modal/picker routing.
+    @Suppress("DEPRECATION")
     override fun onBackPressed(){if(backupBusy||saving||loading)return;if(picker.busy){picker.clear();showHome();return};if(intro?.visible==true){intro?.dismiss();intro=null;return};if(ioFailed&&playing)showHome() else if(playing)pauseMenu() else if(!homePage)showHome() else super.onBackPressed()}
 }

@@ -13,3 +13,9 @@ Implementation follows the December 12, 2026 research brief. It retains the exis
 The event feed and new-achievement summary are session/UI state, not an added persistent save format. Device-specific foldable posture APIs, animated backgrounds, independent haptic toggles for every action and a music soundtrack are not included. Artwork and sound reuse existing offline assets or original native drawings; no network dependency or permission was added.
 
 Verification: run static asset/translation checks, JVM regressions, lint, Detekt, Semgrep, Android emulator instrumentation and CodeQL. Physical-device visual review (including rotated touch, font scaling, compact devices and low-RAM rendering) remains necessary.
+
+## Update06 — PDF visual refinement
+
+Page 4's blue/purple mode cards and green resume/start actions are implemented using native gradient drawables, with an icon-based bottom bar. The lobby displays the four colour seats and their actual occupancy alongside the existing setup controls. Page 8's appearance categories are presented as selectable visual cards with a shared live board/dice preview and retained preset storage. Native pawn samples use the same mathematical renderer as gameplay; non-classic pawns have shaded depth, shadows and distinct shapes. The victory view groups real totals in statistic cards and retains the ranked-only podium. The duplicate gameplay header controls are replaced by a single pause action; board geometry and touch coordinates remain unchanged.
+
+This is a focused implementation of the PDF's visual concepts, not a pixel-identical reproduction. Advanced animated backgrounds, procedural board material textures, active-seat dice relocation, individual haptics and device-specific foldable APIs are deferred. Existing SVG and audio assets remain in use. Physical-device visual and accessibility verification is required.

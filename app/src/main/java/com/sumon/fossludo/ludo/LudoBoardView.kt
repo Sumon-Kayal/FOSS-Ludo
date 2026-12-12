@@ -32,8 +32,7 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT,background:T
     private val magnifyRect=RectF()
     private var capturePoint:BoardGeometry.Point?=null
     var dimUnused=true
-    private val pawnPaint=Paint(Paint.ANTI_ALIAS_FLAG)
-    private val pawnPath=android.graphics.Path()
+    private val pawnArt=com.sumon.fossludo.ui.PawnArt()
     private val pawnColours=intArrayOf(0xFFDC393E.toInt(),0xFF24985B.toInt(),0xFFE8B523.toInt(),0xFF2876CB.toInt())
     private val board=SVG.getFromAsset(context.assets,when(theme){
         GameTheme.LIGHT->"svg/board/ludo_board.svg"
@@ -203,6 +202,9 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT,background:T
         canvas.save()
         canvas.rotate(quarterTurns*90f,area.centerX(),area.centerY())
         canvas.drawPicture(board,area)
+        // Thin inset edge leaves the authoritative 15x15 board geometry unchanged.
+        paint.style=Paint.Style.STROKE;paint.strokeWidth=size*.004f;paint.color=0x66000000
+        canvas.drawRect(x+size*.003f,y+size*.003f,x+size*.997f,y+size*.997f,paint);paint.style=Paint.Style.FILL
         if(s==null){canvas.restore();return}
         val unit=size/15
         if(dimUnused){
@@ -291,20 +293,7 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT,background:T
         if(pulse&&isShown)postInvalidateOnAnimation()
     }
     private fun drawPawn(c:Canvas,x:Float,y:Float,r:Float,colour:Int){
-        val p=pawnPaint;p.shader=null;p.style=Paint.Style.FILL;p.color=Color.BLACK
-        c.drawCircle(x,y,r,p)
-        p.color=colour
-        when(pawnStyle){
-            PawnStyle.PIN->{pawnPath.rewind();pawnPath.moveTo(x,y+r);pawnPath.lineTo(x-r*.7f,y);pawnPath.lineTo(x+r*.7f,y);pawnPath.close();c.drawPath(pawnPath,p);c.drawCircle(x,y-r*.18f,r*.72f,p)}
-            PawnStyle.GEM->{pawnPath.rewind();pawnPath.moveTo(x,y-r*.9f);pawnPath.lineTo(x+r*.9f,y);pawnPath.lineTo(x,y+r*.9f);pawnPath.lineTo(x-r*.9f,y);pawnPath.close();c.drawPath(pawnPath,p);p.color=0x88FFFFFF.toInt();c.drawLine(x,y-r*.7f,x,y+r*.7f,p)}
-            PawnStyle.NEON->{p.style=Paint.Style.STROKE;p.strokeWidth=r*.30f;c.drawCircle(x,y,r*.77f,p)}
-            else->{
-                if(pawnStyle==PawnStyle.WOODEN)p.shader=android.graphics.LinearGradient(x-r,y-r,x+r,y+r,intArrayOf(colour,0xFF81522B.toInt(),colour),null,android.graphics.Shader.TileMode.CLAMP)
-                c.drawCircle(x,y,r*.85f,p);p.shader=null
-                if(pawnStyle==PawnStyle.ROYAL||pawnStyle==PawnStyle.COIN){p.color=0xFFF8D780.toInt();p.style=Paint.Style.STROKE;p.strokeWidth=r*.14f;c.drawCircle(x,y,r*.56f,p);p.style=Paint.Style.FILL;if(pawnStyle==PawnStyle.ROYAL)c.drawRect(x-r*.32f,y-r*.15f,x+r*.32f,y+r*.30f,p)}
-                if(pawnStyle==PawnStyle.WOODEN){p.color=0x66FFFFFF;p.strokeWidth=r*.12f;c.drawLine(x-r*.4f,y-r*.35f,x+r*.4f,y+r*.35f,p)}
-            }
-        };p.style=Paint.Style.FILL
+        pawnArt.draw(c,x,y,r,colour,pawnStyle)
     }
     override fun onWindowFocusChanged(hasWindowFocus:Boolean){super.onWindowFocusChanged(hasWindowFocus);invalidate()}
     private fun hit(x:Float,y:Float):BoardGeometry.Spot?{
