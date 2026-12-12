@@ -1,6 +1,6 @@
 # UI overhaul
 
-Implementation follows the December 12, 2026 research brief. It retains the existing game rules, secure dice results, native Kotlin views, API 24 minimum, offline policy and saved record schema.
+Implementation follows the December 12, 2026 research brief. It retains the existing game rules, secure dice results, native Kotlin views, API 28 (Android 9) minimum, offline policy and saved record schema.
 
 - Home: illustrated modes, resume, navigation to appearance, records and settings; small and large-font layouts.
 - Match lobby: full-screen, colour and seat preview, remembered local/AI setup and three custom house-rule presets.

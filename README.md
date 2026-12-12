@@ -10,7 +10,7 @@
   <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml?query=branch%3Amain"><img alt="Android build and regression tests" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/android-build.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/codeql.yml?query=branch%3Amain"><img alt="CodeQL" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/codeql.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="GPL v3" src="https://img.shields.io/badge/license-GPLv3-blue.svg"></a>
-  <img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-3DDC84">
+  <img alt="Android 9.0+" src="https://img.shields.io/badge/Android-9.0%2B-3DDC84">
   <img alt="Development (pre-alpha)" src="https://img.shields.io/badge/status-dev-orange">
 </p>
 
@@ -48,7 +48,7 @@ Development APKs are available from [GitHub Actions](https://github.com/Sumon-Ka
 1. Open a successful **Android debug build** for `main` that contains the universal artifact (an automatic run or a manual run with the `universal` ABI).
 2. Download the **FOSS-Ludo-debug-universal** artifact (GitHub sign-in may be required). Manual builds use `FOSS-Ludo-debug-<abi>`; older runs may use `FOSS-Ludo-debug`.
 3. Extract the archive to obtain `FOSS-Ludo.apk` and `SHA256SUMS`.
-4. Install the APK on Android 7.0 or later.
+4. Install the APK on Android 9.0 or later.
 
 On Linux, verify the downloaded file from the extracted directory:
 
@@ -74,7 +74,7 @@ Debug keys generated on fresh CI runners may differ. If Android rejects an updat
 
 | Component | Version |
 | --- | --- |
-| Android OS | 7.0+ (API 24) |
+| Android OS | 9.0+ (API 28) |
 | Compile / target SDK | 35 |
 | Android SDK Build Tools | 35.0.0 |
 | JDK | 17 |

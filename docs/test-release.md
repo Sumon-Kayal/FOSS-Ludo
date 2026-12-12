@@ -1,6 +1,6 @@
 # Debug-signed test release policy
 
-The current distribution phase uses the Android debug variant only. Production-signed release builds, release keystore secrets and F-Droid metadata/packaging are deferred. No existing production signing or F-Droid workflow was present to remove.
+The current distribution phase uses the Android debug variant only. APKs require Android 9.0 (API 28) or newer. Production-signed release builds, release keystore secrets and F-Droid metadata/packaging are deferred. No existing production signing or F-Droid workflow was present to remove.
 
 ## Automated builds
 

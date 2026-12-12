@@ -10,7 +10,7 @@
 ## Planned, not implemented
 - Tap, hold, swipe and optional shake/tilt inputs.
 - 3D rigid-body style animation with gravity, spin, bounce and friction; visual outcome must agree with the committed RNG result.
-- Adaptive frame rate and optional OpenGL ES renderer. Proposed Android 7.0+.
+- Adaptive frame rate and optional OpenGL ES renderer. Android 9.0+ (API 28) is the current minimum.
 - Variable animation duration based on throw force, not outcome probabilities.
 - SoundPool plays bundled CC0 Kenney effects with optional haptics, volume and classic/wooden/silent selection.
 - Ludo rules, local multiplayer, computer opponent and accessible controls.

@@ -8,7 +8,7 @@
 | APK filename | `FOSS-Ludo.apk` (proposed release filename) |
 | Platform | Native Android |
 | License | GNU GPL v3 |
-| Proposed minimum OS | Android 7.0 (API 24) |
+| Minimum OS | Android 9.0 (API 28) |
 | Implementation | Kotlin; optional native rendering components only when justified |
 
 ## 1. Vision
@@ -257,7 +257,7 @@ Use no internet access for offline modes. If remote modes are added, a host/serv
 - Aim for stable 60 FPS on capable devices with graceful 30 FPS fallback; measure before adding high refresh rates or expensive effects.
 - Stop sensor listeners and animations when the game is inactive. Minimize allocations during frame rendering.
 - No accounts or analytics in the proposed initial offline release. Store player names and preferences locally; provide a clear reset/delete option.
-- Test on Android 7.0+ if the eventual build configuration adopts that proposed minimum. Test low-end ARM devices as well as modern devices.
+- Test on Android 9.0+ (API 28), the current minimum supported OS. Test low-end ARM devices as well as modern devices.
 
 ## 14. Development milestones
 
