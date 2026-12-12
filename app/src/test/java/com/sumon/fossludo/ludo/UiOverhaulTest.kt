@@ -39,4 +39,13 @@ class UiOverhaulTest {
         assertEquals(listOf(E.Colour.BLUE,E.Colour.RED,E.Colour.YELLOW,E.Colour.GREEN),BoardGeometry.rotatedCorners(1))
         for(rotation in 0..3)assertEquals(4,BoardGeometry.rotatedCorners(rotation).distinct().size)
     }
+    @Test fun allThemeTextMeetsNormalContrastOnBackgroundAndSurface(){
+        fun ratio(first:Int,second:Int):Double{
+            val a=relativeLuminance(first);val b=relativeLuminance(second)
+            return (maxOf(a,b)+.05)/(minOf(a,b)+.05)
+        }
+        for(theme in GameTheme.entries)for(background in listOf(theme.background,theme.surface))for(text in listOf(theme.text,theme.muted)){
+            assertTrue("${theme.name} contrast ${ratio(background,text)}",ratio(background,text)>=4.5)
+        }
+    }
 }

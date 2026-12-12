@@ -533,12 +533,13 @@ class MainActivity:Activity(){
         }
         moves.visibility=if(ioFailed||(precision&&legal.isNotEmpty()))View.VISIBLE else View.GONE
     }
-    private fun publish(){
+    private fun publish(operation:MatchTransaction.Operation){
         val record=checkNotNull(transaction.committed)
         val previous=session
         val next=record.snapshot
-        if(eventMatchId!=next.matchId){eventMatchId=next.matchId;matchEvents.clear();earnedThisMatch.clear()}
-        if(previous?.snapshot?.matchId==next.matchId){
+        if(operation==MatchTransaction.Operation.REPLACE||eventMatchId!=next.matchId){eventMatchId=next.matchId;matchEvents.clear();earnedThisMatch.clear()}
+        if(operation==MatchTransaction.Operation.RESET)earnedThisMatch.clear()
+        if(operation==MatchTransaction.Operation.SUBMIT&&previous?.snapshot?.matchId==next.matchId){
             val old=previous.snapshot
             if(old.pending==0&&next.pending in 1..6&&old.seatRolls!=next.seatRolls)
                 recordEvent(getString(R.string.event_roll,playerName(previous,old.state.turn),next.pending))
@@ -589,7 +590,10 @@ class MainActivity:Activity(){
             if(handingOffSave||destroying||isDestroyed||isFinishing)return@launch
             check(saveTask===task)
             saveTask=null
-            if(ok){transaction.acknowledge(candidate);publish()}
+            if(ok){
+                val operation=checkNotNull(transaction.pendingOperation)
+                transaction.acknowledge(candidate);publish(operation)
+            }
             else{ioFailed=true;message=getString(R.string.save_error)}
             done(ok)
         }
