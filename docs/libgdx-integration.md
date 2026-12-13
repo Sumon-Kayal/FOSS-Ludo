@@ -1,17 +1,16 @@
-# Staged libGDX integration
+# Hybrid libGDX integration
 
-The GPLv3 application uses Apache-2.0-licensed libGDX core 1.14.2 for quaternion rotation matrices in the native dice renderer. The original outcome-constrained trajectory, face mapping, camera, touch handling, accessibility, board SVGs, game rules, AI, local saves, and menus remain in place. The library does not require its native loader for the Java-only math operation used here.
+FOSS Ludo remains GPLv3, with the Apache-2.0 libGDX core and Android backend 1.14.2. The native Android activity and Chogan-derived gameplay are unchanged.
 
-High quality mode on Android 10+ (API 29+) uses hardware-accelerated Android Canvas triangle meshes with per-vertex face lighting. Android 9, software canvases and other quality settings retain the original face drawing path; economy and 2D dice remain unchanged. The view stays in the Android hierarchy so moving it between player rows does not create a second GL surface or change gesture and accessibility ownership.
+## Rendering
 
-This is an incremental integration, not a migration to the libGDX Android/OpenGL backend. Board drawing and particle effects continue through native Canvas. No native ABI packages, internet permissions, assets, game-state changes or replacement physics were introduced. The new library does increase the APK's Java dependency footprint; measure the actual size before production distribution.
+- libGDX Quaternion supplies dice rotation matrices; the native dice view retains its outcome-constrained trajectory, gestures and camera. High quality mode uses hardware Canvas triangle meshes for dice lighting on Android 10+.
+- High quality mode uses the official libGDX AndroidGL20 binding with an application-owned OpenGL ES 2 EGL context in a TextureView. This is not the libGDX AndroidApplication runtime; no global Gdx state, native loader or second activity is required.
+- Board rendering uploads the selected original board and table SVGs as bounded textures once per surface, then draws them using a GPU shader with the same rotation and square placement as the native board. Dynamic pawns, material details, legal hints, magnifier, capture previews, trail, accessibility and touch stay native. Board thumbnails remain Canvas.
+- Victory particles use one batched GL triangle draw with transparent output. The same deterministic particle field and Android animator drive both paths; native trophy and result UI stay unchanged.
+- Each surface owns a render thread, coalesces frame requests, and releases its EGL context when detached. Canvas stays available before the first successful frame and after a rendering error. Non-High quality modes use Canvas. OpenGL ES 2 is an optional manifest feature.
+- No new application native binaries, assets, permissions or game-state changes are intended; check the merged manifest and APK contents in CI.
 
-## Verification
+## Validation
 
-- Existing projection equivalence and committed-face tests must pass with libGDX; a component-order regression test covers a general unit quaternion.
-- Existing build, lint, JVM and Android instrumentation workflows run unchanged.
-- On Android 9 test high-quality fallback; on Android 10+ compare high-quality hardware rendering and the original balanced rendering, including all dice materials, flat mode, taps, throws, rotation, row changes, pause/resume and reduced motion.
-- Profile frame timing, memory, battery, GPU appearance and APK size on physical hardware before claiming a speedup.
-- Audit resolved dependencies and upstream notices before production distribution.
-
-A future OpenGL backend would require a separately reviewed rendering surface/lifecycle and input strategy; do not replace the native board or dice view until parity and device tests are complete.
+Existing CI must pass. Test all 13 themes, 4 rotations, different aspect ratios, pawn styles, touch, magnifier, legal hints, moves, scroll, pause/resume, repeated results dialogs, reduced motion, Activity recreation and Android 9 fallback. GPU startup/failure and visual parity need physical device validation. Static SVG texture upload is a tradeoff: GPU use does not guarantee faster rendering or lower battery use. Full GPU pawn/overlay and dice rendering are not implemented. Audit the resolved licenses and APK size before release.

@@ -30,8 +30,9 @@ android {
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.1")
     implementation("com.caverock:androidsvg-aar:1.4")
-    // Pure Java/Kotlin math and geometry only; no libGDX Android backend or native binaries.
+    // Use the backend's Java AndroidGL20 binding with our own EGL host; no native loader.
     implementation("com.badlogicgames.gdx:gdx:1.14.2")
+    implementation("com.badlogicgames.gdx:gdx-backend-android:1.14.2")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     androidTestImplementation("androidx.test:runner:1.6.2")
