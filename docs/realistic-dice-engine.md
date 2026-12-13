@@ -1,24 +1,18 @@
 # Realistic dice engine
 
 ## Implemented
-- Independent six-sided rolls with SecureRandom bounded integer sampling.
-- Natural repeats are permitted; patterns are never artificially suppressed.
-- Atomic guard against concurrent rolls on one engine instance.
-- Final result delivered before visual animation; cancellation releases the guard. The game state must preserve a committed roll if animation is cancelled.
-- Cosmetic roll animation: 800 ms rapid faces, 200 ms slow faces, 200 ms settle (nominal).
 
-## Planned, not implemented
-- Tap, hold, swipe and optional shake/tilt inputs.
-- 3D rigid-body style animation with gravity, spin, bounce and friction; visual outcome must agree with the committed RNG result.
-- Adaptive frame rate and optional OpenGL ES renderer. Android 9.0+ (API 28) is the current minimum.
-- Variable animation duration based on throw force, not outcome probabilities.
-- SoundPool plays bundled CC0 Kenney effects with optional haptics, volume and classic/wooden/silent selection.
-- Ludo rules, local multiplayer, computer opponent and accessible controls.
-- Server-authoritative rolls if competitive online play is added.
+- Independent six-sided SecureRandom rolls; natural repeats are allowed.
+- The game commits the outcome before visual playback; cancellation does not produce a new roll.
+- Nominal 1,500 ms outcome-constrained 3D animation, adjustable through the existing animation-speed setting.
+- Fixed-step cosmetic simulation with gravity, angular impulses, bounce, friction, tray contacts and continuous settling onto the committed face.
+- Tap, hold, velocity-sensitive flick, optional directional shake and tilt. Input changes presentation, not probabilities.
+- Eight dice materials, optional 2D mode, floor shadow, perspective face culling and native gesture/accessibility handling.
+- libGDX 1.14.2 quaternion-to-matrix conversion; hardware Canvas triangle-mesh face lighting in High quality on hardware-accelerated Android 10+ canvases. Android 9 and software Canvas retain path rendering.
+- SoundPool plays selected bundled CC0 Kenney clips; separate volume, sound-pack and haptic settings.
 
-## Asset notes
-The board is a 15-by-15 layout with four colored homes, paths and marked safe squares. It is a visual asset, not a rules engine. The six dice faces are 2D SVGs suitable as artwork or textures, not a 3D mesh. The SVG pack uses a provisional classic red, green, yellow and blue palette.
+## Quality and scope
 
-## Current presentation options
+Economy uses 2D dice; Automatic selects 2D on low-RAM devices, while Balanced and High retain 3D unless the user selects 2D. Board/table and victory particles may use optional OpenGL ES in High mode; the dice itself is not a libGDX OpenGL 3D model. See [hybrid renderer](libgdx-integration.md).
 
-Eight independent dice materials and a lightweight 2D renderer share the same committed face. Automatic rendering selects 2D on low-RAM devices; Economy always uses 2D, while Balanced and High retain 3D. High adds face lighting. None of these options changes the random outcome. See [UI overhaul](ui-overhaul.md).
+The original six dice-face SVGs are 2D artwork, not a 3D mesh. Adaptive frame-rate tuning, variable duration driven by throw force, and a full GPU dice renderer are not implemented. Network multiplayer is not planned. Physical-device motion calibration, visual parity, performance and accessibility remain to be verified.

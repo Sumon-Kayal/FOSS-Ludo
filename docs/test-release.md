@@ -22,3 +22,7 @@ Debug keys on fresh runners may differ. If the next APK cannot update the instal
 The application ID changed in update05 to `com.sumon.fossludo`. Android treats earlier development builds as separate apps, and their backups are intentionally unsupported. Start fresh in update05. Backups exported by the corrected application ID include game progress and statistics, not app preferences. Export success requires reading back the exact bytes written; if an operation is interrupted or the provider cannot verify the file, export again.
 
 Physical-device testing, review of informational Detekt findings and CodeQL security findings, and dependency-license verification remain separate tasks.
+
+## Alpha versioning and GPU verification
+
+The 1.3-alpha development build uses version code 2; this does not create a signed production release, Git tag or change the debug-signature migration policy. Test High quality on a physical Android 9+ device and verify Canvas fallback, pause/resume, board rotation and repeated result dialogs. Record the exact commit and device when reporting issues. See [hybrid rendering](libgdx-integration.md).

@@ -9,7 +9,7 @@
 | Platform | Native Android |
 | License | GNU GPL v3 |
 | Minimum OS | Android 9.0 (API 28) |
-| Implementation | Kotlin; optional native rendering components only when justified |
+| Implementation | Kotlin, native Android Views, AndroidSVG and optional libGDX/OpenGL ES 2 layers |
 
 ## 1. Vision
 
@@ -138,7 +138,7 @@ Accept only one throw per eligible roll phase. Shake and tilt are disabled by de
 
 The 3D renderer models spin, gravity, bounce, friction and a bounded dice tray. The simulation is outcome-aware: it must settle on the previously committed face without visibly snapping or secretly rerolling. Opposite faces total seven (1/6, 2/5, 3/4). The existing SVG cube net and face textures support renderer development, but are not a 3D mesh.
 
-Start with a lightweight 2D/2.5D renderer using the existing assets; only add OpenGL ES or a physics dependency if measured quality and performance justify it. Offer animation skip/reduced-motion settings. Audio and haptics accompany visual impacts but must not block gameplay.
+The current hybrid renderer retains native Canvas dice geometry and uses libGDX rotation mathematics. High quality adds hardware Canvas dice lighting where supported and optional OpenGL ES 2 rendering for board/table artwork and victory particles. The original Canvas path remains available; performance gains must be measured. Offer animation skip/reduced-motion settings. Audio and haptics accompany visual impacts but must not block gameplay.
 
 ## 7. Token movement
 
@@ -154,7 +154,7 @@ Start with a lightweight 2D/2.5D renderer using the existing assets; only add Op
 ```text
 Splash → Home
           ├─ Local setup → Match → Results → Rematch / Home
-          ├─ Solo setup  → Match (future AI milestone)
+          ├─ Solo setup  → Match (AI opponents)
           ├─ Continue saved game → Match
           ├─ How to play
           ├─ Settings
@@ -200,7 +200,7 @@ Provide sound, music (if implemented), vibration, optional motion gestures, anim
 
 ## 9. Visual identity and assets
 
-Use the existing original 145 runtime SVG files. See [asset catalog](assets.md) and [manifest](../app/src/main/assets/svg/manifest.json).
+Use the existing 166 runtime SVG files. See [asset catalog](assets.md) and [manifest](../app/src/main/assets/svg/manifest.json).
 
 | Role | Color |
 | --- | --- |
@@ -212,7 +212,7 @@ Use the existing original 145 runtime SVG files. See [asset catalog](assets.md) 
 | Light surface | #FAF8EF |
 | Primary action | #2859A7 |
 
-Use a classic board layout, subtle shadows and readable native typography. Keep text localized in Android string resources; do not rely on baked SVG text for functional buttons. Add non-color player symbols or labels as part of the accessibility implementation. The existing SVG files are editable artwork; Android drawable conversion/rendering and actual launcher configuration remain integration tasks.
+Use a classic board layout, subtle shadows and readable native typography. Keep text localized in Android string resources; do not rely on baked SVG text for functional buttons. Add non-color player symbols or labels as part of the accessibility implementation. The existing SVG files are editable artwork; AndroidSVG renders them, and adaptive launcher resources are implemented.
 
 The current appearance studio provides 13 board palettes, eight pawn styles, eight dice materials, independent table backgrounds, and system/light/dark UI options. Selected and finished tokens, safe-square stars, turn rings and legal-move overlays remain visible. Board coordinates must remain identical across themes. Check contrast, particularly yellow and green states.
 
@@ -240,7 +240,7 @@ Native Android UI / board renderer
 Game controller (serialized state machine)
         ├─ Rules and legal-move engine (pure Kotlin)
         ├─ DiceEngine (secure RNG)
-        ├─ Computer opponent (future)
+        ├─ Computer opponent (pure Kotlin)
         ├─ Save repository (local persistence)
         └─ Presentation events → animation / sound / haptics
 ```
@@ -271,7 +271,7 @@ Use no internet access for offline modes. If remote modes are added, a host/serv
 | Update05 | AI, settings and audio | Fair computer moves, original sound, tested preferences |
 | First stable release | Polished offline game | Passing tests, APK/reproducible build instructions and source availability |
 
-Milestone names and sequence are proposed, not established branch names beyond Update00. Multiplayer is a later milestone rather than a blocker for the offline release.
+The table above records the original proposed milestones; it is not a release history. Subsequent UI and rendering work is documented in the [changelog](../CHANGELOG.md). Network multiplayer is outside the current offline project scope.
 
 ## 15. Verification and release acceptance
 
@@ -285,6 +285,8 @@ Milestone names and sequence are proposed, not established branch names beyond U
 - No unresolved turn-state corruption, crashes in normal play or known dice manipulation in the stable release.
 
 ## 16. Current status and non-goals
+
+The current 1.3-alpha development version includes the optional hybrid libGDX rendering layer described in [integration notes](libgdx-integration.md). It remains debug-distribution only; CI and physical-device verification are required.
 
 Update00 includes the secure Kotlin dice engine, three rules variants, AI, local saves, themed SVG boards, home/setup/gameplay/pause/settings/results screens, sound/haptics, animated token movement and captures, mixed human/AI seats, names, persistent completed-match statistics, English/Bengali/Hindi UI resources and a constrained software 3D dice presentation. Android debug CI has passed for the themed-board and 3D-dice revisions. Further device performance, accessibility, motion calibration, translations and debug-signed test-release verification are required.
 

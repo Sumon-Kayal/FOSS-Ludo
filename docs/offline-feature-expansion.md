@@ -7,3 +7,5 @@ This revision expands four previously partial areas, without editing sound files
 - Accessibility: optional colour-independent token markers, descriptive move buttons, announced committed dice value, animation speed/reduced motion, compact layout and optional destination indicators. All new labels are provided in English, Bengali and Hindi.
 
 Subsequent development implemented rankings, teams, timers, multiple save slots, profile records, history/reset/export, and the [UI overhaul](ui-overhaul.md). Remaining work includes physical-device/TalkBack calibration, performance profiling and further localization. The dice simulation remains outcome-constrained, and no network features are planned. CI must pass before declaring a revision buildable.
+
+The 1.3-alpha development version adds optional High-quality GPU rendering of static board artwork and victory particles; see [integration notes](libgdx-integration.md). No online gameplay, remote service or new asset download is required at runtime.

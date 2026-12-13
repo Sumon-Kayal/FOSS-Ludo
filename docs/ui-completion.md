@@ -19,3 +19,7 @@ Avatar pickers announce both the localized seat label and selected avatar name, 
 ## Current UI
 
 The December 2026 [UI overhaul](ui-overhaul.md) supersedes the earlier setup and appearance layout, while retaining the practice, startup, profile and accessibility functionality described above.
+
+## Hybrid rendering
+
+The optional High-quality GPU path is described in [libGDX integration](libgdx-integration.md). Existing practice and appearance previews retain native Canvas; the results dialog can use GPU particles without changing native trophy or result controls. Physical-device parity remains pending.

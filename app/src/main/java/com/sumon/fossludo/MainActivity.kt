@@ -504,7 +504,8 @@ class MainActivity:Activity(){
         val table=column().apply{gravity=Gravity.CENTER_HORIZONTAL}
         table.addView(cards,LinearLayout.LayoutParams(-1,-2))
         board.tag="match_board"
-        table.addView(board,LinearLayout.LayoutParams(-1,dp(metrics.boardSize)))
+        val boardLayer=if(quality==RenderQuality.HIGH&&!flatDice()) GdxBoardLayer(this,board,theme,tableBackground) else board
+        table.addView(boardLayer,LinearLayout.LayoutParams(-1,dp(metrics.boardSize)))
         table.addView(bottomCards,LinearLayout.LayoutParams(-1,-2))
         if(split){
             val pane=ScrollView(this).apply{isFillViewport=false;addView(table)}
@@ -1186,7 +1187,9 @@ class MainActivity:Activity(){
         if(s.state.winner<0)return
         val c=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL}.apply{gravity=Gravity.CENTER_HORIZONTAL;setPadding(dp(12),dp(8),dp(12),dp(8))}
         val celebration=FrameLayout(ctx)
-        val confetti=VictoryParticles(ctx,animate=!reduced&&android.animation.ValueAnimator.areAnimatorsEnabled(),scale=animationScale)
+        val animateConfetti=!reduced&&android.animation.ValueAnimator.areAnimatorsEnabled()
+        val confetti=if(quality==RenderQuality.HIGH&&!flatDice()) GdxVictoryLayer(ctx,animateConfetti,animationScale)
+            else VictoryParticles(ctx,animate=animateConfetti,scale=animationScale)
         celebration.addView(confetti,FrameLayout.LayoutParams(-1,-1))
         val trophy=SvgView(ctx,cache).apply{asset="results/trophy.svg"}
         celebration.addView(trophy,FrameLayout.LayoutParams(dp(112),dp(112),Gravity.CENTER))
@@ -1272,13 +1275,13 @@ class MainActivity:Activity(){
         branding.addView(copy,LinearLayout.LayoutParams(0,-2,1f));content.addView(branding)
         content.addView(label(getString(R.string.about_body),16f).apply{setPadding(0,dp(16),0,dp(8))})
         androidSection(content,R.string.licenses,uiTheme)
-        for((title,file) in listOf("GPLv3" to "GPL-3.0.txt","Chogan MIT" to "Chogan-MIT.txt","Apache-2.0" to "Apache-2.0.txt")){
+        for((title,file) in listOf("GPLv3" to "GPL-3.0.txt","Chogan MIT" to "Chogan-MIT.txt","Apache-2.0" to "Apache-2.0.txt","libGDX" to "LibGDX.txt")){
             content.addView(androidListAction(ctx,uiTheme,cache,title,"info"){showLicense(file)})
         }
         showDialog(builder.setTitle(R.string.about).setView(ScrollView(ctx).apply{addView(content)}).setPositiveButton(R.string.ok,null))
     }
     private fun showLicense(file:String){
-        require(file in setOf("GPL-3.0.txt","Chogan-MIT.txt","Apache-2.0.txt"))
+        require(file in setOf("GPL-3.0.txt","Chogan-MIT.txt","Apache-2.0.txt","LibGDX.txt"))
         try{
             val license=assets.open("licenses/"+file).use{readBounded(it,64*1024)}.toString(Charsets.UTF_8)
             showDialog(dialogBuilder().setTitle(file).setMessage(license).setPositiveButton(getString(R.string.ok),null))

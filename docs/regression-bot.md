@@ -14,3 +14,5 @@ Audio is deliberately outside the static checks. The workflow additionally runs 
 Run locally: `python3 .github/scripts/regression_bot.py static` and `./gradlew :app:testDebugUnitTest :app:lintDebug`, then `python3 .github/scripts/regression_bot.py report`.
 
 UI regression coverage checks all 13 board geometries and translation parity, appearance preset round trips, legacy theme IDs, rendering-quality selection, rotated touch coordinates and HUD corner order. The current asset inventory is 166 SVGs.
+
+The hybrid rendering pass adds JVM coverage for quaternion projection, texture-corner rotation parity and shared deterministic particle geometry. These tests do not initialize real EGL surfaces or prove GPU output, fallback behavior, visual parity or performance on devices.

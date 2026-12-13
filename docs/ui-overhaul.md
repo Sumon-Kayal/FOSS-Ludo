@@ -40,3 +40,7 @@ The home screen uses a fixed native app header, primary game-mode cards and comp
 Remaining verification: review actual screenshots, physical-device and TalkBack sessions, real foldable posture/hinge behavior, rendering benchmarks, and full screenshot-baseline comparison. These cannot be inferred from a successful compile or a contact sheet. Advanced animation and navigation polish remains iterative.
 
 The pause menu uses native icon action rows, About displays the installed version and separate licence actions, and the appearance preview stays pinned above the gallery on tall normal-font windows. Short or large-font windows retain the scrollable preview to avoid crowding. Root Back behavior on Android 12+ returns the task to the background, while older versions finish the activity.
+
+## Update08 — Hybrid rendering (1.3-alpha)
+
+High quality can use libGDX AndroidGL20 for static board/table artwork and batched victory confetti, while native views retain pawn drawing, gestures, magnification, accessibility and game controls. Dice projection uses libGDX quaternion mathematics and High quality can use hardware Canvas face meshes on Android 10+. Canvas remains available for unsupported or failed GPU initialization. The board still uses its original SVG assets, and the dice outcome and save format are unchanged. See [integration notes](libgdx-integration.md).

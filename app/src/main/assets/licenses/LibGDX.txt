@@ -1,0 +1,7 @@
+libGDX core and Android backend 1.14.2
+Copyright 2011 See AUTHORS file (libGDX contributors). Copyright holders: see upstream source notices.
+Upstream: https://github.com/libgdx/libgdx
+Release: https://github.com/libgdx/libgdx/releases/tag/1.14.2
+License: Apache License, Version 2.0. The full license is included in Apache-2.0.txt in this application.
+Source and upstream copyright notices: https://github.com/libgdx/libgdx/tree/1.14.2
+FOSS Ludo's own code remains GPLv3. The libGDX library is used unmodified.

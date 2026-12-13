@@ -24,8 +24,11 @@ import com.sumon.fossludo.ludo.LudoEngine as E
 class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT,background:TableBackground=TableBackground.AUTO):View(context) {
     var pawnStyle=PawnStyle.CLASSIC
         set(value){field=value;invalidate()}
+    internal var gpuStaticReady=false
+        set(value){if(field!=value){field=value;invalidate()}}
+    internal var onBoardRotation:((Int)->Unit)?=null
     var quarterTurns=0
-        set(value){field=value.mod(4);touch=null;invalidate()}
+        set(value){val next=value.mod(4);if(field!=next){field=next;touch=null;gpuStaticReady=false;onBoardRotation?.invoke(next);invalidate()}}
     var effects=true
     var precisionMagnifier=false
     private var magnifyAt:BoardGeometry.Point?=null
@@ -185,8 +188,8 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT,background:T
         if(size<=0)return
         val x=(width-size)/2;val y=(height-size)/2
         area.set(x,y,x+size,y+size)
-        drawRect.set(0f,0f,width.toFloat(),height.toFloat());canvas.drawPicture(texture,drawRect)
-        drawBoard(canvas,size,x,y)
+        if(!gpuStaticReady){drawRect.set(0f,0f,width.toFloat(),height.toFloat());canvas.drawPicture(texture,drawRect)}
+        drawBoard(canvas,size,x,y,includeStatic=!gpuStaticReady)
         magnifyAt?.takeIf{precisionMagnifier}?.let{p->
             val lens=minOf(size*.42f,resources.displayMetrics.density*160f)
             if(lens>0f){
@@ -200,11 +203,11 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT,background:T
             }
         }
     }
-    private fun drawBoard(canvas:Canvas,size:Float,x:Float,y:Float){
+    private fun drawBoard(canvas:Canvas,size:Float,x:Float,y:Float,includeStatic:Boolean=true){
         val s=state
         canvas.save()
         canvas.rotate(quarterTurns*90f,area.centerX(),area.centerY())
-        canvas.drawPicture(board,area)
+        if(includeStatic)canvas.drawPicture(board,area)
         if(materialEffects)materialArt.draw(canvas,area)
         // Thin inset edge leaves the authoritative 15x15 board geometry unchanged.
         paint.style=Paint.Style.STROKE;paint.strokeWidth=size*.004f;paint.color=0x66000000
