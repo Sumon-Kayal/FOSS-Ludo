@@ -21,6 +21,18 @@ class OptimizationTest{
         restored.start("b",30);assertEquals(30000L,restored.remaining())
         restored.clear();assertEquals("",restored.key);assertEquals(0L,restored.remaining())
     }
+    @Test fun libgdxMatrixUsesCorrectQuaternionComponentOrder(){
+        val p=DiceProjection()
+        val q=TrayPhysics.Rotation(.41f,-.23f,.67f,.54f).norm()
+        p.prepare(1,q)
+        val v=q.rotate(TrayPhysics.Vec(.3f,-.6f,.8f))
+        val cy=v.y*cos(-.18f)-v.z*sin(-.18f)
+        val cz=v.y*sin(-.18f)+v.z*cos(-.18f)
+        p.transform(.3f,-.6f,.8f)
+        assertEquals(v.x*cos(.22f)+cz*sin(.22f),p.x,.00001f)
+        assertEquals(cy,p.y,.00001f)
+        assertEquals(-v.x*sin(.22f)+cz*cos(.22f),p.z,.00001f)
+    }
     @Test fun projectionMatchesPreviousQuaternionRenderer(){
         fun rx(p:TrayPhysics.Vec,a:Float)=TrayPhysics.Vec(p.x,p.y*cos(a)-p.z*sin(a),p.y*sin(a)+p.z*cos(a))
         fun ry(p:TrayPhysics.Vec,a:Float)=TrayPhysics.Vec(p.x*cos(a)+p.z*sin(a),p.y,-p.x*sin(a)+p.z*cos(a))

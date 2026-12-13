@@ -10,12 +10,13 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.os.Build
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
 import kotlin.math.*
 
-/** Original software 3D cube renderer. Physics is presentation, never the RNG. */
+/** Native projected 3D cube with libGDX rotation math and an optional GPU mesh fill. Physics never determines RNG. */
 class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(context){
     data class V(val x:Float,val y:Float,val z:Float){
         operator fun plus(b:V)=V(x+b.x,y+b.y,z+b.z)
@@ -87,6 +88,8 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
     private val ringX=FloatArray(16){(.13*cos(2*PI*it/16)).toFloat()}
     private val ringY=FloatArray(16){(.13*sin(2*PI*it/16)).toFloat()}
     private val corners=floatArrayOf(-1f,-1f,1f,-1f,1f,1f,-1f,1f)
+    private val faceVertices=FloatArray(8)
+    private val faceColours=IntArray(4)
     private val pips=arrayOf(
         floatArrayOf(),floatArrayOf(0f,0f),
         floatArrayOf(-.48f,-.48f,.48f,.48f),
@@ -158,12 +161,32 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
         for(i in 0 until count){
             val index=visible[i];val f=faces[index];val depth=depths[index]
             path.rewind()
-            for(k in 0..3)point(f,corners[k*2],corners[k*2+1],cx,cy,size,k==0)
+            for(k in 0..3){
+                point(f,corners[k*2],corners[k*2+1],cx,cy,size,k==0)
+                faceVertices[k*2]=projection.x;faceVertices[k*2+1]=projection.y
+            }
             path.close()
             val shade=(.68f+.32f*depth).coerceIn(.55f,1f)
-            paint.color=Color.rgb((Color.red(skin.face)*shade).toInt(),(Color.green(skin.face)*shade).toInt(),(Color.blue(skin.face)*shade).toInt())
-            paint.style=Paint.Style.FILL;c.drawPath(path,paint)
-            if(enhancedLighting){paint.color=Color.argb((25*depth.coerceIn(0f,1f)).toInt(),255,255,255);c.drawPath(path,paint)}
+            val baseColour=Color.rgb((Color.red(skin.face)*shade).toInt(),(Color.green(skin.face)*shade).toInt(),(Color.blue(skin.face)*shade).toInt())
+            paint.style=Paint.Style.FILL
+            // Hardware drawVertices is supported from API 29. Keep the accessible
+            // native View and original path renderer for API 28 and software canvases.
+            if(enhancedLighting&&Build.VERSION.SDK_INT>=29&&c.isHardwareAccelerated){
+                var topY=faceVertices[1];var bottomY=topY
+                for(k in 1..3){topY=min(topY,faceVertices[k*2+1]);bottomY=max(bottomY,faceVertices[k*2+1])}
+                val span=(bottomY-topY).coerceAtLeast(1f)
+                for(k in 0..3){
+                    val light=(1f-(faceVertices[k*2+1]-topY)/span).coerceIn(0f,1f)*.12f*depth.coerceIn(0f,1f)
+                    fun brighten(channel:Int)=(channel+(255-channel)*light).toInt().coerceIn(0,255)
+                    faceColours[k]=Color.rgb(brighten(Color.red(baseColour)),brighten(Color.green(baseColour)),brighten(Color.blue(baseColour)))
+                }
+                paint.color=Color.WHITE
+                c.drawVertices(Canvas.VertexMode.TRIANGLE_FAN,faceVertices.size,faceVertices,0,
+                    null,0,faceColours,0,null,0,0,paint)
+            }else{
+                paint.color=baseColour;c.drawPath(path,paint)
+                if(enhancedLighting){paint.color=Color.argb((25*depth.coerceIn(0f,1f)).toInt(),255,255,255);c.drawPath(path,paint)}
+            }
             paint.style=Paint.Style.STROKE;paint.strokeWidth=max(1f,size*.055f);paint.color=0xFF172338.toInt();c.drawPath(path,paint)
             paint.style=Paint.Style.FILL;paint.color=skin.pip
             val dots=pips[f.number]

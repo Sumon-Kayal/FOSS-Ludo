@@ -1272,13 +1272,13 @@ class MainActivity:Activity(){
         branding.addView(copy,LinearLayout.LayoutParams(0,-2,1f));content.addView(branding)
         content.addView(label(getString(R.string.about_body),16f).apply{setPadding(0,dp(16),0,dp(8))})
         androidSection(content,R.string.licenses,uiTheme)
-        for((title,file) in listOf("GPLv3" to "GPL-3.0.txt","Chogan MIT" to "Chogan-MIT.txt","Apache-2.0" to "Apache-2.0.txt")){
+        for((title,file) in listOf("GPLv3" to "GPL-3.0.txt","Chogan MIT" to "Chogan-MIT.txt","Apache-2.0" to "Apache-2.0.txt","libGDX" to "LibGDX.txt")){
             content.addView(androidListAction(ctx,uiTheme,cache,title,"info"){showLicense(file)})
         }
         showDialog(builder.setTitle(R.string.about).setView(ScrollView(ctx).apply{addView(content)}).setPositiveButton(R.string.ok,null))
     }
     private fun showLicense(file:String){
-        require(file in setOf("GPL-3.0.txt","Chogan-MIT.txt","Apache-2.0.txt"))
+        require(file in setOf("GPL-3.0.txt","Chogan-MIT.txt","Apache-2.0.txt","LibGDX.txt"))
         try{
             val license=assets.open("licenses/"+file).use{readBounded(it,64*1024)}.toString(Charsets.UTF_8)
             showDialog(dialogBuilder().setTitle(file).setMessage(license).setPositiveButton(getString(R.string.ok),null))

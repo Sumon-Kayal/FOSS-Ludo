@@ -20,7 +20,7 @@
 
 FOSS Ludo brings the traditional physical-board experience to Android without requiring an internet connection. Play with friends on one device or challenge computer opponents, customize the rules, and resume a saved match at any time.
 
-The application is written in Kotlin with native Android views, editable SVG artwork and a software-rendered 3D die. It does not use a WebView or an embedded browser game.
+The application is written in Kotlin with native Android views, editable SVG artwork and a native projected 3D die with libGDX rotation math and optional hardware mesh lighting. It does not use a WebView or an embedded browser game.
 
 **Development status:** Dev / pre-alpha (`0.1.0-dev`). Debug builds and automated tests are available. The current distribution scope is manual debug-signed APK artifacts only; production signing and F-Droid distribution are deferred. Physical-device verification is pending.
 
@@ -177,6 +177,7 @@ FOSS Ludo is licensed under the [GNU General Public License, version 3](LICENSE)
 
 - Chogan-derived Ludo code: [MIT notice](third-party/chogan-MIT.txt).
 - Kenney artwork and sound assets: CC0 1.0; see [asset provenance](THIRD_PARTY_ASSETS.md).
-- Kotlin coroutines, AndroidSVG and Gradle wrapper: applicable Apache-2.0 licensing; see the [bundled license text](app/src/main/assets/licenses/Apache-2.0.txt) and upstream notices.
+- Kotlin coroutines, AndroidSVG, libGDX core 1.14.2 and Gradle wrapper: applicable Apache-2.0 licensing; see the [bundled license text](app/src/main/assets/licenses/Apache-2.0.txt) and upstream notices.
+- [libGDX integration and limitations](docs/libgdx-integration.md); [bundled libGDX attribution](app/src/main/assets/licenses/LibGDX.txt).
 
 Application ID: `com.sumon.fossludo`.
