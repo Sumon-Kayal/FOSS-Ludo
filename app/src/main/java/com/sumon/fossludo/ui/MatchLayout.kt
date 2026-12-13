@@ -4,6 +4,19 @@ package com.sumon.fossludo.ui
 /** Window-dependent dimensions only: a turn, timer or action never changes board size. */
 internal object MatchLayout {
     data class Plan(val boardSize:Int,val hudHeight:Int,val trayWidth:Int,val timerWidth:Int)
+    /** Precision actions use the control pane width, not the entire split window. */
+    fun precisionColumns(widthDp:Int,fontScale:Float,split:Boolean,wide:Boolean):Int{
+        val available=if(split){
+            val tableWeight=if(wide)1.65f else 1.2f
+            ((widthDp-22).coerceAtLeast(1)/(1f+tableWeight)).toInt()
+        }else (widthDp-12).coerceAtLeast(1)
+        val perButton=(95*fontScale.coerceIn(1f,2.5f)).toInt()
+        return when{
+            available>=perButton*4&&fontScale<=1.2f->4
+            available>=perButton*2->2
+            else->1
+        }
+    }
     fun plan(widthDp:Int,heightDp:Int,fontScale:Float,split:Boolean,wide:Boolean,precision:Boolean):Plan{
         val scale=fontScale.coerceIn(1f,2.5f)
         val hud=(if(wide)86 else 74)+(36*(scale-1f)).toInt()

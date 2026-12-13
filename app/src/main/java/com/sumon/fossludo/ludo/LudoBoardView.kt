@@ -306,6 +306,10 @@ class LudoBoardView(context:Context,theme:GameTheme=GameTheme.LIGHT,background:T
         return BoardGeometry.hit(spots,point.x,point.y)
     }
     override fun onTouchEvent(event:MotionEvent):Boolean{
+        // Disabled thumbnails must not consume the clickable parent card's gesture.
+        if(!isEnabled||!isClickable){
+            touch=null;magnifyAt=null;invalidate();return false
+        }
         when(event.actionMasked){
             MotionEvent.ACTION_DOWN->{touch=hit(event.x,event.y);touchX=event.x;touchY=event.y;if(precisionMagnifier&&lastLegal.isNotEmpty()&&area.contains(event.x,event.y)){magnifyAt=BoardGeometry.Point(event.x,event.y);invalidate()};return true}
             MotionEvent.ACTION_POINTER_DOWN,MotionEvent.ACTION_CANCEL->{touch=null;magnifyAt=null;invalidate();return true}

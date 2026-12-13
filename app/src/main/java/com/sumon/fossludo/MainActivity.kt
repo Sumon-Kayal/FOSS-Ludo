@@ -614,7 +614,10 @@ class MainActivity:Activity(){
             lastMoves=moveKey;moves.removeAllViews()
             if(ioFailed)moves.addView(button(getString(R.string.retry_save),true){retryWrite()},LinearLayout.LayoutParams(-1,dp(48)))
             else if(precision){
-                val count=if(resources.configuration.fontScale>1.2f||resources.configuration.screenWidthDp<380)2 else 4
+                val config=resources.configuration
+                val wide=config.screenWidthDp>=720&&config.screenHeightDp>=480
+                val split=config.orientation==Configuration.ORIENTATION_LANDSCAPE||wide
+                val count=MatchLayout.precisionColumns(config.screenWidthDp,config.fontScale,split,wide)
                 for(group in legal.chunked(count)){
                     val line=row()
                     for(token in group)line.addView(button(getString(R.string.token_prefix)+(token+1)){choose(token)},LinearLayout.LayoutParams(0,-2,1f))
@@ -1196,7 +1199,7 @@ class MainActivity:Activity(){
             val elapsed=(s.snapshot.finishedAt-s.snapshot.startedAt)/1000L
             c.addView(label(getString(R.string.victory_duration,elapsed/60,elapsed%60),16f))
         }
-        val totals=listOf(getString(R.string.total_rolls).trim()+s.state.rolls,
+        val totals=listOf(getString(R.string.total_rolls).trimStart()+s.state.rolls,
             getString(R.string.victory_sixes,s.snapshot.faces[5]),
             getString(R.string.victory_captures,s.snapshot.captures.sumOf{it.toLong()}))
         for(value in totals)c.addView(label(value,16f).apply{

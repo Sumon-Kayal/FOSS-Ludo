@@ -73,4 +73,17 @@ class UiPresentationTest {
         }
         inst.waitForIdleSync()
     }
+    @Test fun disabledBoardThumbnailDoesNotConsumeTouch(){
+        val inst=InstrumentationRegistry.getInstrumentation()
+        inst.runOnMainSync{
+            val board=LudoBoardView(inst.targetContext)
+            val event=android.view.MotionEvent.obtain(0L,0L,android.view.MotionEvent.ACTION_DOWN,20f,20f,0)
+            try{
+                board.isEnabled=false;board.isClickable=false
+                assertFalse(board.onTouchEvent(event))
+                board.isEnabled=true;board.isClickable=true
+                assertTrue(board.onTouchEvent(event))
+            }finally{event.recycle()}
+        }
+    }
 }

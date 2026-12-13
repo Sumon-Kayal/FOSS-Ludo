@@ -86,7 +86,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: |
-            ./gradlew --no-daemon -PtargetAbi=universal :app:connectedDebugAndroidTest
+            ./gradlew --no-daemon -PtargetAbi=universal -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true :app:connectedDebugAndroidTest
             mkdir -p analysis-reports/ui-evidence
             adb exec-out run-as com.sumon.fossludo cat files/ui-evidence/board-themes.png > analysis-reports/ui-evidence/board-themes.png
             test -s analysis-reports/ui-evidence/board-themes.png

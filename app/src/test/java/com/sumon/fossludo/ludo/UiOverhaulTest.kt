@@ -72,4 +72,11 @@ class UiOverhaulTest {
         assertTrue(normal.boardSize>=320)
         assertEquals(normal,com.sumon.fossludo.ui.MatchLayout.plan(393,720,1f,false,false,false))
     }
+    @Test fun precisionActionsFitTheControlPane(){
+        assertEquals(2,MatchLayout.precisionColumns(720,1f,true,true))
+        assertEquals(4,MatchLayout.precisionColumns(1280,1f,true,true))
+        assertEquals(2,MatchLayout.precisionColumns(360,1f,false,false))
+        assertEquals(1,MatchLayout.precisionColumns(320,2f,false,false))
+        assertEquals(4,MatchLayout.precisionColumns(411,1f,false,false))
+    }
 }
