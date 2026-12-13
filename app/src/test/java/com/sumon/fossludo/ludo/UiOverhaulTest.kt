@@ -48,4 +48,35 @@ class UiOverhaulTest {
             assertTrue("${theme.name} contrast ${ratio(background,text)}",ratio(background,text)>=4.5)
         }
     }
+    @Test fun activeDiceRowFollowsEveryRotatedHome(){
+        for(rotation in -4..7){
+            val corners=BoardGeometry.rotatedCorners(rotation)
+            for(colour in E.Colour.entries){
+                val expected=if(colour in corners.take(2))0 else 1
+                assertEquals(expected,BoardGeometry.activeDiceRow(colour,rotation))
+            }
+        }
+        assertEquals(0,BoardGeometry.activeDiceRow(E.Colour.RED,0))
+        assertEquals(1,BoardGeometry.activeDiceRow(E.Colour.BLUE,0))
+        assertEquals(0,BoardGeometry.activeDiceRow(E.Colour.BLUE,1))
+    }
+    @Test fun matchLayoutKeepsSquareUsableAcrossWindowSizes(){
+        for(width in listOf(320,360,411,720,960,1280))for(height in listOf(320,480,640,900))for(scale in listOf(1f,1.3f,2f)){
+            val split=width>=720||width>height
+            val plan=com.sumon.fossludo.ui.MatchLayout.plan(width,height,scale,split,width>=720,true)
+            assertTrue(plan.boardSize in 1..width)
+            assertTrue(plan.hudHeight>=74)
+            assertTrue(plan.timerWidth<=width/3)
+        }
+        val normal=com.sumon.fossludo.ui.MatchLayout.plan(393,720,1f,false,false,false)
+        assertTrue(normal.boardSize>=320)
+        assertEquals(normal,com.sumon.fossludo.ui.MatchLayout.plan(393,720,1f,false,false,false))
+    }
+    @Test fun precisionActionsFitTheControlPane(){
+        assertEquals(2,MatchLayout.precisionColumns(720,1f,true,true))
+        assertEquals(4,MatchLayout.precisionColumns(1280,1f,true,true))
+        assertEquals(2,MatchLayout.precisionColumns(360,1f,false,false))
+        assertEquals(1,MatchLayout.precisionColumns(320,2f,false,false))
+        assertEquals(4,MatchLayout.precisionColumns(411,1f,false,false))
+    }
 }

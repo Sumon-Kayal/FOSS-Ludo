@@ -41,6 +41,8 @@ object BoardGeometry {
         val corners=listOf(Point(3f,3f),Point(12f,3f),Point(3f,12f),Point(12f,12f))
         return corners.map{screen->base[corners.indexOf(unrotate(screen,quarterTurns))]}
     }
+    /** Row hosting the single interactive dice tray, matching the rotated home corners. */
+    fun activeDiceRow(colour:E.Colour,quarterTurns:Int):Int=rotatedCorners(quarterTurns).indexOf(colour)/2
     /** Nearest visible token wins hit testing, even when it is not movable.
      * Ambiguous exact ties and blank space are rejected.
      */

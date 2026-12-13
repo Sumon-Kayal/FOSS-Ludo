@@ -115,21 +115,31 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
             while(k<dots.size){c.drawCircle(x+dots[k]*r,y+dots[k+1]*r,r*.13f,paint);k+=2}
             return
         }
-        val size=min(width,height)*.105f
-        val cx=width/2f+motion.x*width
+        // Enlarge the settled face in small HUD trays. During the throw
+        // retain space for the existing physical trajectory and settle smoothly.
+        val compact=min(width,height)/resources.displayMetrics.density<100f
+        val settle=((fraction-.75f)/.25f).coerceIn(0f,1f)
+        val launch=(1f-fraction/.10f).coerceIn(0f,1f)
+        val emphasis=max(settle,launch)
+        val size=min(width,height)*(if(compact).105f+.095f*emphasis else .105f)
         val ground=height*.60f+motion.y*height
         projection.prepare(target,motion.rotation)
-        // Keep the projected lowest cube corner above the tray surface even
-        // as its apparent vertical extent changes during a tumble.
-        var bottom=Float.NEGATIVE_INFINITY
+        // Fit the projected cube inside the tray without changing the RNG,
+        // simulated orientation, bounce height or committed face.
+        var left=Float.POSITIVE_INFINITY;var right=Float.NEGATIVE_INFINITY
+        var top=Float.POSITIVE_INFINITY;var bottom=Float.NEGATIVE_INFINITY
         for(i in 0..7){
             projection.project(if(i and 1==0)-1f else 1f,if(i and 2==0)-1f else 1f,
                 if(i and 4==0)-1f else 1f,0f,0f,size)
-            bottom=max(bottom,projection.y)
+            left=min(left,projection.x);right=max(right,projection.x)
+            top=min(top,projection.y);bottom=max(bottom,projection.y)
         }
         val clearance=motion.z/TrayPhysics.HALF_EDGE*size
         val floor=ground+size*.65f
-        val cy=floor-bottom-clearance
+        val margin=resources.displayMetrics.density*2f
+        fun fit(value:Float,low:Float,high:Float)=if(low<=high)value.coerceIn(low,high) else (low+high)*.5f
+        val cx=fit(width/2f+motion.x*width,margin-left,width-margin-right)
+        val cy=fit(floor-bottom-clearance,margin-top,height-margin-bottom)
         val shadowScale=(1f-motion.z*1.8f).coerceIn(.55f,1f)
         paint.style=Paint.Style.FILL;paint.color=Color.argb((85*shadowScale).toInt(),23,35,56)
         rect.set(cx-size*shadowScale,floor-size*.15f*shadowScale,cx+size*shadowScale,floor+size*.45f*shadowScale)

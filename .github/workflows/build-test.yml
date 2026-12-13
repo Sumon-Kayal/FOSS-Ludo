@@ -85,7 +85,11 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: ./gradlew --no-daemon -PtargetAbi=universal :app:connectedDebugAndroidTest
+          script: |
+            ./gradlew --no-daemon -PtargetAbi=universal -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true :app:connectedDebugAndroidTest
+            mkdir -p analysis-reports/ui-evidence
+            adb exec-out run-as com.sumon.fossludo cat files/ui-evidence/board-themes.png > analysis-reports/ui-evidence/board-themes.png
+            test -s analysis-reports/ui-evidence/board-themes.png
       - name: Upload regression evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -32,7 +32,7 @@ The application is written in Kotlin with native Android views, editable SVG art
 - **Dice:** Secure random outcomes, 3D presentation with simulated gravity, bounce, tray-wall collisions and friction; tap, velocity-sensitive flick, hold-to-throw and optional directional shake/tilt controls; continuous previous-face startup, damped settling and floor-aligned shadows. Motion affects presentation only, not the result.
 - **Appearance studio:** 13 board themes, eight pawn styles, eight dice materials, independent table backgrounds, live previews, three appearance presets, random combinations and defaults. The original four board theme IDs remain supported.
 - **Home and match lobby:** Illustrated play cards, resume, navigation, full-screen setup, visual seat preview, remembered configurations and three house-rule presets.
-- **Board and controls:** Direct pawn touch, legal halos, destination and capture previews, shared-square stack badges, optional auto-move, rotation-aware touch and player panels, immersive mode, inactive-yard dimming, movement trails, capture highlights, precision magnifier and legal-pawn buttons.
+- **Board and controls:** Direct pawn touch, legal halos, destination and capture previews, shared-square stack badges, optional auto-move, rotation-aware touch and corner player panels, an active-row dice tray, immersive mode, inactive-yard dimming, movement trails, capture highlights, precision magnifier and legal-pawn buttons.
 - **Display and audio:** Independent system/light/dark UI, automatic/economy/balanced/high rendering modes, optional 2D dice, classic/wooden/silent sound packs, volume and haptics.
 - **Local progress:** Up to eight local match slots (active plus seven archived), optional per-action countdowns, atomic match saves, resume, persistent achievements, dice-frequency statistics, winning streaks, the latest 50 completed matches, reusable named local profiles and cumulative personal, game-mode and opponent-difficulty records, fastest human victories, statistics reset and JSON progress export/import.
 - **Practice and results:** Seven interactive scripted exercises, corner-aligned player panels with countdown rings and token progress dots, session event feed, detailed per-player results, ranked podium, match duration, sixes, captures and session-earned achievements, adaptive wide-screen layout and optional result sharing through the Android share sheet.
@@ -130,7 +130,7 @@ third-party/          # Attribution and source assets
 | [Ludo rules](docs/ludo-rules-research.md) | Rule presets and gameplay research |
 | [Advanced gameplay](docs/advanced-gameplay.md) | Rankings, teams, timers, save slots and AI |
 | [Offline feature expansion](docs/offline-feature-expansion.md) | Customization, motion and progression |
-| [Native UI overhaul](docs/ui-overhaul.md) | PDF-derived home, lobby, cosmetic gallery and match presentation |
+| [Native UI overhaul](docs/ui-overhaul.md) | PDF-derived game presentation, stable board layout and Android-style supporting screens |
 | [UI completion](docs/ui-completion.md) | Practice, layouts, startup and avatars |
 
 ### Engineering and distribution
