@@ -83,7 +83,7 @@ private class GdxBoardRenderer(private val context:Context,private val theme:Gam
         // Four screen corners in clockwise order. Texture coordinates are rotated
         // inversely so the artwork follows Canvas.rotate(quarterTurns*90).
         for(i in 0..3){
-            val source=(i-rotation).mod(4)
+            val source=GdxBoardQuad.sourceCorner(i,rotation)
             vertices.put(if(i==0||i==3)-halfX else halfX)
             vertices.put(if(i<2)halfY else -halfY)
             vertices.put(if(source==0||source==3)0f else 1f)

@@ -24,6 +24,27 @@ internal interface GdxFrameRenderer {
     fun dispose(gl:GL20)
 }
 
+/** Board and result surfaces can coexist; terminate the shared EGL display only
+ * after the final context is released. Access is serialized across render threads. */
+private object EglDisplayLease {
+    private var display=EGL14.EGL_NO_DISPLAY
+    private var users=0
+    @Synchronized fun acquire():EGLDisplay{
+        if(users==0){
+            val candidate=EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+            check(candidate!=EGL14.EGL_NO_DISPLAY)
+            check(EGL14.eglInitialize(candidate,IntArray(1),0,IntArray(1),0))
+            display=candidate
+        }
+        users++
+        return display
+    }
+    @Synchronized fun release(){
+        check(users>0)
+        if(--users==0){EGL14.eglTerminate(display);display=EGL14.EGL_NO_DISPLAY}
+    }
+}
+
 internal class GdxTextureView(context:Context,private val factory:()->GdxFrameRenderer,
     private val frame:(Int?)->Unit):TextureView(context),TextureView.SurfaceTextureListener {
     private val ui=Handler(Looper.getMainLooper())
@@ -39,15 +60,22 @@ internal class GdxTextureView(context:Context,private val factory:()->GdxFrameRe
 
     fun requestFrame(){active?.request()}
 
+    private fun publish(value:Int?){
+        // Hide stale GPU content while the Canvas fallback is active.
+        alpha=if(value==null)0f else 1f
+        frame(value)
+    }
+
     override fun onSurfaceTextureAvailable(surface:SurfaceTexture,width:Int,height:Int){
         val session=Session(surface,width,height)
         active=session
+        publish(null)
         session.worker.post{session.start()}
     }
     override fun onSurfaceTextureSizeChanged(surface:SurfaceTexture,width:Int,height:Int){
         val session=active?:return
         if(session.texture!==surface)return
-        frame(null)
+        publish(null)
         session.width=width;session.height=height
         session.request()
     }
@@ -55,7 +83,7 @@ internal class GdxTextureView(context:Context,private val factory:()->GdxFrameRe
         val session=active
         if(session==null||session.texture!==surface)return true
         active=null
-        frame(null)
+        publish(null)
         session.close()
         // EGL must finish using the SurfaceTexture before it is released.
         return false
@@ -77,9 +105,8 @@ internal class GdxTextureView(context:Context,private val factory:()->GdxFrameRe
         fun start(){
             if(closed.get())return
             try{
-                display=EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
-                check(display!=EGL14.EGL_NO_DISPLAY)
-                check(EGL14.eglInitialize(display,IntArray(1),0,IntArray(1),0))
+                display=EglDisplayLease.acquire()
+                check(EGL14.eglBindAPI(EGL14.EGL_OPENGL_ES_API))
                 val attributes=intArrayOf(EGL14.EGL_RED_SIZE,8,EGL14.EGL_GREEN_SIZE,8,
                     EGL14.EGL_BLUE_SIZE,8,EGL14.EGL_ALPHA_SIZE,8,EGL14.EGL_RENDERABLE_TYPE,4,
                     EGL14.EGL_SURFACE_TYPE,EGL14.EGL_WINDOW_BIT,EGL14.EGL_NONE)
@@ -92,7 +119,8 @@ internal class GdxTextureView(context:Context,private val factory:()->GdxFrameRe
                 surface=EGL14.eglCreateWindowSurface(display,config,texture,intArrayOf(EGL14.EGL_NONE),0)
                 check(surface!=EGL14.EGL_NO_SURFACE)
                 check(EGL14.eglMakeCurrent(display,surface,surface,context))
-                renderer=factory().also{it.create(gl)}
+                renderer=factory()
+                checkNotNull(renderer).create(gl)
                 request()
             }catch(e:RuntimeException){fail(e)}
             catch(e:LinkageError){fail(e)}
@@ -108,7 +136,7 @@ internal class GdxTextureView(context:Context,private val factory:()->GdxFrameRe
                 try{
                     val version=target.draw(gl,w,h)
                     check(EGL14.eglSwapBuffers(display,surface))
-                    ui.post{if(active===this&&!failed&&!closed.get()&&width==w&&height==h)frame(version)}
+                    ui.post{if(active===this&&!failed&&!closed.get()&&width==w&&height==h)publish(version)}
                 }catch(e:RuntimeException){fail(e)}
                 catch(e:LinkageError){fail(e)}
             }
@@ -117,7 +145,7 @@ internal class GdxTextureView(context:Context,private val factory:()->GdxFrameRe
             failed=true
             Log.w("FossLudoGL","OpenGL unavailable; using Canvas",error)
             cleanup()
-            ui.post{if(active===this)frame(null)}
+            ui.post{if(active===this)publish(null)}
         }
         fun close(){
             if(!closed.compareAndSet(false,true))return
@@ -127,13 +155,14 @@ internal class GdxTextureView(context:Context,private val factory:()->GdxFrameRe
         }
         private fun cleanup(){
             try{renderer?.dispose(gl)}catch(e:RuntimeException){Log.w("FossLudoGL","GL cleanup",e)}
+            catch(e:LinkageError){Log.w("FossLudoGL","GL cleanup",e)}
             finally{
                 renderer=null
                 if(display!=EGL14.EGL_NO_DISPLAY){
                     EGL14.eglMakeCurrent(display,EGL14.EGL_NO_SURFACE,EGL14.EGL_NO_SURFACE,EGL14.EGL_NO_CONTEXT)
                     if(surface!=EGL14.EGL_NO_SURFACE)EGL14.eglDestroySurface(display,surface)
                     if(context!=EGL14.EGL_NO_CONTEXT)EGL14.eglDestroyContext(display,context)
-                    EGL14.eglTerminate(display)
+                    EglDisplayLease.release()
                 }
                 EGL14.eglReleaseThread()
                 display=EGL14.EGL_NO_DISPLAY;surface=EGL14.EGL_NO_SURFACE;context=EGL14.EGL_NO_CONTEXT
