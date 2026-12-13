@@ -38,7 +38,7 @@ private class GdxParticleRenderer(private val field:VictoryParticleField,private
             "precision mediump float;varying vec4 v_colour;void main(){gl_FragColor=v_colour;}")
         pos=gl.glGetAttribLocation(program,"a_pos");colour=gl.glGetAttribLocation(program,"a_colour")
     }
-    override fun draw(gl:GL20,width:Int,height:Int):Int{
+    override fun draw(gl:GL20,width:Int,height:Int):Long{
         val progress=state.progress
         vertices.clear()
         val size=density*3f
@@ -62,7 +62,7 @@ private class GdxParticleRenderer(private val field:VictoryParticleField,private
         gl.glDrawArrays(GL20.GL_TRIANGLES,0,field.count*6)
         gl.glDisableVertexAttribArray(pos);gl.glDisableVertexAttribArray(colour)
         check(gl.glGetError()==GL20.GL_NO_ERROR)
-        return 0
+        return 0L
     }
     override fun dispose(gl:GL20){if(program!=0)gl.glDeleteProgram(program);program=0}
 }

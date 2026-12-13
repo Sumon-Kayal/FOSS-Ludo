@@ -18,16 +18,14 @@ internal class GdxBoardLayer(context:Context,private val board:LudoBoardView,
     private val state=BoardGlState(board.quarterTurns)
     private val texture=GdxTextureView(context,{
         GdxBoardRenderer(context.applicationContext,theme,background,state)
-    }){rotation->board.gpuStaticReady=rotation!=null&&rotation==board.quarterTurns}
+    },acceptFrame={state.isCurrent(it)}){generation->board.gpuStaticReady=generation!=null}
     init{
         addView(texture,LayoutParams(-1,-1))
         addView(board,LayoutParams(-1,-1))
-        board.onBoardRotation={state.rotation=it;texture.requestFrame()}
+        board.onBoardRotation={state.rotate(it);texture.requestFrame(hideUntilReady=true)}
     }
     override fun onDetachedFromWindow(){board.gpuStaticReady=false;super.onDetachedFromWindow()}
 }
-
-private class BoardGlState(@Volatile var rotation:Int)
 
 private class GdxBoardRenderer(private val context:Context,private val theme:GameTheme,
     private val background:TableBackground,private val state:BoardGlState):GdxFrameRenderer{
@@ -63,8 +61,8 @@ private class GdxBoardRenderer(private val context:Context,private val theme:Gam
         }catch(e:Exception){if(id!=0)gl.glDeleteTexture(id);throw IllegalStateException("Board texture upload failed",e)}
         finally{bitmap.recycle()}
     }
-    override fun draw(gl:GL20,width:Int,height:Int):Int{
-        val rotation=state.rotation
+    override fun draw(gl:GL20,width:Int,height:Int):Long{
+        val snapshot=state.snapshot
         gl.glViewport(0,0,width,height)
         val c=theme.background
         gl.glClearColor(Color.red(c)/255f,Color.green(c)/255f,Color.blue(c)/255f,1f)
@@ -73,10 +71,10 @@ private class GdxBoardRenderer(private val context:Context,private val theme:Gam
         gl.glUseProgram(program);gl.glActiveTexture(GL20.GL_TEXTURE0);gl.glUniform1i(sampler,0)
         quad(gl,tableTexture,1f,1f,0)
         val size=minOf(width,height).toFloat()
-        quad(gl,boardTexture,size/width,size/height,rotation)
+        quad(gl,boardTexture,size/width,size/height,snapshot.rotation)
         gl.glDisable(GL20.GL_BLEND)
         check(gl.glGetError()==GL20.GL_NO_ERROR)
-        return rotation
+        return snapshot.generation
     }
     private fun quad(gl:GL20,id:Int,halfX:Float,halfY:Float,rotation:Int){
         vertices.clear()

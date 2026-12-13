@@ -181,6 +181,7 @@ class DiceMotionView(context:Context,private val cache:SvgAssetCache):View(conte
                     faceColours[k]=Color.rgb(brighten(Color.red(baseColour)),brighten(Color.green(baseColour)),brighten(Color.blue(baseColour)))
                 }
                 paint.color=Color.WHITE
+                // Canvas.drawVertices counts coordinate values (x,y), not vertex pairs.
                 c.drawVertices(Canvas.VertexMode.TRIANGLE_FAN,faceVertices.size,faceVertices,0,
                     null,0,faceColours,0,null,0,0,paint)
             }else{

@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /** One EGL context per TextureView. No global Gdx state or Activity/surface reparenting. */
 internal interface GdxFrameRenderer {
     fun create(gl:GL20)
-    fun draw(gl:GL20,width:Int,height:Int):Int
+    fun draw(gl:GL20,width:Int,height:Int):Long
     fun dispose(gl:GL20)
 }
 
@@ -46,7 +46,8 @@ private object EglDisplayLease {
 }
 
 internal class GdxTextureView(context:Context,private val factory:()->GdxFrameRenderer,
-    private val frame:(Int?)->Unit):TextureView(context),TextureView.SurfaceTextureListener {
+    private val acceptFrame:(Long)->Boolean={true},
+    private val frame:(Long?)->Unit):TextureView(context),TextureView.SurfaceTextureListener {
     private val ui=Handler(Looper.getMainLooper())
     private var active:Session?=null
 
@@ -58,12 +59,16 @@ internal class GdxTextureView(context:Context,private val factory:()->GdxFrameRe
         surfaceTextureListener=this
     }
 
-    fun requestFrame(){active?.request()}
+    fun requestFrame(hideUntilReady:Boolean=false){
+        if(hideUntilReady)publish(null)
+        active?.request()
+    }
 
-    private fun publish(value:Int?){
+    private fun publish(value:Long?){
         // Hide stale GPU content while the Canvas fallback is active.
-        alpha=if(value==null)0f else 1f
-        frame(value)
+        val accepted=value?.takeIf(acceptFrame)
+        alpha=if(accepted==null)0f else 1f
+        frame(accepted)
     }
 
     override fun onSurfaceTextureAvailable(surface:SurfaceTexture,width:Int,height:Int){
