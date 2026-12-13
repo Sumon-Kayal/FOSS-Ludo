@@ -32,7 +32,11 @@ dependencies {
     implementation("com.caverock:androidsvg-aar:1.4")
     // Use the backend's Java AndroidGL20 binding with our own EGL host; no native loader.
     implementation("com.badlogicgames.gdx:gdx:1.14.2")
-    implementation("com.badlogicgames.gdx:gdx-backend-android:1.14.2")
+    implementation("com.badlogicgames.gdx:gdx-backend-android:1.14.2") {
+        // AndroidGL20 calls platform GLES20 directly; the unused AndroidApplication
+        // and keyboard/insets integration depend on Core 1.17 (compileSdk 36).
+        exclude(group = "androidx.core", module = "core")
+    }
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     androidTestImplementation("androidx.test:runner:1.6.2")
