@@ -18,6 +18,8 @@ The original web extraction passed 32 upstream assertions before porting. The Ko
 
 Implemented: native home/setup/pause/settings/results, board themes, audio/haptics, token and capture animation, constrained 3D dice presentation, illustrated tutorial, player names, mixed AI and match statistics, English/Bengali/Hindi localization. Pending: additional languages, device accessibility, motion calibration, full dependency-license audit and release readiness. The deterministic daily challenge remains disabled to preserve unpredictable normal-game dice.
 
-The app has a CI-built debug APK; it is not a production-signed or device-certified release.
+Earlier revisions have CI-built debug APKs; the current 1.3-alpha development revision requires passing checks before a manual debug artifact can be treated as usable. It is not a production-signed or device-certified release.
 
 The full GPLv3, Apache-2.0 and upstream MIT notices are also bundled in Android assets and available in the About dialog. The new text-free Ludo illustrations are original FOSS Ludo SVG artwork. Other dependency notices still require audit before release.
+
+The [hybrid libGDX rendering layer](libgdx-integration.md) is separate from Chogan-derived rules, AI and persistence. libGDX retains Apache-2.0 licensing, and its attribution is bundled alongside the existing license notices.

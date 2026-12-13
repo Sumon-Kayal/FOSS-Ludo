@@ -21,3 +21,5 @@ Profile capacity reserves named human identities in every unfinished active/arch
 If an imported record already has more reserved names than the profile cap, new matches can still use guests or existing profiles. A previously reserved name can occupy a remaining real profile slot, but no extra unreserved identities may be introduced until capacity is available. Duplicate human names remain rejected in new setups. Archived saves are not modified by setup validation.
 
 The [UI overhaul](ui-overhaul.md) adds remembered lobby options, three rule presets and ranked-only podiums without changing the game rules or record schema. Recent match events and newly earned milestone display are UI-session state, not permanent history.
+
+The optional [hybrid renderer](libgdx-integration.md) in 1.3-alpha changes presentation only. The game rules, committed dice outcome, match records and backup schema are unchanged.

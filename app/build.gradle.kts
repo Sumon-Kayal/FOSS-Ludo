@@ -9,8 +9,8 @@ android {
         applicationId = "com.sumon.fossludo"
         minSdk = 28
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0-dev"
+        versionCode = 2
+        versionName = "1.3-alpha"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Filter native libraries when an ABI is requested. Kotlin bytecode is ABI-neutral.
         val targetAbi = providers.gradleProperty("targetAbi").orElse("universal").get()

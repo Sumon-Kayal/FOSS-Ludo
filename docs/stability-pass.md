@@ -13,3 +13,7 @@ Android lifecycle and atomic replacement behavior on physical devices still need
 ## Update05 safeguards
 
 Private I/O is serialized on a background worker. Save handoff retains the intended completion screen across configuration recreation. Strict backup parsing rejects duplicate keys, non-integral numbers, excessive nesting and more than 32,768 JSON values; record input is bounded to 1 MiB. SAF results wait until startup loading finishes. Appearance and lobby settings remain separate local preferences, outside progress backups.
+
+## Update08 rendering isolation
+
+The optional GPU layers do not own authoritative match state or dice results. They retain native Canvas fallbacks; real-device EGL lifecycle and failure testing are still required. See [hybrid rendering](libgdx-integration.md).

@@ -20,7 +20,7 @@ Project code and original artwork remain GPLv3. Imported Kenney artwork and soun
 - `app/src/main/assets/audio/kenney/boardgame-pack/dieThrow1.ogg` — `70d632cf946edf7bd4e2a0beb46a6a904e29cfe7`
 - `third-party/assets/kenney/boardgame-pack/license.txt` — `e496beaaba8daaea0171582e3a90792663bfe741`
 
-The OGG files are packaged assets only; playback is not yet wired into the game.
+The OGG files are packaged assets. The current GameAudio implementation loads selected clips through Android SoundPool and uses best-effort playback; actual device playback remains to be tested.
 
 ## Kenney UI Pack and additional board-game sounds
 
@@ -50,7 +50,7 @@ Mirror: https://github.com/Mcamento8/open-game-sfx-index/tree/main/audio
 - `app/src/main/assets/audio/kenney/interface-sounds/error_001.ogg` — `c146db9a36b6809c5d05e02df34039d52627a72f`
 - `app/src/main/assets/audio/kenney/interface-sounds/switch_001.ogg` — `8a0985174584fee1e0292985b3ac009ddc51ae18`
 
-Audio suitability is provisional; playback and device testing are pending. No other third-party assets are claimed as imported.
+Audio playback is implemented for selected clips; audio suitability and device testing remain provisional. No other third-party assets are claimed as imported.
 
 ## Pending external sources
 
@@ -61,3 +61,7 @@ Audio suitability is provisional; playback and device testing are pending. No ot
 ## UI overhaul artwork
 
 The nine additional board SVGs are original recolorings of the existing project artwork; their geometry is unchanged. Additional pawn shapes and dice materials are rendered in native Kotlin. The wooden audio option reuses already-attributed Kenney clips, with no new third-party imports.
+
+## Rendering dependencies
+
+libGDX core and Android backend 1.14.2 are Apache-2.0 software dependencies rather than imported artwork. No new artwork is required for the hybrid renderer. See [libGDX notices](app/src/main/assets/licenses/LibGDX.txt), [Apache-2.0](app/src/main/assets/licenses/Apache-2.0.txt) and [integration scope](docs/libgdx-integration.md). A complete resolved-dependency audit is still pending.

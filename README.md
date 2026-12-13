@@ -11,10 +11,10 @@
   <a href="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/codeql.yml?query=branch%3Amain"><img alt="CodeQL" src="https://github.com/Sumon-Kayal/FOSS-Ludo/actions/workflows/codeql.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="GPL v3" src="https://img.shields.io/badge/license-GPLv3-blue.svg"></a>
   <img alt="Android 9.0+" src="https://img.shields.io/badge/Android-9.0%2B-3DDC84">
-  <img alt="Development (pre-alpha)" src="https://img.shields.io/badge/status-dev-orange">
+  <img alt="Development (alpha)" src="https://img.shields.io/badge/version-1.3--alpha-orange">
 </p>
 
-[Download](#download) · [Features](#features) · [Build from source](#build-from-source) · [Documentation](#documentation) · [Contributing](#contributing) · [License](#license-and-acknowledgements)
+[Download](#download) · [Features](#features) · [Build from source](#build-from-source) · [Documentation](#documentation) · [Changelog](CHANGELOG.md) · [Contributing](#contributing) · [License](#license-and-acknowledgements)
 
 ## Overview
 
@@ -22,7 +22,7 @@ FOSS Ludo brings the traditional physical-board experience to Android without re
 
 The application is written in Kotlin with native Android views, editable SVG artwork and a native projected 3D die with libGDX rotation math, plus an optional OpenGL ES board background and victory-particle renderer. It does not use a WebView or an embedded browser game.
 
-**Development status:** Dev / pre-alpha (`0.1.0-dev`). Debug builds and automated tests are available. The current distribution scope is manual debug-signed APK artifacts only; production signing and F-Droid distribution are deferred. Physical-device verification is pending.
+**Development status:** Alpha (`1.3-alpha`, Android version code 2). Automated tests and manual debug APK workflows are available; a build is usable only after its required checks pass. The current distribution scope is manual debug-signed APK artifacts only; production signing and F-Droid distribution are deferred. Physical-device verification is pending.
 
 ## Features
 
@@ -33,7 +33,7 @@ The application is written in Kotlin with native Android views, editable SVG art
 - **Appearance studio:** 13 board themes, eight pawn styles, eight dice materials, independent table backgrounds, live previews, three appearance presets, random combinations and defaults. The original four board theme IDs remain supported.
 - **Home and match lobby:** Illustrated play cards, resume, navigation, full-screen setup, visual seat preview, remembered configurations and three house-rule presets.
 - **Board and controls:** Direct pawn touch, legal halos, destination and capture previews, shared-square stack badges, optional auto-move, rotation-aware touch and corner player panels, an active-row dice tray, immersive mode, inactive-yard dimming, movement trails, capture highlights, precision magnifier and legal-pawn buttons.
-- **Display and audio:** Independent system/light/dark UI, automatic/economy/balanced/high rendering modes, optional 2D dice, classic/wooden/silent sound packs, volume and haptics.
+- **Display and audio:** Independent system/light/dark UI, automatic/economy/balanced/high rendering modes, optional 2D dice, classic/wooden/silent sound packs, volume and haptics. High quality enables optional OpenGL ES 2 board/table artwork and batched victory confetti when 2D dice are not selected; native Canvas remains the fallback.
 - **Local progress:** Up to eight local match slots (active plus seven archived), optional per-action countdowns, atomic match saves, resume, persistent achievements, dice-frequency statistics, winning streaks, the latest 50 completed matches, reusable named local profiles and cumulative personal, game-mode and opponent-difficulty records, fastest human victories, statistics reset and JSON progress export/import.
 - **Practice and results:** Seven interactive scripted exercises, corner-aligned player panels with countdown rings and token progress dots, session event feed, detailed per-player results, ranked podium, match duration, sixes, captures and session-earned achievements, adaptive wide-screen layout and optional result sharing through the Android share sheet.
 - **Accessibility:** Colour-independent token symbols, descriptive board accessibility actions, keyboard/D-pad pawn selection (focus the board, use Left/Right to select a legal pawn, then Enter/Space/D-pad Center to move), reduced motion and adjustable animation speed.
@@ -55,7 +55,7 @@ tar -xzf FOSS-Ludo-debug-universal.tar.gz
 sha256sum -c SHA256SUMS
 ```
 
-APK artifacts expire after seven days. No tag, GitHub release or production signing credentials are created. Automatic Build and test runs publish regression evidence only. Kotlin-only APKs remain ABI-neutral.
+APK artifacts expire after seven days. No tag, GitHub release or production signing credentials are created. Automatic Build and test runs publish regression evidence only. The app uses the Java libGDX GL binding without requesting native engine libraries; verify resolved APK contents before assuming ABI neutrality.
 
 Debug keys generated on fresh CI runners may differ. If Android rejects an update because the certificates differ, **do not uninstall until you have a supported and verified progress migration method**. Update00 and older builds without progress export also disable Android backup; uninstalling those builds can permanently erase progress. Keep the installed app and seek a compatible signing key or another supported migration method. For builds with progress export, export and verify the backup before uninstalling, then import it after installation. Do not use these APKs for production distribution. See [manual debug build instructions](docs/test-release.md).
 
@@ -108,7 +108,7 @@ The renderer reuses geometry buffers, and countdown/progress presentation are se
 ```text
 app/src/main/java/com/sumon/fossludo/
 ├── ludo/       # Rules, session, board, persistence and statistics
-├── ui/         # Native UI, SVG rendering and dice presentation
+├── ui/         # Native UI, SVG, dice and optional OpenGL rendering
 ├── DiceEngine.kt
 └── MainActivity.kt
 app/src/main/assets/  # Artwork, audio and license notices
@@ -141,6 +141,7 @@ third-party/          # Attribution and source assets
 | [Dice engine](docs/realistic-dice-engine.md) | Outcome-constrained 3D dice design |
 | [Stability](docs/stability-pass.md) | Atomic persistence and lifecycle handling |
 | [Technical optimization](docs/technical-optimization.md) | Rendering and performance engineering |
+| [Hybrid libGDX renderer](docs/libgdx-integration.md) | GPU/Canvas responsibilities, quality modes and validation |
 | [Regression bot](docs/regression-bot.md) | Automated verification |
 | [Manual debug builds](docs/test-release.md) | Debug signing, artifact download and migration precautions |
 | [Asset catalog](docs/assets.md) | Runtime SVG integration and inventory |
@@ -159,6 +160,7 @@ Some engineering documents describe earlier development phases; the README summa
 - Verify the new ranking, team, timer and multi-save modes on physical devices.
 - Verify player profiles, history, reset and backup/restore on physical devices.
 - Verify all 13 board themes, rotated touch, magnifier, large fonts, low-RAM rendering and the full-screen lobby on physical devices.
+- Validate GPU initialization, context recreation, Canvas fallback, rendering parity, frame timing, battery use and APK size across devices before claiming performance gains.
 - Consider foldable posture awareness, animated backgrounds, music and individual haptic settings; these are not implemented.
 - Add original recorded sound effects.
 - Validate debug-signed APK artifacts, instrumentation coverage, lint, dependency notices and device compatibility. Production signing and F-Droid packaging are out of scope for this phase.
